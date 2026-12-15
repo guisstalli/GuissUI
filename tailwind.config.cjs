@@ -3,7 +3,11 @@
 const defaultTheme = require('tailwindcss/defaultTheme');
 
 module.exports = {
-  darkMode: 'class',
+  // `dark:` ne s'applique pas sous le plein soleil, qui reste prioritaire.
+  darkMode: [
+    'variant',
+    ['&:is(.dark:not(.soleil) *)', '&:is(.dark:not(.soleil))'],
+  ],
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     container: {

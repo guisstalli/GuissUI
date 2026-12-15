@@ -117,8 +117,12 @@
 /* Mode « plein soleil » (tablette en campagne) : Papier devient Blanc,
    Encre douce devient Encre, filets plus foncés, cibles de 44 px.
    Activé par la classe .soleil sur <html> (voir stores/soleil-store.ts). */
-/* html.soleil : plus spécifique que .dark, déclaré plus bas, pour que le plein soleil l'emporte aussi en thème sombre */
+/* Le plein soleil l'emporte sur le thème sombre : les jetons sombres sont
+   déclarés sous `.dark:not(.soleil)`, donc ignorés dès que la classe soleil
+   est posée, et la variante Tailwind `dark:` suit la même règle
+   (voir tailwind.config.cjs). */
 html.soleil {
+  color-scheme: light !important;
   --papier: #ffffff;
   --background: #ffffff;
   --encre: #000000;
@@ -154,8 +158,12 @@ html.soleil {
   font-weight: 700;
 }
 
-.dark {
+.dark:not(.soleil) {
   /* ===== GUISS « REGISTRE » - JETONS (sombre) ===== */
+  --filet: #2a3730;
+  --filet-fort: #3d4a43;
+  --vert-dossier: #6fb393;
+  --vert-nuit: #0a110e;
   --papier: #0f1713;
   --feuille: #17211d;
   --encre: #ece9e0;
@@ -208,7 +216,13 @@ html.soleil {
   --input: #5a6760;
   --ring: #6fb393;
 
+  /* Séries : teintes éclaircies, >= 5,5:1 sur la feuille sombre (texte AA) */
+  --serie-adulte: #6fa6dc;
+  --serie-enfant: #6fb393;
   --serie-enfant-texte: #6fb393;
+  --serie-conducteur: #d28ab4;
+  --serie-ocre: #d9a64a;
+  --serie-autre: #7a837d;
   --chart-1: #6fa6dc;
   --chart-2: #6fb393;
   --chart-3: #d28ab4;

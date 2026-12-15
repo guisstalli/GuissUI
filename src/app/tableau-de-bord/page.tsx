@@ -63,7 +63,6 @@ export default function DashboardPage() {
     href: string,
   ) => (hasPermission(user, permission) ? href : undefined);
   const parStatut = data?.rendez_vous.today.by_statut ?? {};
-  const rdvDuJourEnAttente = parStatut.en_attente ?? 0;
   const detailRdv = Object.entries(RDV_STATUT_LABELS)
     .filter(([cle]) => (parStatut[cle] ?? 0) > 0)
     .map(([cle, libelle]) => `${parStatut[cle]} ${libelle}`)
@@ -138,7 +137,6 @@ export default function DashboardPage() {
                   valeur={data.rendez_vous.today.total}
                   libelle="rendez-vous aujourd'hui"
                   sous={detailRdv || 'total planifiés'}
-                  ton={rdvDuJourEnAttente > 0 ? 'surveiller' : 'neutre'}
                   href={lienSiAutorise(
                     'appointments:view',
                     paths.rdv.staff.agenda.getHref(),

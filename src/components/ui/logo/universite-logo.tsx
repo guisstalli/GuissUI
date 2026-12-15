@@ -30,12 +30,16 @@ export function UniversiteLogo({ className, size = 56 }: UniversiteLogoProps) {
   return (
     <Image
       src="/logo_universite_thies.jpeg"
-      alt="Université Iba Der Thiam de Thiès"
+      alt="Université de Thiès"
       width={size}
       height={size}
       // `object-contain` : le fichier n'est pas carré (300 × 287). Un
       // `object-cover` rognerait le pourtour du sceau, donc son texte.
-      className={cn('shrink-0 rounded-full bg-white object-contain', className)}
+      className={cn(
+        // Pastille claire : le fichier a un fond blanc, lisible sur le menu vert nuit
+        'shrink-0 rounded-full bg-white object-contain ring-2 ring-white/25',
+        className,
+      )}
       priority={false}
     />
   );

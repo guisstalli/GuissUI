@@ -63,8 +63,8 @@ export const AppProvider = ({
       <SessionProvider>
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          enableSystem={false}
+          defaultTheme="system"
+          enableSystem
           disableTransitionOnChange
         >
           <QueryClientProvider client={queryClient}>

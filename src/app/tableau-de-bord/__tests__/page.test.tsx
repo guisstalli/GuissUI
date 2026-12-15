@@ -3,7 +3,10 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, test, vi } from 'vitest';
 
 import { env } from '@/config/env';
-import { dashboardHandlers } from '@/testing/mocks/handlers/dashboard';
+import {
+  dashboardHandlers,
+  mockDashboard,
+} from '@/testing/mocks/handlers/dashboard';
 import { server } from '@/testing/mocks/server';
 import { rtlRender, screen } from '@/testing/test-utils';
 
@@ -110,5 +113,32 @@ describe('Tableau de bord — Registre', () => {
       screen.queryByRole('link', { name: /rendez-vous aujourd'hui/ }),
     ).not.toBeInTheDocument();
     utilisateur.role = 'SUPERUSER';
+  });
+
+  test('le chiffre des rendez-vous du jour reste neutre même avec des rendez-vous en attente', async () => {
+    server.use(
+      http.get(`${env.API_URL}/dashboard/`, () =>
+        HttpResponse.json({
+          ...mockDashboard,
+          rendez_vous: {
+            ...mockDashboard.rendez_vous,
+            today: { total: 5, by_statut: { en_attente: 3, confirme: 2 } },
+            pending_count: 3,
+          },
+        }),
+      ),
+    );
+    afficher();
+
+    const lien = await screen.findByRole('link', {
+      name: /rendez-vous aujourd'hui/,
+    });
+    expect(lien).toHaveTextContent('3 en attente');
+    expect(lien).not.toHaveTextContent('À surveiller');
+    expect(lien.className).not.toMatch(/warning/);
+    // L'alerte de réservations en attente suffit à signaler l'attente.
+    expect(
+      await screen.findByText(/réservations? en attente de confirmation/),
+    ).toBeVisible();
   });
 });

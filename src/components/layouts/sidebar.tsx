@@ -556,7 +556,7 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href={paths.dashboard.getHref()}>
-                <UniversiteLogo className="size-8 shrink-0" size={32} />
+                <UniversiteLogo className="size-9 shrink-0" size={36} />
                 <div className="flex flex-col gap-0 leading-none">
                   <span className="font-serif text-base font-semibold tracking-wide">
                     GUISS
