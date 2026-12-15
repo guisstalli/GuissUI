@@ -15,10 +15,7 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['var(--font-ui)', ...defaultTheme.fontFamily.sans],
-        // Source Serif 4 : titres de page, grands chiffres, réponses de l'assistant
-        serif: ['var(--font-lecture)', 'Georgia', 'serif'],
-        lecture: ['var(--font-lecture)', 'Georgia', 'serif'],
+        sans: ['Inter', ...defaultTheme.fontFamily.sans],
       },
       fontSize: {
         // GUISS Typography Tokens
@@ -28,23 +25,6 @@ module.exports = {
         caption: ['0.75rem', { lineHeight: '1rem' }], // text-xs
       },
       colors: {
-        // Registre : encre et papier
-        papier: 'var(--papier)',
-        feuille: 'var(--feuille)',
-        encre: { DEFAULT: 'var(--encre)', douce: 'var(--encre-douce)' },
-        filet: { DEFAULT: 'var(--filet)', fort: 'var(--filet-fort)' },
-        'vert-dossier': 'var(--vert-dossier)',
-        'vert-nuit': 'var(--vert-nuit)',
-
-        // Séries de graphiques : le bleu est réservé au public Adulte
-        serie: {
-          adulte: 'var(--serie-adulte)',
-          enfant: 'var(--serie-enfant)',
-          conducteur: 'var(--serie-conducteur)',
-          ocre: 'var(--serie-ocre)',
-          autre: 'var(--serie-autre)',
-        },
-
         // Base
         border: 'var(--border)',
         'border-strong': 'var(--border-strong)',
@@ -141,25 +121,14 @@ module.exports = {
           'primary-foreground': 'var(--sidebar-primary-foreground)',
           accent: 'var(--sidebar-accent)',
           'accent-foreground': 'var(--sidebar-accent-foreground)',
-          muted: 'var(--sidebar-muted)',
-          eyebrow: 'var(--sidebar-eyebrow)',
           border: 'var(--sidebar-border)',
           ring: 'var(--sidebar-ring)',
         },
       },
-      // Coins presque droits : 4 px sur les contrôles, 6 px sur ce qui flotte,
-      // les sections sont droites (rounded-none).
       borderRadius: {
-        sm: '2px',
-        md: 'var(--radius)',
         lg: 'var(--radius)',
-        xl: 'var(--radius-float)',
-      },
-      boxShadow: {
-        float: 'var(--shadow-float)',
-      },
-      transitionTimingFunction: {
-        registre: 'var(--ease)',
+        md: 'calc(var(--radius) - 2px)',
+        sm: 'calc(var(--radius) - 4px)',
       },
       spacing: {
         // GUISS Spacing Tokens
