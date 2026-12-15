@@ -26,10 +26,10 @@
   --popover-foreground: #0f172a;
 
   /* Primary - Sky (Medical) */
-  --primary: #0ea5e9;
-  /* sky-500 */
-  --primary-hover: #0284c7;
-  /* sky-600 */
+  --primary: #0369a1;
+  /* sky-700 */
+  --primary-hover: #075985;
+  /* sky-800 */
   --primary-subtle: #e0f2fe;
   /* sky-100 */
   --primary-foreground: #ffffff;
@@ -90,12 +90,12 @@
   --border-strong: #cbd5e1;
   /* slate-300 */
   --input: #e2e8f0;
-  --ring: #0ea5e9;
-  /* sky-500 */
+  --ring: #0369a1;
+  /* sky-700 */
 
   /* Charts */
-  --chart-1: #0ea5e9;
-  --chart-2: #0284c7;
+  --chart-1: #0369a1;
+  --chart-2: #0ea5e9;
   --chart-3: #16a34a;
   --chart-4: #d97706;
   --chart-5: #64748b;
@@ -105,12 +105,12 @@
   /* Sidebar */
   --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
-  --sidebar-primary: #0ea5e9;
+  --sidebar-primary: #0369a1;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f1f5f9;
   --sidebar-accent-foreground: #334155;
   --sidebar-border: #e2e8f0;
-  --sidebar-ring: #0ea5e9;
+  --sidebar-ring: #0369a1;
 }
 
 .dark {

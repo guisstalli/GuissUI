@@ -35,9 +35,20 @@ describe('jetons de la charte v13', () => {
 
   test('le thème clair reprend les valeurs d avant le style Registre', () => {
     expect(clair['background']).toBe('#f8fafc');
-    expect(clair['primary']).toBe('#0ea5e9');
+    expect(clair['primary']).toBe('#0369a1');
     expect(clair['radius']).toBe('0.5rem');
     expect(clair['sidebar']).toBe('#ffffff');
+  });
+
+  test('le primaire clair a 4,5:1 avec du blanc, au repos et au survol', () => {
+    for (const nom of ['primary', 'primary-hover']) {
+      expect(
+        contraste(clair[nom], clair['primary-foreground']),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(
+      contraste(clair['ring'], clair['background']),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   test('plus aucun jeton Registre', () => {
