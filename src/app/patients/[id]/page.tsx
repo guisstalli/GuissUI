@@ -354,7 +354,7 @@ export default function PatientDetailPage() {
             <div className="flex h-32 items-center justify-center">
               <Loader2 className="size-6 animate-spin text-muted-foreground" />
             </div>
-          ) : isExamsError ? (
+          ) : isExamsError && !patientExams ? (
             // Un échec n'est pas « aucun examen » : on risquerait un doublon.
             <div
               role="alert"

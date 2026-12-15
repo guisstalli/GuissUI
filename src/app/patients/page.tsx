@@ -136,13 +136,13 @@ export default function PatientsPage() {
     params: queryParams,
   });
 
-  const { data: totalPatientsData } = usePatients({
+  const { data: totalPatientsData, isPending: totalEnCours } = usePatients({
     params: { is_driver: false, limit: 1, offset: 0 },
   });
-  const { data: adultPatientsData } = usePatients({
+  const { data: adultPatientsData, isPending: adultesEnCours } = usePatients({
     params: { is_driver: false, is_adult: true, limit: 1, offset: 0 },
   });
-  const { data: childPatientsData } = usePatients({
+  const { data: childPatientsData, isPending: enfantsEnCours } = usePatients({
     params: { is_driver: false, is_adult: false, limit: 1, offset: 0 },
   });
 
@@ -151,6 +151,9 @@ export default function PatientsPage() {
   const totalPatients = totalPatientsData?.count;
   const adultPatients = adultPatientsData?.count;
   const childPatients = childPatientsData?.count;
+  // Pendant le chargement : « … » (pas « indisponible », qui serait annoncé à tort).
+  const valeur = (effectif: number | undefined, enCours: boolean) =>
+    effectif ?? (enCours ? '…' : undefined);
   const partDuTotal = (effectif: number | undefined) =>
     effectif === undefined || !totalPatients
       ? '—'
@@ -286,20 +289,20 @@ export default function PatientsPage() {
       >
         <KpiCard
           title="Total patients"
-          value={totalPatients}
+          value={valeur(totalPatients, totalEnCours)}
           subtitle="hors conducteurs"
           icon={Users}
         />
         <KpiCard
           title="Adultes"
-          value={adultPatients}
+          value={valeur(adultPatients, adultesEnCours)}
           subtitle={partDuTotal(adultPatients)}
           icon={User}
           className="border-blue-200 dark:border-blue-900/40"
         />
         <KpiCard
           title="Enfants"
-          value={childPatients}
+          value={valeur(childPatients, enfantsEnCours)}
           subtitle={partDuTotal(childPatients)}
           icon={Baby}
           className="border-purple-200 dark:border-purple-900/40"
