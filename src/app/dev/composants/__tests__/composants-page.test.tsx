@@ -16,11 +16,11 @@ vi.mock('@/app/_shell', () => ({
   ),
 }));
 
-import RegistrePage from '../page';
+import ComposantsPage from '../page';
 
-describe('/dev/registre', () => {
+describe('/dev/composants', () => {
   test('montre les familles de composants du socle', () => {
-    render(<RegistrePage />);
+    render(<ComposantsPage />);
     for (const titre of [
       'Palette',
       'Boutons',
@@ -38,7 +38,7 @@ describe('/dev/registre', () => {
   });
 
   test('le bouton Enregistrer devient Enregistré sur place', async () => {
-    render(<RegistrePage />);
+    render(<ComposantsPage />);
     await userEvent.click(
       screen.getByRole('button', { name: 'Enregistrer l’examen' }),
     );
@@ -48,7 +48,7 @@ describe('/dev/registre', () => {
   });
 
   test('le mode plein soleil se bascule', async () => {
-    render(<RegistrePage />);
+    render(<ComposantsPage />);
     await userEvent.click(
       screen.getByRole('switch', { name: 'Mode plein soleil' }),
     );

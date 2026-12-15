@@ -582,10 +582,10 @@ export function AppSidebar() {
               <Link href={paths.dashboard.getHref()}>
                 <UniversiteLogo className="size-8 shrink-0" size={32} />
                 <div className="flex flex-col gap-0 leading-none">
-                  <span className="font-serif text-base font-semibold tracking-wide">
+                  <span className="text-sm font-bold tracking-wider">
                     GUISS
                   </span>
-                  <span className="text-[10px] font-semibold tracking-[0.14em] text-sidebar-eyebrow">
+                  <span className="text-[10px] font-medium tracking-widest text-cyan-500">
                     TALLI
                   </span>
                 </div>
@@ -673,7 +673,7 @@ export function AppSidebar() {
                 >
                   <div
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-sm text-xs font-semibold text-white',
+                      'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white',
                       avatarBg,
                     )}
                     aria-hidden="true"
@@ -684,7 +684,7 @@ export function AppSidebar() {
                     <span className="truncate font-semibold">
                       {user?.name || user?.email || 'Utilisateur'}
                     </span>
-                    <span className="truncate text-xs text-sidebar-muted">
+                    <span className="truncate text-xs text-muted-foreground">
                       {roleLabel}
                     </span>
                   </div>
