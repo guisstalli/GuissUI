@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useEffect } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 
+import { DictableField } from '@/components/ui/dictation/dictable-field';
 import {
   Checkbox,
   FormControl,
@@ -321,14 +322,19 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
               <FormLabel>
                 Précisez le symptôme <span className="text-destructive">*</span>
               </FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="Décrivez le symptôme..."
-                  {...field}
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value || null)}
-                />
-              </FormControl>
+              <DictableField
+                champ="plaintes.autre"
+                label="Précisez le symptôme"
+              >
+                <FormControl>
+                  <Input
+                    placeholder="Décrivez le symptôme..."
+                    {...field}
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.value || null)}
+                  />
+                </FormControl>
+              </DictableField>
               <FormMessage />
             </FormItem>
           )}

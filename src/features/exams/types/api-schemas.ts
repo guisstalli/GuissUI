@@ -291,6 +291,8 @@ export const ExamenAdultDetailApiSchema = z.object({
   driver_experience: DriverExperienceApiSchema.nullable().optional(),
   is_completed: z.boolean(),
   completion_status: z.record(z.unknown()).optional(),
+  /** Champs dictés enregistrés sans relecture (mention « dicté non relu »). Jamais le texte. */
+  dictee_non_relue: z.array(z.string()).optional(),
   created: z.string(),
   modified: z.string(),
 });
@@ -318,6 +320,8 @@ export const VisionBinoculaireApiSchema = z.object({
 
 /** Examen enfant détail API Response */
 export const ExamenChildDetailApiSchema = z.object({
+  /** Champs dictés enregistrés sans relecture (mention « dicté non relu »). Jamais le texte. */
+  dictee_non_relue: z.array(z.string()).optional(),
   id: z.number(),
   numero_examen: z.string(),
   patient: PatientNestedApiSchema,

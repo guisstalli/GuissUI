@@ -16,6 +16,8 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { Header } from '@/components/layouts/header';
 import { AppSidebar } from '@/components/layouts/sidebar';
 import { Button } from '@/components/ui/button';
+import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
+import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-context';
 import { useNotifications } from '@/components/ui/notifications';
 import {
   ResizableHandle,
@@ -138,6 +140,14 @@ const COMPLEMENTARY_SUBS = [
 ];
 
 export default function ChildExamPage() {
+  return (
+    <DicteeReviewProvider>
+      <ChildExamPageInner />
+    </DicteeReviewProvider>
+  );
+}
+
+function ChildExamPageInner() {
   const params = useParams();
   const router = useRouter();
   const examId = params.id as string;
@@ -748,6 +758,7 @@ export default function ChildExamPage() {
         handleSaveConclusion={handleSaveConclusion}
         isSaving={isSaving}
         clinicalExamId={clinicalExamId}
+        dicteeNonRelue={examData?.dictee_non_relue}
         simplifiedClinicalExam={simplifiedClinicalExam}
         onToggleSimplifiedClinicalExam={handleToggleSimplifiedClinicalExam}
         isComplete={isComplete}
@@ -795,6 +806,8 @@ interface ChildExamContentProps {
   handleSaveConclusion: () => void;
   isSaving: boolean;
   clinicalExamId?: number;
+  /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
+  dicteeNonRelue?: readonly string[];
   simplifiedClinicalExam: boolean;
   onToggleSimplifiedClinicalExam: (enabled: boolean) => void;
   isComplete: boolean;
@@ -829,6 +842,7 @@ function ChildExamContent(props: ChildExamContentProps) {
     handleSaveConclusion,
     isSaving,
     clinicalExamId,
+    dicteeNonRelue,
     simplifiedClinicalExam,
     onToggleSimplifiedClinicalExam,
     isComplete,
@@ -893,6 +907,7 @@ function ChildExamContent(props: ChildExamContentProps) {
           title="Examen Enfant"
           patientName={`${patient.lastName}, ${patient.firstName}`}
         />
+        <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
         <div className="flex flex-1 overflow-hidden">
           <OrdonnanceFormDialog

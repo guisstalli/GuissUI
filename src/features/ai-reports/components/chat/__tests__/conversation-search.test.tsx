@@ -95,3 +95,68 @@ describe('Rechercher dans l’historique', () => {
     expect(screen.getByText('Acuité visuelle des enfants')).toBeInTheDocument();
   });
 });
+
+describe('Épingler dans le carnet', () => {
+  test('une conversation épinglée affiche son repère et propose de la désépingler', async () => {
+    server.use(
+      http.get(`${env.API_URL}/ai-reports/conversations/`, () =>
+        HttpResponse.json({
+          count: 1,
+          results: [{ ...conversations[0], pinned: true }],
+        }),
+      ),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    rtlRender(
+      <QueryClientProvider client={client}>
+        <ConversationList activeConversationId={undefined} />
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    await screen.findByText('Rapport de la gare routière');
+
+    expect(screen.getByLabelText('Épinglée')).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Actions de la conversation' }),
+    );
+
+    expect(
+      await screen.findByRole('menuitem', { name: /Désépingler/ }),
+    ).toBeInTheDocument();
+  });
+
+  test('épingler envoie pinned=true au serveur', async () => {
+    let corps: unknown = null;
+    server.use(
+      http.get(`${env.API_URL}/ai-reports/conversations/`, () =>
+        HttpResponse.json({ count: 1, results: [conversations[0]] }),
+      ),
+      http.patch(
+        `${env.API_URL}/ai-reports/conversations/:id/`,
+        async ({ request }) => {
+          corps = await request.json();
+          return HttpResponse.json({ ...conversations[0], pinned: true });
+        },
+      ),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    rtlRender(
+      <QueryClientProvider client={client}>
+        <ConversationList activeConversationId={undefined} />
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    await screen.findByText('Rapport de la gare routière');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Actions de la conversation' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: /Épingler/ }));
+
+    await vi.waitFor(() => expect(corps).toEqual({ pinned: true }));
+  });
+});

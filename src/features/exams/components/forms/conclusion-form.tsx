@@ -2,6 +2,7 @@
 
 import { useFormContext } from 'react-hook-form';
 
+import { DictableField } from '@/components/ui/dictation/dictable-field';
 import {
   FormControl,
   FormField,
@@ -169,16 +170,18 @@ export function ConclusionForm({
           render={({ field }) => (
             <FormItem>
               <FormLabel>Observation</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder="Notes et observations..."
-                  className="resize-none"
-                  rows={3}
-                  {...field}
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value || null)}
-                />
-              </FormControl>
+              <DictableField champ="conclusion.observation" label="Observation">
+                <FormControl>
+                  <Textarea
+                    placeholder="Notes et observations..."
+                    className="resize-none"
+                    rows={3}
+                    {...field}
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.value || null)}
+                  />
+                </FormControl>
+              </DictableField>
               <FormMessage />
             </FormItem>
           )}

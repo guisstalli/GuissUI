@@ -9,6 +9,7 @@ import {
   PlaintesSchema,
   type PlaintesFormValues,
 } from '@/features/exams/types/schemas';
+import { QueryWrapper } from '@/testing/query-wrapper';
 
 import { PlaintesForm } from '../plaintes-form';
 
@@ -42,12 +43,17 @@ function PlaintesFormWrapper({
   });
 
   return (
-    <FormProvider {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} data-testid="plaintes-form">
-        <PlaintesForm />
-        <button type="submit">Soumettre</button>
-      </form>
-    </FormProvider>
+    <QueryWrapper>
+      <FormProvider {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          data-testid="plaintes-form"
+        >
+          <PlaintesForm />
+          <button type="submit">Soumettre</button>
+        </form>
+      </FormProvider>
+    </QueryWrapper>
   );
 }
 

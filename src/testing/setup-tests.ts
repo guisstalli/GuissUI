@@ -37,8 +37,36 @@ if (typeof window !== 'undefined') {
   }
 }
 
+/**
+ * jsdom fournit son propre AbortController, dont le signal passe `instanceof` mais
+ * que le fetch natif de Node (undici) refuse depuis Node 26 : « Expected signal to be an instance of AbortSignal ».
+ * Tout appel `fetch(..., { signal })` échouait donc en test — le chat en
+ * streaming, qui passe un signal pour le bouton « Arrêter », retombait en
+ * silence sur le chat synchrone. Le signal jsdom est donc retiré de la requête
+ * et son annulation est reproduite par une course : la promesse rejette avec
+ * une AbortError, comme en production.
+ * À poser APRÈS `server.listen` : MSW remplace `fetch` et valide la requête.
+ */
+function relayerSignauxJsdom(): void {
+  const fetchCourant = globalThis.fetch.bind(globalThis);
+
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const signal = init?.signal;
+    if (!signal) return fetchCourant(input, init);
+    const sansSignal = { ...init, signal: undefined };
+    const abandon = new Promise<never>((_, rejeter) => {
+      const annuler = () =>
+        rejeter(new DOMException('The operation was aborted.', 'AbortError'));
+      if (signal.aborted) annuler();
+      else signal.addEventListener('abort', annuler, { once: true });
+    });
+    return Promise.race([fetchCourant(input, sansSignal), abandon]);
+  }) as typeof fetch;
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
+  relayerSignauxJsdom();
   vi.mock('next/navigation', async () => {
     const actual = await vi.importActual('next/navigation');
     return {
