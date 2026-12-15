@@ -113,7 +113,7 @@
   --sidebar-ring: #0369a1;
 }
 
-.dark {
+.dark:not(.soleil) {
   /* ===== GUISS MEDICAL DESIGN TOKENS - DARK MODE ===== */
 
   /* Background & Surface */
@@ -217,7 +217,7 @@
   --sidebar-ring: #38bdf8;
 }
 
-.dark {
+.dark:not(.soleil) {
   /* ===== ADMIN DESIGN TOKENS - DARK MODE ===== */
 
   --background: oklch(0.129 0.042 264);
@@ -277,8 +277,12 @@
    fond blanc, texte noir, gris de texte plus foncé, filets marqués, bouton
    primaire bleu foncé (5,9:1 avec du blanc), cibles de 44 px.
    Activé par la classe .soleil sur <html> (voir stores/soleil-store.ts).
-   Placé après les thèmes pour l'emporter en clair comme en sombre. */
-.soleil {
+   Prioritaire sur le thème sombre : les jetons sombres sont déclarés sous
+   `.dark:not(.soleil)`, donc ignorés dès que la classe soleil est posée, et la
+   variante Tailwind `dark:` suit la même règle (voir tailwind.config.cjs).
+   `color-scheme` est posé en !important car next-themes l'écrit en ligne. */
+html.soleil {
+  color-scheme: light !important;
   --background: #ffffff;
   --foreground: #000000;
   --surface: #ffffff;

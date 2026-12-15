@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { AppShell as Shell } from '@/app/_shell';
 import { KpiCard } from '@/components/ui/kpi-card/kpi-card';
 import { Spinner } from '@/components/ui/spinner';
+import { paths } from '@/config/paths';
 import { useDashboard } from '@/features/dashboard/api/get-dashboard';
 import { ActiveEvents } from '@/features/dashboard/components/active-events';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/features/dashboard/components/dismissible-alert';
 import { UpcomingAppointments } from '@/features/dashboard/components/upcoming-appointments';
 import { useUser } from '@/lib/auth';
+import { hasPermission } from '@/lib/authorization';
 
 // recharts chargé en lazy : hors du bundle initial du dashboard.
 const ExamsChart = dynamic(
@@ -40,38 +42,16 @@ const ExamsChart = dynamic(
 
 dayjs.locale('fr');
 
-const RDV_STATUT_BADGES = [
-  {
-    key: 'en_attente',
-    dotClass: 'bg-amber-500',
-    textClass: 'text-amber-700',
-    label: 'En att.',
-  },
-  {
-    key: 'confirme',
-    dotClass: 'bg-blue-600',
-    textClass: 'text-blue-700',
-    label: 'Conf.',
-  },
-  {
-    key: 'present',
-    dotClass: 'bg-emerald-600',
-    textClass: 'text-emerald-700',
-    label: 'Présent',
-  },
-  {
-    key: 'absent',
-    dotClass: 'bg-slate-400',
-    textClass: 'text-slate-500',
-    label: 'Absent',
-  },
-  {
-    key: 'annule',
-    dotClass: 'bg-red-500',
-    textClass: 'text-red-600',
-    label: 'Annulé',
-  },
-] as const;
+// Le détail des rendez-vous du jour est dit en mots, sans couleur propre à
+// l'état : le chiffre reste neutre (D22), l'alerte « réservations en
+// attente » suffit à signaler l'attente.
+const RDV_STATUT_LABELS: Record<string, string> = {
+  en_attente: 'en attente',
+  confirme: 'confirmés',
+  present: 'présents',
+  absent: 'absents',
+  annule: 'annulés',
+};
 
 function DashboardSkeleton() {
   return (
@@ -95,6 +75,16 @@ export default function DashboardPage() {
   const dateLabel = dayjs().format('dddd D MMMM YYYY');
   const greeting = getGreeting();
   const displayName = user?.name || user?.email || 'Utilisateur';
+  // Un lien n'est proposé qu'aux rôles qui peuvent ouvrir la page visée.
+  const lienSiAutorise = (
+    permission: Parameters<typeof hasPermission>[1],
+    href: string,
+  ) => (hasPermission(user, permission) ? href : undefined);
+  const parStatut = data?.rendez_vous.today.by_statut ?? {};
+  const detailRdv = Object.entries(RDV_STATUT_LABELS)
+    .filter(([cle]) => (parStatut[cle] ?? 0) > 0)
+    .map(([cle, libelle]) => `${parStatut[cle]} ${libelle}`)
+    .join(' · ');
 
   return (
     <Shell title="Tableau de bord">
@@ -146,10 +136,13 @@ export default function DashboardPage() {
         {isLoading ? (
           <DashboardSkeleton />
         ) : !data ? (
-          <div className="rounded-lg border border-dashed border-border p-8 text-center">
-            <p className="text-sm text-muted-foreground">
-              Impossible de charger les données du tableau de bord.
-            </p>
+          // Un échec de chargement n'est jamais présenté comme des zéros.
+          <div
+            role="alert"
+            className="rounded-lg border border-danger bg-danger-subtle p-6 text-center text-sm text-danger"
+          >
+            Impossible de charger les données du tableau de bord. Les chiffres
+            ne sont pas des zéros : ils sont indisponibles.
           </div>
         ) : (
           <>
@@ -161,12 +154,17 @@ export default function DashboardPage() {
                 subtitle={`+${data.patients.today_new} aujourd'hui`}
                 icon={Users}
                 trend={data.patients.today_new}
+                href={lienSiAutorise(
+                  'patients:view',
+                  paths.patients.list.getHref(),
+                )}
               />
               <KpiCard
                 title="Examens aujourd'hui"
                 value={data.examens.today.total}
                 subtitle={`${data.examens.today.adult} adultes, ${data.examens.today.child} enfants`}
                 icon={ClipboardList}
+                href={lienSiAutorise('exams:view', paths.exams.list.getHref())}
               />
               <KpiCard
                 title="Conducteurs"
@@ -174,33 +172,21 @@ export default function DashboardPage() {
                 subtitle={`+${data.conducteurs.today_new} aujourd'hui`}
                 icon={Truck}
                 trend={data.conducteurs.today_new}
+                href={lienSiAutorise(
+                  'drivers:view',
+                  paths.drivers.list.getHref(),
+                )}
               />
               <KpiCard
                 title="Rendez-vous aujourd'hui"
                 value={data.rendez_vous.today.total}
-                subtitle="total planifiés"
+                subtitle={detailRdv || 'total planifiés'}
                 icon={CalendarCheck}
-              >
-                {data.rendez_vous.today.by_statut &&
-                  Object.keys(data.rendez_vous.today.by_statut).length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t pt-2">
-                      {RDV_STATUT_BADGES.filter(
-                        ({ key }) =>
-                          (data.rendez_vous.today.by_statut[key] ?? 0) > 0,
-                      ).map(({ key, dotClass, textClass, label }) => (
-                        <span
-                          key={key}
-                          className={`flex items-center gap-1 text-xs ${textClass}`}
-                        >
-                          <span
-                            className={`inline-block size-1.5 rounded-full ${dotClass}`}
-                          />
-                          {data.rendez_vous.today.by_statut[key]} {label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-              </KpiCard>
+                href={lienSiAutorise(
+                  'appointments:view',
+                  paths.rdv.staff.agenda.getHref(),
+                )}
+              />
             </div>
 
             {/* Charts Row */}
