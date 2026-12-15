@@ -19,6 +19,53 @@ import {
 // =============================================================================
 
 describe('mapVisualAcuityFormToApi', () => {
+  it('envoie le Parinaud par œil et plus jamais l ancien champ unique', () => {
+    const result = mapVisualAcuityFormToApi({
+      correction: false,
+      parinaud: 4,
+      parinaud_od: 2,
+      parinaud_og: 3,
+      parinaud_odg: 1.5,
+    });
+    expect(result.parinaud_od).toBe('2');
+    expect(result.parinaud_og).toBe('3');
+    expect(result.parinaud_odg).toBe('1.5');
+    // L'API aligne `parinaud` sur parinaud_odg : le renvoyer ferait revivre une valeur effacée.
+    expect(result).not.toHaveProperty('parinaud');
+  });
+
+  it('envoie null pour un Parinaud effacé', () => {
+    const result = mapVisualAcuityFormToApi({
+      correction: false,
+      parinaud_odg: null,
+    });
+    expect(result.parinaud_odg).toBeNull();
+  });
+
+  it('garde le stade d un 0, sans et avec lunettes', () => {
+    const result = mapVisualAcuityFormToApi({
+      correction: false,
+      avsc_od: 0,
+      avsc_od_stade: 'cld',
+      avac_og: 0,
+      avac_og_stade: 'pl_moins',
+    });
+    expect(result.avsc_od_stade).toBe('cld');
+    expect(result.avac_og_stade).toBe('pl_moins');
+  });
+
+  it('RÉGRESSION : un stade orphelin (acuité devenue non nulle) n est pas envoyé', () => {
+    const result = mapVisualAcuityFormToApi({
+      correction: false,
+      avsc_od: 0.5,
+      avsc_od_stade: 'cld',
+      avac_od: null,
+      avac_od_stade: 'vblm',
+    });
+    expect(result.avsc_od_stade).toBeNull();
+    expect(result.avac_od_stade).toBeNull();
+  });
+
   it('maps base fields without correction', () => {
     const data: VisualAcuity = {
       correction: false,
@@ -71,6 +118,25 @@ describe('mapVisualAcuityFormToApi', () => {
 // =============================================================================
 // mapRefractionFormToApi
 // =============================================================================
+
+describe('mapRefractionFormToApi — cycloplégie', () => {
+  it.each([true, false])('transmet cycloplegie = %s', (valeur) => {
+    expect(
+      mapRefractionFormToApi({ correction: false, cycloplegie: valeur })
+        .cycloplegie,
+    ).toBe(valeur);
+  });
+
+  it('RÉGRESSION : non renseigné reste null, il ne devient pas « non »', () => {
+    expect(
+      mapRefractionFormToApi({ correction: false }).cycloplegie,
+    ).toBeNull();
+    expect(
+      mapRefractionFormToApi({ correction: false, cycloplegie: null })
+        .cycloplegie,
+    ).toBeNull();
+  });
+});
 
 describe('mapRefractionFormToApi', () => {
   const baseRefraction: Refraction = {

@@ -134,6 +134,46 @@ describe('VisualAcuitySchema', () => {
 // REFRACTION SCHEMA
 // =============================================================================
 
+describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
+  it.each([-30, 30])('accepte une sphère de %s D (borne incluse)', (sphere) => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, od_sphere: sphere })
+        .success,
+    ).toBe(true);
+  });
+
+  it.each([-30.25, 30.25])('refuse une sphère de %s D', (sphere) => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, og_sphere: sphere })
+        .success,
+    ).toBe(false);
+  });
+
+  it('RÉGRESSION : une sphère de -25 D (hors des anciennes bornes -20/+15) passe', () => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, od_sphere: -25 }).success,
+    ).toBe(true);
+  });
+
+  it('accepte un cylindre de -10 D et refuse -10,25 D', () => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, od_cylinder: -10 })
+        .success,
+    ).toBe(true);
+    expect(
+      RefractionSchema.safeParse({ correction: false, od_cylinder: -10.25 })
+        .success,
+    ).toBe(false);
+  });
+
+  it.each([true, false, null])('accepte cycloplegie = %s', (valeur) => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, cycloplegie: valeur })
+        .success,
+    ).toBe(true);
+  });
+});
+
 describe('RefractionSchema', () => {
   const allCorrectionFields = {
     od_sphere_avec_correction: 1.0,

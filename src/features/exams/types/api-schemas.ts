@@ -36,13 +36,20 @@ export const PatientNestedApiSchema = z.object({
 export const VisualAcuityApiSchema = z.object({
   id: z.number().optional(),
   parinaud: z.string().nullable().optional(),
+  parinaud_od: z.string().nullable().optional(),
+  parinaud_og: z.string().nullable().optional(),
+  parinaud_odg: z.string().nullable().optional(),
   correction: z.boolean().optional(),
   avsc_od: z.string().nullable().optional(),
   avsc_og: z.string().nullable().optional(),
   avsc_odg: z.string().nullable().optional(),
+  avsc_od_stade: z.string().nullable().optional(),
+  avsc_og_stade: z.string().nullable().optional(),
   avac_od: z.string().nullable().optional(),
   avac_og: z.string().nullable().optional(),
   avac_odg: z.string().nullable().optional(),
+  avac_od_stade: z.string().nullable().optional(),
+  avac_og_stade: z.string().nullable().optional(),
   avac_od_prescrite: z.string().nullable().optional(),
   avac_og_prescrite: z.string().nullable().optional(),
   avac_odg_prescrite: z.string().nullable().optional(),
@@ -88,6 +95,8 @@ export const RefractionApiSchema = z.object({
   addition_og: z.string().nullable().optional(),
   // Pupillary distance
   dp: z.string().nullable().optional(),
+  // Réfraction sous cycloplégie (oui / non / non renseigné)
+  cycloplegie: z.boolean().nullable().optional(),
   created: z.string().optional(),
   modified: z.string().optional(),
 });

@@ -5,7 +5,7 @@
  * n'ont pas changé.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, test, vi } from 'vitest';
@@ -100,9 +100,7 @@ describe('AccidentsRecall', () => {
       await screen.findByRole('button', { name: /rien n.a changé/i }),
     );
 
-    await waitFor(() =>
-      expect(screen.getByText(/confirmés à cet examen/i)).toBeInTheDocument(),
-    );
+    await screen.findByText(/confirmés à cet examen/i);
     expect(
       screen.queryByRole('button', { name: /rien n.a changé/i }),
     ).not.toBeInTheDocument();

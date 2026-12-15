@@ -54,15 +54,12 @@ function capturerPatch() {
 }
 
 describe('DriverAccidentsCard — lecture', () => {
-  test('une fiche vierge affiche « Non renseigné », pas « Non »', () => {
+  test('une fiche vierge affiche « Non renseigné » partout, jamais « Non »', () => {
     renderCard({});
 
-    expect(screen.getByText('Dommage corporel').nextSibling).toHaveTextContent(
-      'Non renseigné',
-    );
-    expect(screen.getByText('Dommage matériel').nextSibling).toHaveTextContent(
-      'Non renseigné',
-    );
+    // Nombre, date, tranche horaire, dommage corporel, dommage matériel.
+    expect(screen.getAllByText('Non renseigné')).toHaveLength(5);
+    expect(screen.queryByText('Non')).not.toBeInTheDocument();
   });
 
   test('affiche la gravité quand le dommage est « oui »', () => {
@@ -73,12 +70,8 @@ describe('DriverAccidentsCard — lecture', () => {
       materiel_dommage: false,
     });
 
-    expect(screen.getByText('Dommage corporel').nextSibling).toHaveTextContent(
-      'Oui — 2 à 3 semaines',
-    );
-    expect(screen.getByText('Dommage matériel').nextSibling).toHaveTextContent(
-      'Non',
-    );
+    expect(screen.getByText('Oui — 2 à 3 semaines')).toBeInTheDocument();
+    expect(screen.getByText('Non')).toBeInTheDocument();
   });
 });
 

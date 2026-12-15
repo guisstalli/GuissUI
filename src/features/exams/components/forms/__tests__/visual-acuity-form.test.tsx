@@ -208,4 +208,86 @@ describe('VisualAcuityForm', () => {
       });
     });
   });
+
+  // --------------------------------------------------------------------------
+  // Stade de basse vision (un 0 n'est pas une mesure) — champ conditionnel
+  // --------------------------------------------------------------------------
+
+  describe('stade de basse vision', () => {
+    it("n'affiche aucun stade tant que l'acuité n'est pas 0", () => {
+      render(<VisualAcuityFormWrapper />);
+
+      expect(screen.queryByText(/stade od/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/stade og/i)).not.toBeInTheDocument();
+    });
+
+    it('affiche le stade sans lunettes quand avsc_od vaut 0', async () => {
+      const user = userEvent.setup();
+      render(<VisualAcuityFormWrapper />);
+
+      const [avscOd] = screen.getAllByPlaceholderText('0 - 10');
+      await user.type(avscOd, '0');
+
+      expect(
+        await screen.findByText(/stade od \(acuité 0\)/i),
+      ).toBeInTheDocument();
+    });
+
+    it('affiche le stade AVEC lunettes quand avac_od vaut 0', async () => {
+      const user = userEvent.setup();
+      render(<VisualAcuityFormWrapper />);
+
+      // L'ordre des champs : AVSC (od, og, odg) puis AVAC (od, og, odg).
+      const champs = screen.getAllByPlaceholderText('0 - 10');
+      await user.type(champs[3], '0');
+
+      expect(
+        await screen.findByText(/stade od \(acuité 0\)/i),
+      ).toBeInTheDocument();
+      // Un seul stade : celui de l'œil droit avec lunettes, pas celui sans lunettes.
+      expect(screen.getAllByText(/stade od/i)).toHaveLength(1);
+    });
+
+    it('refuse un 0 avec lunettes sans stade', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<VisualAcuityFormWrapper onSubmit={onSubmit} />);
+
+      const champs = screen.getAllByPlaceholderText('0 - 10');
+      await user.type(champs[3], '0');
+      await user.click(screen.getByRole('button', { name: /soumettre/i }));
+
+      expect(
+        await screen.findByText(/une acuité de 0 exige le stade/i),
+      ).toBeInTheDocument();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('le stade disparaît quand l acuité repasse au-dessus de 0', async () => {
+      const user = userEvent.setup();
+      render(<VisualAcuityFormWrapper />);
+
+      const [avscOd] = screen.getAllByPlaceholderText('0 - 10');
+      await user.type(avscOd, '0');
+      expect(await screen.findByText(/stade od/i)).toBeInTheDocument();
+
+      await user.type(avscOd, '.5');
+
+      await waitFor(() =>
+        expect(screen.queryByText(/stade od/i)).not.toBeInTheDocument(),
+      );
+    });
+  });
+
+  describe('Parinaud par œil', () => {
+    it('propose OD, OG et ODG', () => {
+      render(<VisualAcuityFormWrapper />);
+
+      expect(
+        screen.getByText(/parinaud \(vision de près\)/i),
+      ).toBeInTheDocument();
+      // 3 listes Parinaud (OD, OG, ODG) : les seuls comboboxes de la section.
+      expect(screen.getAllByRole('combobox')).toHaveLength(3);
+    });
+  });
 });

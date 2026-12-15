@@ -138,6 +138,8 @@ describe('accidents — plus de saisie par examen', () => {
 
   test("n'offre plus de champ « nombre d'accidents »", () => {
     renderForm();
-    expect(screen.queryByLabelText(/nombre d'accidents/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/nombre d'accidents/i),
+    ).not.toBeInTheDocument();
   });
 });
