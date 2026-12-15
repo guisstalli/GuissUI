@@ -69,12 +69,16 @@ export function DismissibleAlert({
 
   return (
     <div
+      role="status"
       className={cn(
-        'flex items-center gap-2 rounded-xl border px-4 py-3 text-sm transition-colors',
+        'flex items-center gap-2 rounded-sm border px-4 py-3 text-sm transition-colors',
         className,
       )}
     >
-      <Link href={href} className="flex flex-1 items-center gap-3">
+      <Link
+        href={href}
+        className="flex flex-1 items-center gap-3 underline-offset-2 hover:underline"
+      >
         {icon}
         <span className="flex-1 font-medium">{children}</span>
         <span className="text-xs opacity-80">{cta}</span>
@@ -83,7 +87,7 @@ export function DismissibleAlert({
         type="button"
         onClick={handleDismiss}
         aria-label="Masquer cette alerte"
-        className="rounded p-1 opacity-60 transition-opacity hover:opacity-100"
+        className="rounded-sm p-1 opacity-70 transition-opacity hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <X className="size-4" />
       </button>

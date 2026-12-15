@@ -2,18 +2,12 @@
 
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
-import {
-  AlertCircle,
-  CalendarCheck,
-  ClipboardList,
-  Truck,
-  Users,
-} from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 
 import { AppShell as Shell } from '@/app/_shell';
-import { KpiCard } from '@/components/ui/kpi-card/kpi-card';
+import { Chiffre } from '@/components/ui/chiffre/chiffre';
 import { Spinner } from '@/components/ui/spinner';
 import { useDashboard } from '@/features/dashboard/api/get-dashboard';
 import { ActiveEvents } from '@/features/dashboard/components/active-events';
@@ -32,46 +26,19 @@ const ExamsChart = dynamic(
     ),
   {
     ssr: false,
-    loading: () => (
-      <div className="h-64 w-full animate-pulse rounded-xl bg-muted" />
-    ),
+    loading: () => <div className="h-64 w-full animate-pulse bg-muted" />,
   },
 );
 
 dayjs.locale('fr');
 
-const RDV_STATUT_BADGES = [
-  {
-    key: 'en_attente',
-    dotClass: 'bg-amber-500',
-    textClass: 'text-amber-700',
-    label: 'En att.',
-  },
-  {
-    key: 'confirme',
-    dotClass: 'bg-blue-600',
-    textClass: 'text-blue-700',
-    label: 'Conf.',
-  },
-  {
-    key: 'present',
-    dotClass: 'bg-emerald-600',
-    textClass: 'text-emerald-700',
-    label: 'Présent',
-  },
-  {
-    key: 'absent',
-    dotClass: 'bg-slate-400',
-    textClass: 'text-slate-500',
-    label: 'Absent',
-  },
-  {
-    key: 'annule',
-    dotClass: 'bg-red-500',
-    textClass: 'text-red-600',
-    label: 'Annulé',
-  },
-] as const;
+const RDV_STATUT_LABELS: Record<string, string> = {
+  en_attente: 'en attente',
+  confirme: 'confirmés',
+  present: 'présents',
+  absent: 'absents',
+  annule: 'annulés',
+};
 
 function DashboardSkeleton() {
   return (
@@ -81,61 +48,43 @@ function DashboardSkeleton() {
   );
 }
 
-function getGreeting(): string {
-  const hour = dayjs().hour();
-  if (hour < 12) return 'Bonjour';
-  if (hour < 18) return 'Bon après-midi';
-  return 'Bonsoir';
-}
-
 export default function DashboardPage() {
   const { data, isLoading } = useDashboard();
   const { user } = useUser();
 
   const dateLabel = dayjs().format('dddd D MMMM YYYY');
-  const greeting = getGreeting();
   const displayName = user?.name || user?.email || 'Utilisateur';
+  const rdvEnAttente = data?.rendez_vous.pending_count ?? 0;
+  const parStatut = data?.rendez_vous.today.by_statut ?? {};
+  const detailRdv = Object.entries(RDV_STATUT_LABELS)
+    .filter(([cle]) => (parStatut[cle] ?? 0) > 0)
+    .map(([cle, libelle]) => `${parStatut[cle]} ${libelle}`)
+    .join(' · ');
 
   return (
-    <Shell title="Tableau de bord">
-      <div className="space-y-6">
-        {/* Greeting */}
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">
-            {greeting}, {displayName}
-          </h2>
-          <p className="mt-0.5 text-sm capitalize text-muted-foreground">
-            {dateLabel}
-          </p>
-        </div>
-
-        {/* Pending RDV alert */}
-        {!isLoading && data && (data.rendez_vous.pending_count ?? 0) > 0 && (
+    <Shell title="Tableau de bord" subtitle={`${dateLabel} · ${displayName}`}>
+      <div className="space-y-7">
+        {/* Alertes d'attente : un seul ton (à surveiller), fermables */}
+        {!isLoading && data && rdvEnAttente > 0 && (
           <DismissibleAlert
             storageKey="dashboard.alert.rdv_pending"
-            signature={alertSignature(data.rendez_vous.pending_count)}
+            signature={alertSignature(rdvEnAttente)}
             href="/gestion/rendez-vous?tab=liste&statut=en_attente"
-            className="border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-400/20 dark:bg-amber-400/[0.06] dark:text-amber-300 dark:hover:bg-amber-400/[0.10]"
-            icon={
-              <AlertCircle className="size-4 shrink-0 text-amber-500 dark:text-amber-400" />
-            }
+            className="border-warning bg-warning-subtle text-warning"
+            icon={<AlertCircle className="size-4 shrink-0" aria-hidden />}
           >
-            {data.rendez_vous.pending_count} réservation
-            {data.rendez_vous.pending_count > 1 ? 's' : ''} en attente de
-            confirmation
+            {rdvEnAttente} réservation{rdvEnAttente > 1 ? 's' : ''} en attente
+            de confirmation
           </DismissibleAlert>
         )}
 
-        {/* Pending event inscriptions alert */}
         {!isLoading && data && (data.evenements.pending_count ?? 0) > 0 && (
           <DismissibleAlert
             storageKey="dashboard.alert.events_pending"
             signature={alertSignature(data.evenements.pending_count)}
             href="/gestion/evenements?statut=en_cours"
-            className="border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 dark:border-violet-400/20 dark:bg-violet-400/[0.06] dark:text-violet-300 dark:hover:bg-violet-400/[0.10]"
-            icon={
-              <AlertCircle className="size-4 shrink-0 text-violet-500 dark:text-violet-400" />
-            }
+            className="border-info bg-info-subtle text-info"
+            icon={<AlertCircle className="size-4 shrink-0" aria-hidden />}
           >
             {data.evenements.pending_count} inscription
             {data.evenements.pending_count > 1 ? 's' : ''} à un événement en
@@ -146,76 +95,73 @@ export default function DashboardPage() {
         {isLoading ? (
           <DashboardSkeleton />
         ) : !data ? (
-          <div className="rounded-lg border border-dashed border-border p-8 text-center">
-            <p className="text-sm text-muted-foreground">
-              Impossible de charger les données du tableau de bord.
-            </p>
+          // Un échec de chargement n'est jamais présenté comme des zéros.
+          <div
+            role="alert"
+            className="rounded-sm border border-danger bg-danger-subtle px-4 py-3 text-sm text-danger"
+          >
+            Impossible de charger les données du tableau de bord. Les chiffres
+            ne sont pas des zéros : ils sont indisponibles.
           </div>
         ) : (
           <>
-            {/* KPI Row */}
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <KpiCard
-                title="Patients"
-                value={data.patients.total}
-                subtitle={`+${data.patients.today_new} aujourd'hui`}
-                icon={Users}
-                trend={data.patients.today_new}
-              />
-              <KpiCard
-                title="Examens aujourd'hui"
-                value={data.examens.today.total}
-                subtitle={`${data.examens.today.adult} adultes, ${data.examens.today.child} enfants`}
-                icon={ClipboardList}
-              />
-              <KpiCard
-                title="Conducteurs"
-                value={data.conducteurs.total}
-                subtitle={`+${data.conducteurs.today_new} aujourd'hui`}
-                icon={Truck}
-                trend={data.conducteurs.today_new}
-              />
-              <KpiCard
-                title="Rendez-vous aujourd'hui"
-                value={data.rendez_vous.today.total}
-                subtitle="total planifiés"
-                icon={CalendarCheck}
+            {/* Le chiffre du jour, puis les chiffres en marge */}
+            <div className="grid items-start gap-x-12 gap-y-7 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <section aria-labelledby="examens-jour" className="min-w-0">
+                <h2 id="examens-jour" className="sr-only">
+                  Examens du jour
+                </h2>
+                <Chiffre
+                  taille="hero"
+                  valeur={data.examens.today.total}
+                  libelle="examens aujourd'hui"
+                  sous={`${data.examens.today.adult} adultes, ${data.examens.today.child} enfants`}
+                  href="/exams"
+                />
+              </section>
+              <aside
+                aria-label="Chiffres du jour"
+                className="flex flex-col gap-[18px] pt-1"
               >
-                {data.rendez_vous.today.by_statut &&
-                  Object.keys(data.rendez_vous.today.by_statut).length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t pt-2">
-                      {RDV_STATUT_BADGES.filter(
-                        ({ key }) =>
-                          (data.rendez_vous.today.by_statut[key] ?? 0) > 0,
-                      ).map(({ key, dotClass, textClass, label }) => (
-                        <span
-                          key={key}
-                          className={`flex items-center gap-1 text-xs ${textClass}`}
-                        >
-                          <span
-                            className={`inline-block size-1.5 rounded-full ${dotClass}`}
-                          />
-                          {data.rendez_vous.today.by_statut[key]} {label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-              </KpiCard>
+                <Chiffre
+                  valeur={data.rendez_vous.today.total}
+                  libelle="rendez-vous aujourd'hui"
+                  sous={detailRdv || 'total planifiés'}
+                  ton={rdvEnAttente > 0 ? 'surveiller' : 'neutre'}
+                  href="/gestion/rendez-vous"
+                />
+                <Chiffre
+                  valeur={data.patients.total}
+                  libelle="patients"
+                  sous={`+${data.patients.today_new} aujourd'hui`}
+                  href="/patients"
+                />
+                <Chiffre
+                  valeur={data.conducteurs.total}
+                  libelle="conducteurs"
+                  sous={`+${data.conducteurs.today_new} aujourd'hui`}
+                  href="/conducteurs"
+                />
+              </aside>
             </div>
 
-            {/* Charts Row */}
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid items-start gap-x-12 gap-y-7 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <ExamsChart data={data.examens.last_7_days} />
               <UpcomingAppointments appointments={data.rendez_vous.prochains} />
             </div>
 
-            {/* Events Section */}
             {data.evenements.en_cours.length > 0 && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-foreground">
+              <section
+                aria-labelledby="evenements-en-cours"
+                className="space-y-2"
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2
+                    id="evenements-en-cours"
+                    className="font-serif text-lg font-semibold leading-6"
+                  >
                     Événements en cours
-                  </h3>
+                  </h2>
                   {data.evenements.inscriptions_aujourd_hui > 0 && (
                     <span className="text-xs text-muted-foreground">
                       {data.evenements.inscriptions_aujourd_hui} inscription
@@ -227,37 +173,41 @@ export default function DashboardPage() {
                   )}
                 </div>
                 <ActiveEvents events={data.evenements.en_cours} />
-              </div>
+              </section>
             )}
 
-            {/* Planned events in next 7 days */}
             {data.evenements.planifies_7j.length > 0 && (
-              <div className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">
+              <section
+                aria-labelledby="evenements-planifies"
+                className="space-y-2"
+              >
+                <h2
+                  id="evenements-planifies"
+                  className="font-serif text-lg font-semibold leading-6"
+                >
                   Événements planifiés (7 prochains jours)
-                </h3>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                </h2>
+                <ul className="grid gap-x-12 border-t border-border-strong sm:grid-cols-2 lg:grid-cols-3">
                   {data.evenements.planifies_7j.map((event) => (
-                    <Link
-                      key={event.id}
-                      href={`/gestion/evenements/${event.id}/inscriptions`}
-                      className="group block rounded-lg border border-border bg-card p-4 transition-shadow hover:shadow-sm"
-                    >
-                      <p className="text-sm font-medium text-foreground group-hover:text-primary">
-                        {event.titre}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {dayjs(event.date_event).isValid()
-                          ? `${dayjs(event.date_event).format('DD/MM/YYYY')} — ${event.lieu}`
-                          : event.lieu}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {event.inscrits} inscrits
-                      </p>
-                    </Link>
+                    <li key={event.id} className="border-b border-border">
+                      <Link
+                        href={`/gestion/evenements/${event.id}/inscriptions`}
+                        className="block py-3 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <p className="text-sm font-semibold text-foreground">
+                          {event.titre}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {dayjs(event.date_event).isValid()
+                            ? `${dayjs(event.date_event).format('DD/MM/YYYY')} — ${event.lieu}`
+                            : event.lieu}{' '}
+                          · {event.inscrits} inscrits
+                        </p>
+                      </Link>
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </section>
             )}
           </>
         )}

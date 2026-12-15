@@ -1,7 +1,5 @@
-import { ArrowRight, MapPin, Users } from 'lucide-react';
 import Link from 'next/link';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 import type { EvenementEnCours } from '../types/schemas';
@@ -27,7 +25,7 @@ function PresenceProgress({
         <span>{pct}%</span>
       </div>
       <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+        className="h-1.5 w-full overflow-hidden bg-muted"
         role="progressbar"
         aria-valuenow={pct}
         aria-valuemin={0}
@@ -35,12 +33,8 @@ function PresenceProgress({
       >
         <div
           className={cn(
-            'h-full rounded-full transition-all',
-            pct >= 75
-              ? 'bg-emerald-500'
-              : pct >= 40
-                ? 'bg-amber-500'
-                : 'bg-primary',
+            'h-full transition-all',
+            pct >= 75 ? 'bg-success' : pct >= 40 ? 'bg-warning' : 'bg-primary',
           )}
           style={{ width: `${pct}%` }}
         />
@@ -52,48 +46,33 @@ function PresenceProgress({
 export function ActiveEvents({ events }: ActiveEventsProps) {
   if (events.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border p-8 text-center">
-        <p className="text-sm text-muted-foreground">
-          Aucun événement en cours.
-        </p>
-      </div>
+      <p className="border-t border-border-strong py-6 text-sm text-muted-foreground">
+        Aucun événement en cours.
+      </p>
     );
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-x-12 border-t border-border-strong sm:grid-cols-2">
       {events.map((event) => (
-        <Link
-          key={event.id}
-          href={`/gestion/evenements/${event.id}/inscriptions`}
-          className="group block"
-        >
-          <Card className="overflow-hidden transition-shadow group-hover:shadow-md">
-            <CardHeader className="pb-2">
-              <div className="flex items-start justify-between gap-2">
-                <CardTitle className="text-sm font-semibold leading-snug text-foreground">
-                  {event.titre}
-                </CardTitle>
-                <ArrowRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{event.lieu}</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Users className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{event.inscrits} inscrits</span>
-              </div>
-              <PresenceProgress
-                presents={event.presents}
-                inscrits={event.inscrits}
-              />
-            </CardContent>
-          </Card>
-        </Link>
+        <li key={event.id} className="border-b border-border">
+          <Link
+            href={`/gestion/evenements/${event.id}/inscriptions`}
+            className="block space-y-2 py-3 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <p className="text-sm font-semibold leading-snug text-foreground">
+              {event.titre}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {event.lieu} · {event.inscrits} inscrits
+            </p>
+            <PresenceProgress
+              presents={event.presents}
+              inscrits={event.inscrits}
+            />
+          </Link>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

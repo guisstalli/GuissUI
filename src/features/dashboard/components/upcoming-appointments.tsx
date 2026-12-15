@@ -1,7 +1,4 @@
-import { Calendar, Clock } from 'lucide-react';
-
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 import type { ProchainsRendezVous } from '../types/schemas';
 
@@ -18,16 +15,15 @@ const STATUT_LABEL: Record<string, string> = {
   ABSENT: 'Absent',
 };
 
-const STATUT_VARIANT: Record<
-  string,
-  'default' | 'secondary' | 'destructive' | 'outline'
-> = {
-  PLANIFIE: 'outline',
-  CONFIRME: 'secondary',
-  EN_COURS: 'default',
-  TERMINE: 'secondary',
-  ANNULE: 'destructive',
-  ABSENT: 'destructive',
+type BadgeVariant = 'default' | 'info' | 'success' | 'danger' | 'warning';
+
+const STATUT_VARIANT: Record<string, BadgeVariant> = {
+  PLANIFIE: 'default',
+  CONFIRME: 'info',
+  EN_COURS: 'success',
+  TERMINE: 'default',
+  ANNULE: 'danger',
+  ABSENT: 'warning',
 };
 
 function formatTime(timeString: string | null | undefined): string {
@@ -36,59 +32,42 @@ function formatTime(timeString: string | null | undefined): string {
   return '--:--';
 }
 
+/** Liste à filets : l'heure d'abord, le patient, l'état. Pas de carte. */
 export function UpcomingAppointments({
   appointments,
 }: UpcomingAppointmentsProps) {
   return (
-    <Card className="h-full">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-sm font-medium">
-          <Calendar
-            className="size-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          Prochains rendez-vous
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {appointments.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            Aucun rendez-vous à venir.
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {appointments.map((appt) => (
-              <li
-                key={appt.id}
-                className="flex items-start justify-between gap-3 rounded-lg border border-border p-3"
-              >
-                <div className="flex items-start gap-2.5">
-                  <div className="bg-primary/10 mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
-                    <Clock
-                      className="size-3.5 text-primary"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      {appt.patient_nom} {appt.patient_prenom}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatTime(appt.heure_debut ?? undefined)}
-                    </p>
-                  </div>
-                </div>
-                <Badge
-                  variant={STATUT_VARIANT[appt.statut] ?? 'outline'}
-                  className="shrink-0 text-xs"
-                >
-                  {STATUT_LABEL[appt.statut] ?? appt.statut}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+    <section aria-labelledby="prochains-rdv" className="min-w-0">
+      <h2
+        id="prochains-rdv"
+        className="mb-1.5 font-serif text-lg font-semibold leading-6"
+      >
+        Prochains rendez-vous
+      </h2>
+      {appointments.length === 0 ? (
+        <p className="border-t border-border-strong py-6 text-sm text-muted-foreground">
+          Aucun rendez-vous à venir.
+        </p>
+      ) : (
+        <ul className="border-t border-border-strong">
+          {appointments.map((appt) => (
+            <li
+              key={appt.id}
+              className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-2.5"
+            >
+              <span className="text-sm font-semibold tabular-nums">
+                {formatTime(appt.heure_debut ?? undefined)}
+              </span>
+              <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+                {appt.patient_nom} {appt.patient_prenom}
+              </span>
+              <Badge variant={STATUT_VARIANT[appt.statut] ?? 'default'}>
+                {STATUT_LABEL[appt.statut] ?? appt.statut}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

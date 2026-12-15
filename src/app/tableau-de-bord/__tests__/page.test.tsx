@@ -1,0 +1,92 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, test, vi } from 'vitest';
+
+import { env } from '@/config/env';
+import { dashboardHandlers } from '@/testing/mocks/handlers/dashboard';
+import { server } from '@/testing/mocks/server';
+import { rtlRender, screen } from '@/testing/test-utils';
+
+import DashboardPage from '../page';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/tableau-de-bord',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock('@/app/_shell', () => ({
+  AppShell: ({
+    children,
+    title,
+    subtitle,
+  }: {
+    children: React.ReactNode;
+    title: string;
+    subtitle?: string;
+  }) => (
+    <>
+      <h1>{title}</h1>
+      <p>{subtitle}</p>
+      {children}
+    </>
+  ),
+}));
+
+vi.mock('@/lib/auth', () => ({
+  useUser: () => ({ user: { name: 'Dr Fatou Wade', email: 'f@guiss.sn' } }),
+}));
+
+// recharts mesure le DOM : sans objet ici, le graphique a son propre test.
+vi.mock('@/features/dashboard/components/exams-chart', () => ({
+  ExamsChart: () => <p>Graphique des examens</p>,
+}));
+
+function afficher() {
+  rtlRender(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <DashboardPage />
+    </QueryClientProvider>,
+  );
+}
+
+describe('Tableau de bord — Registre', () => {
+  test('met le chiffre des examens du jour en tête, avec sa répartition', async () => {
+    server.use(...dashboardHandlers);
+    afficher();
+
+    expect(await screen.findByText(/Dr Fatou Wade/)).toBeVisible();
+    const lien = await screen.findByRole('link', {
+      name: /examens aujourd'hui/,
+    });
+    expect(lien).toHaveTextContent('17');
+    expect(lien).toHaveTextContent('12 adultes, 5 enfants');
+    expect(lien).toHaveAttribute('href', '/exams');
+  });
+
+  test('range les autres effectifs en marge, sans salutation', async () => {
+    server.use(...dashboardHandlers);
+    afficher();
+
+    expect(await screen.findByText('340')).toBeVisible();
+    expect(screen.getByText('120')).toBeVisible();
+    expect(screen.queryByText(/^Bonjour/)).not.toBeInTheDocument();
+  });
+
+  test('un échec de chargement est annoncé, jamais affiché en zéros', async () => {
+    server.use(
+      http.get(`${env.API_URL}/dashboard/`, () =>
+        HttpResponse.json({ detail: 'erreur' }, { status: 500 }),
+      ),
+    );
+    afficher();
+
+    const alerte = await screen.findByRole('alert');
+    expect(alerte).toHaveTextContent(/ne sont pas des zéros/);
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+  });
+});
