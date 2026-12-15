@@ -65,6 +65,18 @@ describe('jetons de la charte v13', () => {
   );
 });
 
+describe('thème sombre en charte v13', () => {
+  test('un seul bloc sombre : aucun jeton oklch hérité ne vient écraser la charte', () => {
+    expect(css.match(/\n\.dark:not\(\.soleil\) \{/g)).toHaveLength(1);
+    expect(css).not.toContain('ADMIN DESIGN TOKENS - DARK MODE');
+    const sombre = jetons(bloc('.dark:not(.soleil)'));
+    expect(sombre['primary']).toBe('#38bdf8');
+    expect(Object.values(sombre).some((v) => v.startsWith('oklch'))).toBe(
+      false,
+    );
+  });
+});
+
 describe('mode plein soleil en charte v13', () => {
   const soleil = jetons(bloc('html.soleil'));
 
