@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 
+import { DictableField } from '@/components/ui/dictation/dictable-field';
 import {
   FormControl,
   FormField,
@@ -432,16 +433,21 @@ export function BiomicroscopyPosteriorForm({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Observation</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="Notes additionnelles..."
-                    className="resize-none"
-                    rows={3}
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) => field.onChange(e.target.value || null)}
-                  />
-                </FormControl>
+                <DictableField
+                  champ="biomicroscopie_posterieure.observation"
+                  label="Observation"
+                >
+                  <FormControl>
+                    <Textarea
+                      placeholder="Notes additionnelles..."
+                      className="resize-none"
+                      rows={3}
+                      {...field}
+                      value={field.value ?? ''}
+                      onChange={(e) => field.onChange(e.target.value || null)}
+                    />
+                  </FormControl>
+                </DictableField>
                 <FormMessage />
               </FormItem>
             )}

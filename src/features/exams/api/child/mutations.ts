@@ -1,7 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { useDicteeRelecturePayload } from '@/components/ui/dictation/use-dictee-relecture-payload';
 import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
+import {
+  avecRelecture,
+  type DicteeRelecturePayload,
+} from '@/lib/dictee/champs';
 import { MutationConfig } from '@/lib/react-query';
 
 import type { ExamenChildDetailApi } from '../../types/api-schemas';
@@ -252,13 +257,15 @@ type UseUpdateClinicalDataOptions = {
 export const useUpdateClinicalData = ({
   mutationConfig = {},
 }: UseUpdateClinicalDataOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: updateClinicalData,
+    mutationFn: ({ id, data }) =>
+      updateClinicalData({ id, data: avecRelecture(data, relecture) }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getChildExamQueryOptions(variables.id).queryKey,
@@ -297,12 +304,14 @@ export const useUpdateClinicalData = ({
 
 export const completeChildExam = ({
   id,
+  relecture = {},
 }: {
   id: number;
+  relecture?: DicteeRelecturePayload;
 }): Promise<ExamenChildDetailApi> => {
   return api.post<ExamenChildDetailApi>(
     `/depistage/examens/enfants/${id}/complete/`,
-    { mark_completed: true },
+    avecRelecture({ mark_completed: true }, relecture),
   );
 };
 
@@ -313,13 +322,14 @@ type UseCompleteChildExamOptions = {
 export const useCompleteChildExam = ({
   mutationConfig = {},
 }: UseCompleteChildExamOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: completeChildExam,
+    mutationFn: ({ id }) => completeChildExam({ id, relecture }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getChildExamQueryOptions(variables.id).queryKey,

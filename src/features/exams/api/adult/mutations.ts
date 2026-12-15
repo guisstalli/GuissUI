@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { useDicteeRelecturePayload } from '@/components/ui/dictation/use-dictee-relecture-payload';
 import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
+import { avecRelecture } from '@/lib/dictee/champs';
 import { MutationConfig } from '@/lib/react-query';
 
 import type { ExamenAdultDetailApi } from '../../types/api-schemas';
@@ -176,13 +178,15 @@ type UseAddClinicalDataOptions = {
 export const useAddClinicalData = ({
   mutationConfig = {},
 }: UseAddClinicalDataOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: addClinicalData,
+    mutationFn: ({ id, data }) =>
+      addClinicalData({ id, data: avecRelecture(data, relecture) }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getAdultExamQueryOptions(variables.id).queryKey,
@@ -237,13 +241,15 @@ type UseUpdateSectionOptions = {
 export const useUpdateSection = ({
   mutationConfig = {},
 }: UseUpdateSectionOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: updateSection,
+    mutationFn: ({ id, data }) =>
+      updateSection({ id, data: avecRelecture(data, relecture) }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getAdultExamQueryOptions(variables.id).queryKey,
@@ -295,13 +301,18 @@ type UseCompleteAdultExamOptions = {
 export const useCompleteAdultExam = ({
   mutationConfig = {},
 }: UseCompleteAdultExamOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: completeAdultExam,
+    mutationFn: ({ id, data }) =>
+      completeAdultExam({
+        id,
+        data: avecRelecture(data ?? { mark_completed: true }, relecture),
+      }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getAdultExamQueryOptions(variables.id).queryKey,

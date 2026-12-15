@@ -19,6 +19,8 @@ import { Header } from '@/components/layouts/header';
 import { AppSidebar } from '@/components/layouts/sidebar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
+import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-context';
 import { useNotifications } from '@/components/ui/notifications';
 import {
   ResizableHandle,
@@ -123,6 +125,14 @@ const TECHNICAL_SUBS = ['acuity', 'refraction', 'tension'];
 const CLINICAL_SUBS = ['plaintes', 'biomicroscopy', 'perimetry', 'attachments'];
 
 export default function AdultExamPage() {
+  return (
+    <DicteeReviewProvider>
+      <AdultExamPageInner />
+    </DicteeReviewProvider>
+  );
+}
+
+function AdultExamPageInner() {
   const params = useParams();
   const router = useRouter();
   const examId = params.id as string;
@@ -656,6 +666,7 @@ export default function AdultExamPage() {
         isUncompleting={isUncompleting}
         // Attachments
         clinicalExamId={clinicalExamId}
+        dicteeNonRelue={examData?.dictee_non_relue}
         onUploaded={handleAttachmentUploaded}
       />
     </SidebarProvider>
@@ -694,6 +705,8 @@ interface AdultExamContentProps {
   isUncompleting: boolean;
   // Attachments
   clinicalExamId?: number;
+  /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
+  dicteeNonRelue?: readonly string[];
   onUploaded?: () => void;
 }
 
@@ -725,6 +738,7 @@ function AdultExamContent(props: AdultExamContentProps) {
     isCompleting,
     isUncompleting,
     clinicalExamId,
+    dicteeNonRelue,
     onUploaded,
   } = props;
 
@@ -767,6 +781,7 @@ function AdultExamContent(props: AdultExamContentProps) {
           title="Examen Adulte"
           patientName={`${patient.lastName}, ${patient.firstName}`}
         />
+        <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
         <div className="flex flex-1 overflow-hidden">
           <OrdonnanceFormDialog
