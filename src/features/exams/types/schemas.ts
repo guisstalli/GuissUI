@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+import { DICTEE_CHAMPS } from '@/lib/dictee/champs';
+
+/** Marque de relecture d'une dictée (D19), commune aux corps d'enregistrement d'examen. */
+const DicteeRelecturePayloadShape = {
+  dictee_non_relue: z.array(z.enum(DICTEE_CHAMPS)).optional(),
+  dictee_relue: z.array(z.enum(DICTEE_CHAMPS)).optional(),
+};
+
 // =============================================================================
 // COMMON ENUMS - TECHNICAL
 // =============================================================================
@@ -1089,6 +1097,7 @@ export const ExamenAdultDetailSchema = z.object({
 export const ExamenAdultProgressiveSchema = z.object({
   section: SectionEnum,
   data: z.record(z.unknown()),
+  ...DicteeRelecturePayloadShape,
 });
 
 /** Finalisation examen */
@@ -1096,6 +1105,7 @@ export const ExamenAdultCompleteSchema = z.object({
   technical_data: z.record(z.unknown()).optional(),
   clinical_data: z.record(z.unknown()).optional(),
   mark_completed: z.boolean().default(true),
+  ...DicteeRelecturePayloadShape,
 });
 
 /** Réponse paginée examens adulte */
