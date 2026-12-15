@@ -4,6 +4,7 @@ import { ClipboardCheck } from 'lucide-react';
 import Link from 'next/link';
 
 import { Card, CardContent } from '@/components/ui/card';
+import { paths } from '@/config/paths';
 
 import { useARelireComptes } from '../api/get-a-relire-comptes';
 import { LIBELLES_MOTIF, MOTIFS } from '../types/schemas';
@@ -27,7 +28,7 @@ export function CompteurARelire({ enabled = true }: { enabled?: boolean }) {
         </div>
         <div className="min-w-0 flex-1">
           <Link
-            href="/a-relire"
+            href={paths.aRelire.getHref()}
             className="text-sm font-medium hover:underline"
           >
             Examens à relire
@@ -36,17 +37,17 @@ export function CompteurARelire({ enabled = true }: { enabled?: boolean }) {
             Mesures sans conclusion, signalements, drapeaux rouges non ouverts.
           </p>
         </div>
-        <span
-          className="text-3xl font-semibold tabular-nums"
-          aria-label={`${data.total} examens à relire`}
-        >
+        {/* aria-label sur un <span> sans rôle est ignoré par les lecteurs
+            d'écran : le libellé passe en texte masqué visuellement. */}
+        <p className="text-3xl font-semibold tabular-nums">
           {data.total}
-        </span>
+          <span className="sr-only"> examens à relire</span>
+        </p>
         <ul className="flex w-full flex-wrap gap-2 text-xs">
           {MOTIFS.map((motif) => (
             <li key={motif}>
               <Link
-                href={`/a-relire?motif=${motif}`}
+                href={paths.aRelire.getHref(motif)}
                 className="rounded-md border px-2 py-1 hover:bg-accent"
               >
                 {data.libelles?.[motif] ?? LIBELLES_MOTIF[motif]}

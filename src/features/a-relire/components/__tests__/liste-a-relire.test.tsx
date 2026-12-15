@@ -4,7 +4,13 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { env } from '@/config/env';
 import { server } from '@/testing/mocks/server';
-import { rtlRender, screen, userEvent, waitFor } from '@/testing/test-utils';
+import {
+  rtlRender,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from '@/testing/test-utils';
 
 import { CompteurARelire } from '../compteur-a-relire';
 import { ListeARelire } from '../liste-a-relire';
@@ -122,8 +128,14 @@ describe('Liste « À relire »', () => {
 
     rendre();
 
-    const onglets = await screen.findAllByRole('tab');
+    const filtre = await screen.findByRole('group', {
+      name: 'Filtrer par motif de relecture',
+    });
+    const onglets = within(filtre).getAllByRole('button');
     expect(onglets).toHaveLength(4);
+    // Un seul motif actif à la fois, annoncé comme bouton enfoncé.
+    expect(onglets[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(onglets[3]).toHaveAttribute('aria-pressed', 'false');
     await waitFor(() => expect(onglets[0]).toHaveTextContent('Toutes5'));
     expect(onglets[1]).toHaveTextContent(
       'Mesures faites, sans conclusion médicale3',
@@ -157,7 +169,9 @@ describe('Liste « À relire »', () => {
     rendre({ motif: 'drapeau_rouge', onMotifChange });
     await waitFor(() => expect(motifs).toContain('drapeau_rouge'));
 
-    await user.click(await screen.findByRole('tab', { name: /^Toutes/ }));
+    await user.click(
+      await screen.findByRole('button', { name: /^Toutes/, pressed: false }),
+    );
     expect(onMotifChange).toHaveBeenCalledWith(null);
   });
 
@@ -190,7 +204,12 @@ describe('Compteur « À relire » du tableau de bord', () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByLabelText('5 examens à relire')).toBeVisible();
+    expect(
+      await screen.findByText(
+        (_, el) =>
+          el?.tagName === 'P' && el.textContent === '5 examens à relire',
+      ),
+    ).toBeVisible();
     expect(
       screen.getByRole('link', { name: /Drapeau rouge.*2/ }),
     ).toHaveAttribute('href', '/a-relire?motif=drapeau_rouge');

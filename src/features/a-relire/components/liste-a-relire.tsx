@@ -86,9 +86,12 @@ export function ListeARelire({
 
   return (
     <div className="space-y-4">
+      {/* Boutons bascule et non onglets : il n'y a qu'une liste, filtrée, et
+          pas de panneaux distincts à associer (role="tab" annoncerait une
+          navigation clavier par flèches qui n'existe pas). */}
       <div
-        role="tablist"
-        aria-label="Motifs de relecture"
+        role="group"
+        aria-label="Filtrer par motif de relecture"
         className="flex flex-wrap gap-2"
       >
         {onglets.map(({ cle, titre }) => {
@@ -98,8 +101,7 @@ export function ListeARelire({
             <button
               key={cle ?? 'toutes'}
               type="button"
-              role="tab"
-              aria-selected={actif}
+              aria-pressed={actif}
               onClick={() => onMotifChange(cle)}
               className={cn(
                 'flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors',

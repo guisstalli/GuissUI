@@ -4,7 +4,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Flag, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,12 +53,16 @@ type LigneProps = { signalement: Signalement; sens: Sens };
 function LigneSignalement({ signalement: s, sens }: LigneProps) {
   const cloture = useCloturerSignalement();
   const ouvert = s.statut === 'ouvert';
+  // Les boutons se répètent d'une ligne à l'autre : on les rattache à
+  // l'examen concerné pour qu'un lecteur d'écran sache lequel il clôt.
+  const idExamen = useId();
 
   return (
     <li className="flex flex-wrap items-start gap-3 border-b p-4 last:border-b-0">
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            id={idExamen}
             href={lienExamen(s)}
             className="text-sm font-medium text-primary hover:underline"
           >
@@ -84,6 +88,7 @@ function LigneSignalement({ signalement: s, sens }: LigneProps) {
           {sens === 'recus' && (
             <Button
               size="sm"
+              aria-describedby={idExamen}
               disabled={cloture.isPending}
               onClick={() =>
                 cloture.mutate({ signalementId: s.id, action: 'traiter' })
@@ -96,6 +101,7 @@ function LigneSignalement({ signalement: s, sens }: LigneProps) {
             <Button
               size="sm"
               variant="outline"
+              aria-describedby={idExamen}
               disabled={cloture.isPending}
               onClick={() =>
                 cloture.mutate({ signalementId: s.id, action: 'annuler' })
@@ -133,8 +139,9 @@ export function ListeSignalements() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
+        {/* Boutons bascule : une seule liste filtrée, pas d'onglets à panneaux. */}
         <div
-          role="tablist"
+          role="group"
           aria-label="Sens des signalements"
           className="flex gap-2"
         >
@@ -142,8 +149,7 @@ export function ListeSignalements() {
             <button
               key={cle}
               type="button"
-              role="tab"
-              aria-selected={sens === cle}
+              aria-pressed={sens === cle}
               onClick={() => {
                 setSens(cle);
                 setPage(1);

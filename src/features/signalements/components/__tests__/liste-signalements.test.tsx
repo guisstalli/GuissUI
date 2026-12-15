@@ -81,9 +81,12 @@ describe('Mes signalements', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
 
     rendre();
-    await user.click(
-      await screen.findByRole('button', { name: 'Marquer comme traité' }),
-    );
+    const traiter = await screen.findByRole('button', {
+      name: 'Marquer comme traité',
+    });
+    // Le bouton se répète d'une ligne à l'autre : il nomme son examen.
+    expect(traiter).toHaveAccessibleDescription('Examen adulte n° 12');
+    await user.click(traiter);
 
     await waitFor(() => expect(traite).toBe(true));
     // La liste est rechargée : le signalement clos n'offre plus d'action.
@@ -114,7 +117,11 @@ describe('Mes signalements', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
 
     rendre();
-    await user.click(screen.getByRole('tab', { name: 'Émis' }));
+    await user.click(screen.getByRole('button', { name: 'Émis' }));
+    expect(screen.getByRole('button', { name: 'Émis' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     expect(await screen.findByText(/À Technicien/)).toBeVisible();
     expect(
