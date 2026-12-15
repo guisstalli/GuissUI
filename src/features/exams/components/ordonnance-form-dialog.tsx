@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog/dialog';
+import { DictableField } from '@/components/ui/dictation/dictable-field';
 import { Checkbox } from '@/components/ui/form/checkbox';
 import { Input } from '@/components/ui/form/input';
 import { Label } from '@/components/ui/form/label';
@@ -879,11 +880,16 @@ export function OrdonnanceFormDialog({
                   >
                     Instructions générales
                   </Label>
-                  <Input
-                    id="notes_generales"
-                    placeholder="ex : ne pas arrêter brutalement le traitement"
-                    {...form.register('notes_generales')}
-                  />
+                  <DictableField
+                    champ="ordonnance.notes_generales"
+                    label="Instructions générales"
+                  >
+                    <Input
+                      id="notes_generales"
+                      placeholder="ex : ne pas arrêter brutalement le traitement"
+                      {...form.register('notes_generales')}
+                    />
+                  </DictableField>
                 </div>
                 <div>
                   <Label
