@@ -60,6 +60,14 @@ describe('Dialogue « Signaler à… »', () => {
       await screen.findByText('Choisissez le profil à prévenir.'),
     ).toBeVisible();
     expect(screen.getByText("Écrivez ce qu'il faut regarder.")).toBeVisible();
+    // Les erreurs sont rattachées à leur champ, pas seulement affichées.
+    expect(screen.getByLabelText('Profil prévenu')).toHaveAccessibleDescription(
+      'Choisissez le profil à prévenir.',
+    );
+    expect(screen.getByLabelText('Message')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     expect(appels).toBe(0);
   });
 

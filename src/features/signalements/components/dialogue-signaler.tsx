@@ -151,10 +151,16 @@ export function DialogueSignaler({
                   id="sig-examen"
                   inputMode="numeric"
                   className={champClass}
+                  aria-required="true"
                   aria-invalid={!!errors.examen_id}
+                  aria-describedby={
+                    errors.examen_id ? 'sig-examen-erreur' : undefined
+                  }
                   {...register('examen_id')}
                 />
-                <ErreurChamp errorMessage={errors.examen_id?.message} />
+                <div id="sig-examen-erreur">
+                  <ErreurChamp errorMessage={errors.examen_id?.message} />
+                </div>
               </div>
             </div>
           )}
@@ -186,7 +192,11 @@ export function DialogueSignaler({
             <select
               id="sig-profil"
               className={champClass}
+              aria-required="true"
               aria-invalid={!!errors.profil_destinataire}
+              aria-describedby={
+                errors.profil_destinataire ? 'sig-profil-erreur' : undefined
+              }
               defaultValue=""
               {...register('profil_destinataire')}
             >
@@ -197,9 +207,11 @@ export function DialogueSignaler({
                 </option>
               ))}
             </select>
-            {errors.profil_destinataire && (
-              <ErreurChamp errorMessage="Choisissez le profil à prévenir." />
-            )}
+            <div id="sig-profil-erreur">
+              {errors.profil_destinataire && (
+                <ErreurChamp errorMessage="Choisissez le profil à prévenir." />
+              )}
+            </div>
           </div>
 
           <div className="space-y-1">
@@ -211,10 +223,19 @@ export function DialogueSignaler({
               rows={3}
               maxLength={LONGUEUR_MESSAGE}
               className={`${champClass} h-auto min-h-[72px] py-2`}
+              aria-required="true"
               aria-invalid={!!errors.message}
+              aria-describedby={
+                errors.message ? 'sig-message-erreur' : 'sig-message-aide'
+              }
               {...register('message')}
             />
-            <ErreurChamp errorMessage={errors.message?.message} />
+            <p id="sig-message-aide" className="text-xs text-muted-foreground">
+              {LONGUEUR_MESSAGE} caractères au plus, sans donnée clinique.
+            </p>
+            <div id="sig-message-erreur">
+              <ErreurChamp errorMessage={errors.message?.message} />
+            </div>
           </div>
 
           <DialogFooter>
