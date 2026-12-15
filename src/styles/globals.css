@@ -211,7 +211,12 @@
   --chart-4: #d9a64a;
   --chart-5: #7a837d;
 
+  --shadow-float: 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+
   --sidebar: #0a110e;
+  --sidebar-foreground: #e9e7df;
+  --sidebar-muted: #a7b0aa;
+  --sidebar-eyebrow: #9cc9b1;
   --sidebar-border: rgba(233, 231, 223, 0.08);
 }
 
