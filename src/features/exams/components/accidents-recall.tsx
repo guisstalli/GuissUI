@@ -102,7 +102,7 @@ export function AccidentsRecall({ examId }: { examId: number }) {
           </dl>
 
           {data.confirme_a_cet_examen ? (
-            <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+            <p className="flex items-center gap-1.5 text-sm text-success">
               <CheckCircle2 className="size-4" aria-hidden="true" />
               Confirmés à cet examen
               {data.confirme_le &&

@@ -289,5 +289,34 @@ describe('VisualAcuityForm', () => {
       // 3 listes Parinaud (OD, OG, ODG) : les seuls comboboxes de la section.
       expect(screen.getAllByRole('combobox')).toHaveLength(3);
     });
+
+    it('chaque bouton « Effacer » nomme l œil qu il vide', async () => {
+      function AvecParinaud() {
+        const form = useForm<VisualAcuityFormValues>({
+          defaultValues: { correction: false, parinaud_od: 2, parinaud_og: 3 },
+        });
+        return (
+          <FormProvider {...form}>
+            <VisualAcuityForm />
+          </FormProvider>
+        );
+      }
+      const user = userEvent.setup();
+      render(<AvecParinaud />);
+
+      // Trois « Effacer » identiques ne disent pas, au lecteur d'écran, lequel vide quoi.
+      expect(
+        screen.getByRole('button', { name: 'Effacer le Parinaud OD (Droit)' }),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: 'Effacer le Parinaud OG (Gauche)' }),
+      );
+      expect(
+        screen.queryByRole('button', { name: /effacer le parinaud og/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /effacer le parinaud od/i }),
+      ).toBeInTheDocument();
+    });
   });
 });

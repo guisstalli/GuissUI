@@ -30,8 +30,21 @@ describe('mapVisualAcuityFormToApi', () => {
     expect(result.parinaud_od).toBe('2');
     expect(result.parinaud_og).toBe('3');
     expect(result.parinaud_odg).toBe('1.5');
-    // L'API aligne `parinaud` sur parinaud_odg : le renvoyer ferait revivre une valeur effacée.
-    expect(result).not.toHaveProperty('parinaud');
+    // L'ancien champ suit parinaud_odg, jamais sa propre valeur lue.
+    expect(result.parinaud).toBe('1.5');
+  });
+
+  it('RÉGRESSION : effacer le Parinaud d un dossier ancien vide aussi l ancien champ', () => {
+    // Dossier ancien : seul `parinaud` (5) existe, lu dans ODG. L'API ne recopie
+    // `parinaud` que si parinaud_odg change ; null -> null ne change rien, donc
+    // sans `parinaud: null` explicite la valeur revenait au rechargement.
+    const result = mapVisualAcuityFormToApi({
+      correction: false,
+      parinaud: 5,
+      parinaud_odg: null,
+    });
+    expect(result.parinaud_odg).toBeNull();
+    expect(result.parinaud).toBeNull();
   });
 
   it('envoie null pour un Parinaud effacé', () => {

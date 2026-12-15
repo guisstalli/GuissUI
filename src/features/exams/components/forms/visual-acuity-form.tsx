@@ -81,6 +81,7 @@ function ParinaudSelect({ name, label }: { name: string; label: string }) {
             <button
               type="button"
               className="text-xs text-muted-foreground underline"
+              aria-label={`Effacer le Parinaud ${label}`}
               onClick={() => field.onChange(null)}
             >
               Effacer

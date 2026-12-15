@@ -55,8 +55,11 @@ export const mapVisualAcuityFormToApi = (data: VisualAcuity) => {
   const correction = data.correction ?? false;
 
   return {
-    // L'ancien champ `parinaud` n'est plus envoyé : l'API le tient aligné sur
-    // parinaud_odg. L'envoyer ferait revivre une valeur effacée.
+    // L'ancien champ `parinaud` suit parinaud_odg (double écriture, phase
+    // expand). On l'envoie ALIGNÉ, jamais avec sa valeur lue : l'API ne le
+    // recopie que si parinaud_odg change, si bien qu'effacer le Parinaud d'un
+    // dossier ancien (seul `parinaud` rempli, ODG vide) ne l'effaçait pas.
+    parinaud: toFixedDecimalString(data.parinaud_odg, 1),
     parinaud_od: toFixedDecimalString(data.parinaud_od, 1),
     parinaud_og: toFixedDecimalString(data.parinaud_og, 1),
     parinaud_odg: toFixedDecimalString(data.parinaud_odg, 1),
