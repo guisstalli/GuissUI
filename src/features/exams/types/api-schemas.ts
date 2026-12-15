@@ -268,13 +268,6 @@ export const DriverExperienceApiSchema = z.object({
   deces_cause: z.string().nullable().optional(),
   inactif_cause: z.string().nullable().optional(),
   km_parcourus: z.string().nullable().optional(),
-  nombre_accidents: z.number().nullable().optional(),
-  tranche_horaire: z.string().nullable().optional(),
-  corporel_dommage: z.boolean().optional(),
-  corporel_dommage_type: z.string().nullable().optional(),
-  materiel_dommage: z.boolean().optional(),
-  materiel_dommage_type: z.string().nullable().optional(),
-  date_dernier_accident: z.string().nullable().optional(),
 });
 
 // =============================================================================

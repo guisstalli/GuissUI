@@ -17,6 +17,11 @@ vi.mock('@/features/exams/api/adult/driver-experience', () => ({
   useUpsertDriverExperience: () => ({ mutate: upsert, isPending: false }),
 }));
 
+vi.mock('@/features/exams/api/adult/accidents-confirmation', () => ({
+  useAccidentsConfirmation: () => ({ data: undefined, isLoading: true }),
+  useConfirmAccidents: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
 import { DriverExperienceForm } from '../driver-experience-form';
 
 function renderForm() {
@@ -100,5 +105,39 @@ describe('champs conditionnels — nettoyage à la bascule', () => {
     await waitFor(() => expect(upsert).toHaveBeenCalled());
     const { data } = upsert.mock.calls[0][0];
     expect(data.inactif_cause ?? '').toBe('');
+  });
+});
+
+describe('accidents — plus de saisie par examen', () => {
+  test("RÉGRESSION : l'envoi ne porte aucun champ d'accident (la fiche en est la seule source)", async () => {
+    // Avant la décision Q5, ce formulaire postait corporel_dommage=false et
+    // materiel_dommage=false par défaut : un « non » que personne n'avait dit,
+    // qui écrasait désormais la fiche du conducteur.
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('button', { name: /sauvegarder/i }));
+
+    await waitFor(() => expect(upsert).toHaveBeenCalled());
+    const { data } = upsert.mock.calls[0][0];
+    expect(Object.keys(data)).not.toEqual(
+      expect.arrayContaining(['corporel_dommage']),
+    );
+    for (const champ of [
+      'nombre_accidents',
+      'date_dernier_accident',
+      'tranche_horaire',
+      'corporel_dommage',
+      'corporel_dommage_type',
+      'materiel_dommage',
+      'materiel_dommage_type',
+    ]) {
+      expect(data).not.toHaveProperty(champ);
+    }
+  });
+
+  test("n'offre plus de champ « nombre d'accidents »", () => {
+    renderForm();
+    expect(screen.queryByLabelText(/nombre d'accidents/i)).not.toBeInTheDocument();
   });
 });
