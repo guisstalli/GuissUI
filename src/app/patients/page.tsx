@@ -144,9 +144,14 @@ export default function PatientsPage() {
     params: { is_driver: false, is_adult: false, limit: 1, offset: 0 },
   });
 
-  const totalPatients = totalPatientsData?.count ?? 0;
-  const adultPatients = adultPatientsData?.count ?? 0;
-  const childPatients = childPatientsData?.count ?? 0;
+  // Pas de « ?? 0 » : un échec de chargement n'est pas un effectif nul.
+  const totalPatients = totalPatientsData?.count;
+  const adultPatients = adultPatientsData?.count;
+  const childPatients = childPatientsData?.count;
+  const partDuTotal = (effectif: number | undefined) =>
+    effectif === undefined || !totalPatients
+      ? '—'
+      : `${Math.round((effectif / totalPatients) * 100)}% du total`;
 
   const deletePatientMutation = useDeletePatient({
     mutationConfig: {
@@ -284,20 +289,12 @@ export default function PatientsPage() {
         <Chiffre
           valeur={adultPatients}
           libelle="Adultes"
-          sous={
-            totalPatients > 0
-              ? `${Math.round((adultPatients / totalPatients) * 100)}% du total`
-              : '—'
-          }
+          sous={partDuTotal(adultPatients)}
         />
         <Chiffre
           valeur={childPatients}
           libelle="Enfants"
-          sous={
-            totalPatients > 0
-              ? `${Math.round((childPatients / totalPatients) * 100)}% du total`
-              : '—'
-          }
+          sous={partDuTotal(childPatients)}
         />
       </div>
 

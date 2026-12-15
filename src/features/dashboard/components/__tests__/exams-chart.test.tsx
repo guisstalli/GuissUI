@@ -11,6 +11,12 @@ const SEMAINE = [
 ];
 
 describe('phraseDeLecture', () => {
+  test('accorde le singulier quand il y a un seul examen', () => {
+    expect(phraseDeLecture([{ date: '2026-05-05', total: 1 }])).toMatch(
+      /^1 examen sur 7 jours/,
+    );
+  });
+
   test('donne le total et le jour le plus chargé', () => {
     expect(phraseDeLecture(SEMAINE)).toBe(
       '32 examens sur 7 jours ; le plus chargé : mercredi (14).',

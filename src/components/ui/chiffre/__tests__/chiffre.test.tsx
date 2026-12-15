@@ -37,4 +37,18 @@ describe('Chiffre', () => {
     expect(screen.getByText('2').parentElement).toHaveClass('border-l-danger');
     expect(screen.getByText('2')).toHaveClass('text-danger');
   });
+
+  test("une valeur absente s'affiche « — » et « indisponible », jamais 0", () => {
+    rtlRender(<Chiffre valeur={undefined} libelle="Total patients" />);
+
+    expect(screen.getByText('—')).toBeVisible();
+    expect(screen.getByText('indisponible')).toBeVisible();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+  });
+
+  test("l'état à surveiller est dit en toutes lettres, pas par la couleur seule", () => {
+    rtlRender(<Chiffre valeur={4} libelle="rendez-vous" ton="surveiller" />);
+
+    expect(screen.getByText('À surveiller')).toBeVisible();
+  });
 });

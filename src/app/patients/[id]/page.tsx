@@ -96,7 +96,12 @@ export default function PatientDetailPage() {
   });
 
   // Récupérer les examens du patient
-  const { data: patientExams, isLoading: isLoadingExams } = usePatientExams({
+  const {
+    data: patientExams,
+    isLoading: isLoadingExams,
+    isError: isExamsError,
+    refetch: refetchExams,
+  } = usePatientExams({
     patientId,
     enabled: !!patientId,
   });
@@ -335,6 +340,24 @@ export default function PatientDetailPage() {
           {isLoadingExams ? (
             <div className="flex h-32 items-center justify-center">
               <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : isExamsError ? (
+            // Un échec n'est pas « aucun examen » : on risquerait un doublon.
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-sm border border-danger bg-danger-subtle px-4 py-3 text-sm text-danger"
+            >
+              <span>
+                Impossible de charger les examens de ce patient. Cela ne
+                signifie pas qu&apos;il n&apos;en a pas.
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => refetchExams()}
+              >
+                Réessayer
+              </Button>
             </div>
           ) : (
             <div className="space-y-6">

@@ -6,8 +6,11 @@ import { cn } from '@/lib/utils';
 export type ChiffreTon = 'neutre' | 'normal' | 'surveiller' | 'anormal';
 
 interface ChiffreProps {
-  /** Valeur lue : nombre ou texte. Jamais un zéro de substitution. */
-  valeur: number | string;
+  /**
+   * Valeur lue : nombre ou texte. Jamais un zéro de substitution :
+   * absente (échec ou chargement), elle s'affiche « — » et « indisponible ».
+   */
+  valeur: number | string | null | undefined;
   /** Complément collé à la valeur (« sur 20 », « % »). */
   unite?: string;
   libelle: string;
@@ -27,6 +30,12 @@ const TON_BORDURE: Record<ChiffreTon, string> = {
   normal: 'border-l-success',
   surveiller: 'border-l-warning',
   anormal: 'border-l-danger',
+};
+
+/** Le ton ne repose pas sur la couleur seule : un mot le dit aussi. */
+const TON_MOT: Partial<Record<ChiffreTon, string>> = {
+  surveiller: 'À surveiller',
+  anormal: 'Anormal',
 };
 
 const TON_VALEUR: Record<ChiffreTon, string> = {
@@ -51,6 +60,8 @@ export function Chiffre({
   className,
   children,
 }: ChiffreProps) {
+  const absente = valeur === null || valeur === undefined;
+  const mot = TON_MOT[ton];
   const classes = cn(
     'flex flex-col gap-0.5 border-l-2 pl-3 no-underline',
     TON_BORDURE[ton],
@@ -70,7 +81,7 @@ export function Chiffre({
           TON_VALEUR[ton],
         )}
       >
-        {valeur}
+        {absente ? '—' : valeur}
         {unite && (
           <small className="ml-1.5 font-sans text-sm font-medium text-muted-foreground">
             {unite}
@@ -78,7 +89,15 @@ export function Chiffre({
         )}
       </span>
       <span className="text-sm font-semibold text-foreground">{libelle}</span>
+      {absente && (
+        <span className="text-xs text-muted-foreground">indisponible</span>
+      )}
       {sous && <span className="text-xs text-muted-foreground">{sous}</span>}
+      {mot && !absente && (
+        <span className={cn('text-xs font-semibold', TON_VALEUR[ton])}>
+          {mot}
+        </span>
+      )}
       {children}
     </>
   );

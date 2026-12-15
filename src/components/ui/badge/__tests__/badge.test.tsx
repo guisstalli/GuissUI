@@ -9,7 +9,7 @@ describe('Badge Registre', () => {
     ['danger', 'text-danger'],
     ['info', 'text-info'],
     ['adulte', 'text-serie-adulte'],
-    ['enfant', 'text-serie-enfant'],
+    ['enfant', 'text-serie-enfant-texte'],
     ['conducteur', 'text-serie-conducteur'],
   ] as const)('variante %s utilise le jeton %s', (variant, classe) => {
     render(<Badge variant={variant}>Libellé</Badge>);

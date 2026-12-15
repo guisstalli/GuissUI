@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { AppShell as Shell } from '@/app/_shell';
 import { Chiffre } from '@/components/ui/chiffre/chiffre';
 import { Spinner } from '@/components/ui/spinner';
+import { paths } from '@/config/paths';
 import { useDashboard } from '@/features/dashboard/api/get-dashboard';
 import { ActiveEvents } from '@/features/dashboard/components/active-events';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@/features/dashboard/components/dismissible-alert';
 import { UpcomingAppointments } from '@/features/dashboard/components/upcoming-appointments';
 import { useUser } from '@/lib/auth';
+import { hasPermission } from '@/lib/authorization';
 
 // recharts chargé en lazy : hors du bundle initial du dashboard.
 const ExamsChart = dynamic(
@@ -26,7 +28,7 @@ const ExamsChart = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <div className="h-64 w-full animate-pulse bg-muted" />,
+    loading: () => <div className="h-72 w-full animate-pulse bg-muted" />,
   },
 );
 
@@ -55,7 +57,13 @@ export default function DashboardPage() {
   const dateLabel = dayjs().format('dddd D MMMM YYYY');
   const displayName = user?.name || user?.email || 'Utilisateur';
   const rdvEnAttente = data?.rendez_vous.pending_count ?? 0;
+  // Un lien n'est proposé qu'aux rôles qui peuvent ouvrir la page visée.
+  const lienSiAutorise = (
+    permission: Parameters<typeof hasPermission>[1],
+    href: string,
+  ) => (hasPermission(user, permission) ? href : undefined);
   const parStatut = data?.rendez_vous.today.by_statut ?? {};
+  const rdvDuJourEnAttente = parStatut.en_attente ?? 0;
   const detailRdv = Object.entries(RDV_STATUT_LABELS)
     .filter(([cle]) => (parStatut[cle] ?? 0) > 0)
     .map(([cle, libelle]) => `${parStatut[cle]} ${libelle}`)
@@ -116,7 +124,10 @@ export default function DashboardPage() {
                   valeur={data.examens.today.total}
                   libelle="examens aujourd'hui"
                   sous={`${data.examens.today.adult} adultes, ${data.examens.today.child} enfants`}
-                  href="/exams"
+                  href={lienSiAutorise(
+                    'exams:view',
+                    paths.exams.list.getHref(),
+                  )}
                 />
               </section>
               <aside
@@ -127,20 +138,29 @@ export default function DashboardPage() {
                   valeur={data.rendez_vous.today.total}
                   libelle="rendez-vous aujourd'hui"
                   sous={detailRdv || 'total planifiés'}
-                  ton={rdvEnAttente > 0 ? 'surveiller' : 'neutre'}
-                  href="/gestion/rendez-vous"
+                  ton={rdvDuJourEnAttente > 0 ? 'surveiller' : 'neutre'}
+                  href={lienSiAutorise(
+                    'appointments:view',
+                    paths.rdv.staff.agenda.getHref(),
+                  )}
                 />
                 <Chiffre
                   valeur={data.patients.total}
                   libelle="patients"
                   sous={`+${data.patients.today_new} aujourd'hui`}
-                  href="/patients"
+                  href={lienSiAutorise(
+                    'patients:view',
+                    paths.patients.list.getHref(),
+                  )}
                 />
                 <Chiffre
                   valeur={data.conducteurs.total}
                   libelle="conducteurs"
                   sous={`+${data.conducteurs.today_new} aujourd'hui`}
-                  href="/conducteurs"
+                  href={lienSiAutorise(
+                    'drivers:view',
+                    paths.drivers.list.getHref(),
+                  )}
                 />
               </aside>
             </div>

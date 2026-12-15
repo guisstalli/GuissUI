@@ -40,6 +40,7 @@ module.exports = {
         serie: {
           adulte: 'var(--serie-adulte)',
           enfant: 'var(--serie-enfant)',
+          'enfant-texte': 'var(--serie-enfant-texte)',
           conducteur: 'var(--serie-conducteur)',
           ocre: 'var(--serie-ocre)',
           autre: 'var(--serie-autre)',

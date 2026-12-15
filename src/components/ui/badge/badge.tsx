@@ -21,7 +21,7 @@ const badgeVariants = cva(
         outline:
           'border-border-strong text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
         adulte: 'border-serie-adulte/40 bg-transparent text-serie-adulte',
-        enfant: 'border-serie-enfant/40 bg-transparent text-serie-enfant',
+        enfant: 'border-serie-enfant/40 bg-transparent text-serie-enfant-texte',
         conducteur:
           'border-serie-conducteur/40 bg-transparent text-serie-conducteur',
       },

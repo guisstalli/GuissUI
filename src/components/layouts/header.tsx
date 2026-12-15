@@ -48,8 +48,8 @@ export function Header({
 
       <div className="ml-auto flex items-center gap-2">
         {actions}
-        <SoleilToggle className="size-9" />
-        <ThemeToggle className="size-9" />
+        <SoleilToggle className="size-9 [@media(pointer:coarse)]:size-11" />
+        <ThemeToggle className="size-9 [@media(pointer:coarse)]:size-11" />
       </div>
     </header>
   );

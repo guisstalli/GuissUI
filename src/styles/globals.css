@@ -75,6 +75,8 @@
   /* Séries de graphiques, ordre fixe : le bleu est réservé au public Adulte */
   --serie-adulte: #2a6cb0;
   --serie-enfant: #3b8a5f;
+  /* Texte du badge Enfant : le vert de série (4,2:1) passe sous AA en petit corps */
+  --serie-enfant-texte: #2f7550;
   --serie-conducteur: #b05a8e;
   --serie-ocre: #c08a2e;
   --serie-autre: #b9b6ab;
@@ -115,7 +117,8 @@
 /* Mode « plein soleil » (tablette en campagne) : Papier devient Blanc,
    Encre douce devient Encre, filets plus foncés, cibles de 44 px.
    Activé par la classe .soleil sur <html> (voir stores/soleil-store.ts). */
-.soleil {
+/* html.soleil : plus spécifique que .dark, déclaré plus bas, pour que le plein soleil l'emporte aussi en thème sombre */
+html.soleil {
   --papier: #ffffff;
   --background: #ffffff;
   --encre: #000000;
@@ -205,6 +208,7 @@
   --input: #5a6760;
   --ring: #6fb393;
 
+  --serie-enfant-texte: #6fb393;
   --chart-1: #6fa6dc;
   --chart-2: #6fb393;
   --chart-3: #d28ab4;

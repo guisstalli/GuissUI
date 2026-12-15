@@ -9,7 +9,7 @@ interface ExamsChartProps {
 }
 
 function libelleJour(date: string): string {
-  return new Date(date).toLocaleDateString('fr-FR', {
+  return new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', {
     weekday: 'short',
     day: '2-digit',
   });
@@ -23,10 +23,10 @@ export function phraseDeLecture(data: ExamsLast7DaysItem[]): string {
   const total = data.reduce((somme, item) => somme + item.total, 0);
   if (total === 0) return 'Aucun examen sur ces 7 jours.';
   const pic = data.reduce((max, item) => (item.total > max.total ? item : max));
-  const jour = new Date(pic.date).toLocaleDateString('fr-FR', {
+  const jour = new Date(`${pic.date}T12:00:00`).toLocaleDateString('fr-FR', {
     weekday: 'long',
   });
-  return `${total} examens sur 7 jours ; le plus chargé : ${jour} (${pic.total}).`;
+  return `${total} ${total > 1 ? 'examens' : 'examen'} sur 7 jours ; le plus chargé : ${jour} (${pic.total}).`;
 }
 
 /** Colonnes à l'encre verte, valeur écrite au-dessus, ligne de base seule. */

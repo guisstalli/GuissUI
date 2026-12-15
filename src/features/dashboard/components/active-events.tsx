@@ -27,6 +27,7 @@ function PresenceProgress({
       <div
         className="h-1.5 w-full overflow-hidden bg-muted"
         role="progressbar"
+        aria-label={`Présence : ${presents} sur ${inscrits}`}
         aria-valuenow={pct}
         aria-valuemin={0}
         aria-valuemax={100}
