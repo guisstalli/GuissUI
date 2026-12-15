@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type DictationStatus = 'idle' | 'listening' | 'transcribing' | 'error';
+export type DictationStatus =
+  | 'idle'
+  | 'starting'
+  | 'listening'
+  | 'transcribing'
+  | 'error';
 
 export type DictationErrorKind =
   | 'unsupported'
@@ -66,11 +71,12 @@ export function useDictation({
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
   const startedAtRef = useRef(0);
-  const cancelledRef = useRef(false);
+  // Un jeton par prise : tout événement d'une prise abandonnée ou remplacée (onstop tardif, réponse réseau) est ignoré.
+  const sessionRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const mountedRef = useRef(true);
+  const startingRef = useRef(false);
 
   // Les rappels les plus récents, sans recréer `start`.
   const transcribeRef = useRef(transcribe);
@@ -88,23 +94,23 @@ export function useDictation({
   }, []);
 
   const finish = useCallback(
-    async (mimeType: string) => {
+    async (session: number, chunks: Blob[], mimeType: string) => {
+      if (session !== sessionRef.current || !mountedRef.current) return;
       release();
-      if (cancelledRef.current || !mountedRef.current) return;
-      const audio = new Blob(chunksRef.current, { type: mimeType });
-      chunksRef.current = [];
-      const durationS = Math.max(
-        0.1,
-        (Date.now() - startedAtRef.current) / 1000,
+      const audio = new Blob(chunks, { type: mimeType });
+      // Le minuteur s'arrête à `maxSeconds` mais l'arrêt du recorder prend quelques centaines de ms : on borne la durée déclarée.
+      const durationS = Math.min(
+        maxSeconds,
+        Math.max(0.1, (Date.now() - startedAtRef.current) / 1000),
       );
       setStatus('transcribing');
       try {
         const result = await transcribeRef.current(audio, durationS);
-        if (!mountedRef.current || cancelledRef.current) return;
+        if (!mountedRef.current || session !== sessionRef.current) return;
         setStatus('idle');
         onResultRef.current(result);
       } catch (e) {
-        if (!mountedRef.current || cancelledRef.current) return;
+        if (!mountedRef.current || session !== sessionRef.current) return;
         setError({
           kind: 'failed',
           message:
@@ -115,7 +121,7 @@ export function useDictation({
         setStatus('error');
       }
     },
-    [release],
+    [maxSeconds, release],
   );
 
   const stop = useCallback(() => {
@@ -124,16 +130,19 @@ export function useDictation({
   }, []);
 
   const cancel = useCallback(() => {
-    cancelledRef.current = true;
+    sessionRef.current += 1;
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== 'inactive') recorder.stop();
     release();
-    chunksRef.current = [];
     setStatus('idle');
     setElapsed(0);
   }, [release]);
 
   const start = useCallback(async () => {
+    // Pendant la demande de permission le statut est « starting » : un second clic ne doit pas ouvrir un second flux.
+    if (startingRef.current) return;
+    const current = recorderRef.current;
+    if (current && current.state !== 'inactive') return;
     if (
       typeof navigator === 'undefined' ||
       !navigator.mediaDevices?.getUserMedia ||
@@ -144,7 +153,10 @@ export function useDictation({
       return;
     }
     setError(null);
-    cancelledRef.current = false;
+    sessionRef.current += 1;
+    const session = sessionRef.current;
+    startingRef.current = true;
+    setStatus('starting');
     try {
       // Réduction de bruit : cour d'école, campagne en plein air, ventilateur.
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -154,7 +166,7 @@ export function useDictation({
           autoGainControl: true,
         },
       });
-      if (!mountedRef.current) {
+      if (!mountedRef.current || session !== sessionRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
@@ -165,12 +177,16 @@ export function useDictation({
         mimeType ? { mimeType } : undefined,
       );
       recorderRef.current = recorder;
-      chunksRef.current = [];
+      const chunks: Blob[] = [];
       recorder.ondataavailable = (event: BlobEvent) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
+        if (event.data.size > 0) chunks.push(event.data);
       };
       recorder.onstop = () => {
-        void finish(recorder.mimeType || mimeType || 'audio/webm');
+        void finish(
+          session,
+          chunks,
+          recorder.mimeType || mimeType || 'audio/webm',
+        );
       };
       startedAtRef.current = Date.now();
       recorder.start();
@@ -182,9 +198,12 @@ export function useDictation({
         if (seconds >= maxSeconds) stop();
       }, 250);
     } catch (e) {
+      if (session !== sessionRef.current) return;
       release();
       setError(toError(e));
       setStatus('error');
+    } finally {
+      startingRef.current = false;
     }
   }, [finish, maxSeconds, release, stop]);
 
@@ -192,7 +211,7 @@ export function useDictation({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      cancelledRef.current = true;
+      sessionRef.current += 1;
       const recorder = recorderRef.current;
       if (recorder && recorder.state !== 'inactive') recorder.stop();
       release();

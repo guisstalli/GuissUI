@@ -29,6 +29,7 @@ export const transcribeDictee = async ({
     await api.post('/dictee/transcrire/', form, {
       isFormData: true,
       silentErrors: true,
+      silentForbidden: true,
     }),
   );
 };

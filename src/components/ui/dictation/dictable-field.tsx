@@ -81,6 +81,7 @@ function DictationControl({
   const anchorRef = useRef<HTMLSpanElement>(null);
   const statusId = useId();
   const [toReview, setToReview] = useState<string[] | null>(null);
+  const [heardNothing, setHeardNothing] = useState(false);
 
   const dictation = useDictation({
     maxSeconds,
@@ -96,7 +97,11 @@ function DictationControl({
       const target = anchorRef.current?.parentElement?.querySelector<
         HTMLTextAreaElement | HTMLInputElement
       >('textarea, input[type="text"], input:not([type])');
-      if (!target || !text.trim()) return;
+      if (!text.trim()) {
+        setHeardNothing(true);
+        return;
+      }
+      if (!target) return;
       insertAtCursor(target, text.trim());
       setToReview(warnings);
     },
@@ -104,21 +109,26 @@ function DictationControl({
 
   const { status, error, elapsed, start, stop, cancel } = dictation;
   const listening = status === 'listening';
-  const busy = status === 'transcribing';
+  const busy = status === 'transcribing' || status === 'starting';
 
-  // Échap abandonne la prise : rien n'est envoyé.
+  // Échap abandonne la prise : rien n'est envoyé. Écouteur sur `window` en phase de capture, donc AVANT celui de Radix
+  // (document) : sans cela Échap fermerait aussi la fenêtre qui contient le champ (ordonnance non enregistrée perdue).
   useEffect(() => {
     if (!listening) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') cancel();
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      event.preventDefault();
+      cancel();
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [listening, cancel]);
 
   let announcement = '';
   if (listening) announcement = 'Écoute en cours';
   else if (busy) announcement = 'Transcription en cours';
+  else if (heardNothing) announcement = 'Aucune parole reconnue';
   else if (toReview) announcement = 'Texte inséré, à relire';
   else if (error) announcement = error.message;
 
@@ -161,6 +171,7 @@ function DictationControl({
           }
           onClick={() => {
             setToReview(null);
+            setHeardNothing(false);
             if (listening) stop();
             else void start();
           }}
@@ -182,6 +193,11 @@ function DictationControl({
           warnings={toReview}
           onReviewed={() => setToReview(null)}
         />
+      ) : null}
+      {heardNothing ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Aucune parole reconnue. Réessayez en parlant plus près du micro.
+        </p>
       ) : null}
       {error ? (
         <p role="alert" className="mt-1 text-xs text-destructive">

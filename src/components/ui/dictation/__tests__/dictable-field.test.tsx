@@ -11,6 +11,9 @@ import { DictableField } from '../dictable-field';
 class FakeMediaRecorder {
   static isTypeSupported = () => true;
   static instances: FakeMediaRecorder[] = [];
+  /** Vrai : `onstop` n'arrive qu'à l'appel de `flush()` (comme dans un vrai navigateur, où l'arrêt est asynchrone). */
+  static deferStop = false;
+  pendingStop: (() => void) | null = null;
   state: 'inactive' | 'recording' = 'inactive';
   mimeType = 'audio/webm';
   ondataavailable: ((e: { data: Blob }) => void) | null = null;
@@ -23,10 +26,18 @@ class FakeMediaRecorder {
   }
   stop() {
     this.state = 'inactive';
-    this.ondataavailable?.({
-      data: new Blob(['voix'], { type: this.mimeType }),
-    });
-    this.onstop?.();
+    const finish = () => {
+      this.ondataavailable?.({
+        data: new Blob(['voix'], { type: this.mimeType }),
+      });
+      this.onstop?.();
+    };
+    if (FakeMediaRecorder.deferStop) this.pendingStop = finish;
+    else finish();
+  }
+  flush() {
+    this.pendingStop?.();
+    this.pendingStop = null;
   }
 }
 
@@ -49,6 +60,7 @@ function renderField(
 
 beforeEach(() => {
   FakeMediaRecorder.instances = [];
+  FakeMediaRecorder.deferStop = false;
   stopTrack.mockClear();
   vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
   Object.defineProperty(navigator, 'mediaDevices', {
@@ -204,6 +216,169 @@ describe('DictableField', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /micro est bloqué/,
+    );
+  });
+
+  it('un double clic sur le micro n ouvre qu un seul flux', async () => {
+    server.use(dicteeConfigDisponible());
+    const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<
+      typeof vi.fn
+    >;
+    let release: (stream: unknown) => void = () => {};
+    getUserMedia.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    renderField();
+
+    const micro = await screen.findByRole('button', {
+      name: 'Dicter dans Observation',
+    });
+    await userEvent.dblClick(micro);
+    release({ getTracks: () => [{ stop: stopTrack }] });
+
+    await screen.findByRole('button', {
+      name: 'Arrêter la dictée dans Observation',
+    });
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(FakeMediaRecorder.instances).toHaveLength(1);
+  });
+
+  it('borne la durée envoyée à la durée maximale du réglage', async () => {
+    let duree = '';
+    const append = FormData.prototype.append;
+    vi.spyOn(FormData.prototype, 'append').mockImplementation(function (
+      this: FormData,
+      name: string,
+      ...rest: [string | Blob, string?]
+    ) {
+      if (name === 'duree_s') duree = String(rest[0]);
+      return (append as (...args: unknown[]) => void).call(this, name, ...rest);
+    });
+    server.use(
+      dicteeConfigDisponible(),
+      http.post(`${env.API_URL}/dictee/transcrire/`, () =>
+        HttpResponse.json({ texte: 'ok', avertissements: [] }),
+      ),
+    );
+    const now = vi.spyOn(Date, 'now');
+    renderField();
+
+    now.mockReturnValue(1_000_000);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dicter dans Observation' }),
+    );
+    now.mockReturnValue(1_000_000 + 120_400);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Arrêter la dictée dans Observation',
+      }),
+    );
+
+    await waitFor(() => expect(duree).toBe('120.0'));
+    now.mockRestore();
+    vi.mocked(FormData.prototype.append).mockRestore();
+  });
+
+  it('une prise abandonnée puis relancée n envoie jamais l audio abandonné', async () => {
+    FakeMediaRecorder.deferStop = true;
+    const envoye = vi.fn();
+    server.use(
+      dicteeConfigDisponible(),
+      http.post(`${env.API_URL}/dictee/transcrire/`, () => {
+        envoye();
+        return HttpResponse.json({ texte: 'x', avertissements: [] });
+      }),
+    );
+    renderField();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dicter dans Observation' }),
+    );
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dicter dans Observation' }),
+    );
+    await screen.findByRole('button', {
+      name: 'Arrêter la dictée dans Observation',
+    });
+    FakeMediaRecorder.instances[0].flush();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(envoye).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', {
+        name: 'Arrêter la dictée dans Observation',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('Échap abandonne la prise sans atteindre les écouteurs du document (fenêtre parente)', async () => {
+    server.use(dicteeConfigDisponible());
+    const ecouteur = vi.fn();
+    document.addEventListener('keydown', ecouteur, true);
+    renderField();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dicter dans Observation' }),
+    );
+    await screen.findByRole('button', {
+      name: 'Arrêter la dictée dans Observation',
+    });
+    await userEvent.keyboard('{Escape}');
+    document.removeEventListener('keydown', ecouteur, true);
+
+    await screen.findByRole('button', { name: 'Dicter dans Observation' });
+    expect(ecouteur).not.toHaveBeenCalled();
+  });
+
+  it('dit qu aucune parole n a été reconnue quand la prise est silencieuse', async () => {
+    server.use(
+      dicteeConfigDisponible(),
+      http.post(`${env.API_URL}/dictee/transcrire/`, () =>
+        HttpResponse.json({ texte: '', avertissements: [] }),
+      ),
+    );
+    renderField();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dicter dans Observation' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Arrêter la dictée dans Observation',
+      }),
+    );
+
+    expect(
+      await screen.findByText(/Aucune parole reconnue\. Réessayez/),
+    ).toBeInTheDocument();
+  });
+
+  it('un 403 garde le message du serveur, sans notification globale', async () => {
+    server.use(
+      dicteeConfigDisponible(),
+      http.post(`${env.API_URL}/dictee/transcrire/`, () =>
+        HttpResponse.json(
+          { detail: "La dictée n'est pas disponible sur ce champ." },
+          { status: 403 },
+        ),
+      ),
+    );
+    renderField();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dicter dans Observation' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Arrêter la dictée dans Observation',
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /pas disponible sur ce champ/,
     );
   });
 });
