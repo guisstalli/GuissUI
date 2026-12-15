@@ -13,11 +13,18 @@ import { AnswerCharts } from './answer-charts';
 import { ChatSourcesAccordion } from './chat-sources-accordion';
 import { ChatTrajectoryAccordion } from './chat-trajectory-accordion';
 import { useCitationComponents } from './citation-marker';
+import { ExportTableButtons } from './export-table-buttons';
 import { ReportArtifactCard } from './report-artifact-card';
 
 type ChatMessageProps = {
   message: ChatMessageType;
+  /** Conversation persistée : requise pour l'export du tableau d'une réponse. */
+  conversationId?: number;
 };
+
+/** Seules les réponses déjà persistées (id numérique) ont un export côté serveur. */
+const idPersiste = (id: string): number | null =>
+  /^\d+$/.test(id) ? Number(id) : null;
 
 /**
  * Copier une réponse : elle finit dans un compte rendu ou un courriel. La
@@ -53,7 +60,7 @@ function BoutonCopier({ texte }: { texte: string }) {
   );
 }
 
-export function ChatMessage({ message }: ChatMessageProps) {
+export function ChatMessage({ message, conversationId }: ChatMessageProps) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -81,7 +88,13 @@ export function ChatMessage({ message }: ChatMessageProps) {
   // bulle reste sur les messages utilisateur, où elle distingue les tours.
   const artifacts = message.artifacts ?? [];
 
-  return <ReponseAssistant message={message} artifacts={artifacts} />;
+  return (
+    <ReponseAssistant
+      message={message}
+      artifacts={artifacts}
+      conversationId={conversationId}
+    />
+  );
 }
 
 /**
@@ -92,10 +105,13 @@ export function ChatMessage({ message }: ChatMessageProps) {
 function ReponseAssistant({
   message,
   artifacts,
+  conversationId,
 }: {
   message: ChatMessageType;
   artifacts: NonNullable<ChatMessageType['artifacts']>;
+  conversationId?: number;
 }) {
+  const messageId = idPersiste(message.id);
   // Source désignée par le dernier clic sur un marqueur. Elle déplie
   // l'accordéon et met la carte en évidence : sans cela, le renvoi conduirait
   // à un bloc replié, donc à rien du tout.
@@ -131,6 +147,14 @@ function ReponseAssistant({
         {/* Les répartitions citées dans le texte, tracées : le lecteur n'a plus
             à les reconstruire de tête. */}
         <AnswerCharts sources={message.sources_display} />
+
+        {conversationId !== undefined && messageId !== null && (
+          <ExportTableButtons
+            conversationId={conversationId}
+            messageId={messageId}
+            sources={message.sources_display}
+          />
+        )}
 
         {artifacts.map((artifact) => (
           <ReportArtifactCard
