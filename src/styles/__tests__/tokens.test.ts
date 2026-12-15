@@ -36,6 +36,9 @@ function contraste(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
+// Le plein soleil l'emporte sur le sombre : les jetons sombres sont sous .dark:not(.soleil).
+const SOMBRE = '.dark:not(.soleil)';
+
 const JETONS_REGISTRE = [
   'info',
   'success',
@@ -48,10 +51,10 @@ const JETONS_REGISTRE = [
 
 describe('jetons Registre', () => {
   test.each(JETONS_REGISTRE)('le thème sombre définit --%s', (nom) => {
-    expect(jetons(bloc('.dark'))[nom]).toBeDefined();
+    expect(jetons(bloc(SOMBRE))[nom]).toBeDefined();
   });
 
-  test.each(['', '.dark'])(
+  test.each(['', SOMBRE])(
     'sidebar-muted et sidebar-eyebrow ont 4,5:1 sur le menu (%s)',
     (theme) => {
       const clair = jetons(bloc(':root'));
