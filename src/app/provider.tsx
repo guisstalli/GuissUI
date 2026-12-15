@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { MotionConfig } from 'motion/react';
 import { usePathname } from 'next/navigation';
 import { SessionProvider } from 'next-auth/react';
 import { ThemeProvider } from 'next-themes';
@@ -18,6 +19,7 @@ import {
 } from '@/hooks/use-dialog-cleanup';
 import { InternalAppGuard } from '@/lib/internal-app-guard';
 import { queryConfig } from '@/lib/react-query';
+import { useSoleilStore } from '@/stores/soleil-store';
 
 type AppProviderProps = {
   children: React.ReactNode;
@@ -50,6 +52,12 @@ export const AppProvider = ({
   // l'ecriture au lieu de courir contre elle.
   useBodyFrozenWatchdog();
 
+  // Mode « plein soleil » : relit la préférence mémorisée sur cet appareil.
+  const hydrateSoleil = useSoleilStore((state) => state.hydrate);
+  React.useEffect(() => {
+    hydrateSoleil();
+  }, [hydrateSoleil]);
+
   return (
     <ErrorBoundary FallbackComponent={MainErrorFallback}>
       <SessionProvider>
@@ -60,14 +68,18 @@ export const AppProvider = ({
           disableTransitionOnChange
         >
           <QueryClientProvider client={queryClient}>
-            <TooltipProvider>
-              {process.env.NODE_ENV === 'development' && <ReactQueryDevtools />}
-              <Notifications />
-              <NotificationSocketProvider />
-              <InternalAppGuard hoteVitrine={hoteVitrine}>
-                {children}
-              </InternalAppGuard>
-            </TooltipProvider>
+            <MotionConfig reducedMotion="user">
+              <TooltipProvider>
+                {process.env.NODE_ENV === 'development' && (
+                  <ReactQueryDevtools />
+                )}
+                <Notifications />
+                <NotificationSocketProvider />
+                <InternalAppGuard hoteVitrine={hoteVitrine}>
+                  {children}
+                </InternalAppGuard>
+              </TooltipProvider>
+            </MotionConfig>
           </QueryClientProvider>
         </ThemeProvider>
       </SessionProvider>
