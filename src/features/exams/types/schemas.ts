@@ -1168,6 +1168,8 @@ export const ExamenAdultCompleteSchema = z.object({
   technical_data: z.record(z.unknown()).optional(),
   clinical_data: z.record(z.unknown()).optional(),
   mark_completed: z.boolean().default(true),
+  /** Motif par mesure exigée non réalisée (code de mesure → motif). */
+  mesures_non_faites: z.record(z.string()).optional(),
   ...DicteeRelecturePayloadShape,
 });
 

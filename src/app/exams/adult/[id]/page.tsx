@@ -57,6 +57,7 @@ import {
   type SectionStatus,
 } from '@/features/exams/components/adult-exam-types';
 import { CommentThread } from '@/features/exams/components/comment-thread';
+import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import {
   OrdonnanceFormDialog,
   type PrescriptionData,
@@ -89,6 +90,10 @@ import {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
 } from '@/features/exams/utils/form-to-api-mappers';
+import {
+  extraireMesuresManquantes,
+  type MesuresNonFaites,
+} from '@/features/exams/utils/mesures-non-faites';
 import { validerSection } from '@/features/exams/utils/valider-section';
 import { BanniereAntecedents } from '@/features/patients/components/banniere-antecedents';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -555,30 +560,48 @@ function AdultExamPageInner() {
     [handleSaveTechnical, handleSaveClinical, examData?.is_completed],
   );
 
-  const handleFinalizeExam = useCallback(() => {
-    setShowSaveDialog(false);
-    completeExam(
-      {
-        id: numericExamId,
-      },
-      {
-        onSuccess: () => {
-          if (patient.hasDriver && patient.driverId) {
-            router.push(`/conducteurs/${patient.driverId}`);
-          } else {
-            router.push(`/patients/${patient.id}`);
-          }
+  // Mesures exigées par le protocole et absentes, en attente d'un motif.
+  const [mesuresManquantes, setMesuresManquantes] = useState<string[] | null>(
+    null,
+  );
+
+  const finaliser = useCallback(
+    (motifs?: MesuresNonFaites) => {
+      setShowSaveDialog(false);
+      completeExam(
+        {
+          id: numericExamId,
+          ...(motifs && {
+            data: { mark_completed: true, mesures_non_faites: motifs },
+          }),
         },
-      },
-    );
-  }, [
-    completeExam,
-    numericExamId,
-    patient.id,
-    patient.hasDriver,
-    patient.driverId,
-    router,
-  ]);
+        {
+          onSuccess: () => {
+            setMesuresManquantes(null);
+            if (patient.hasDriver && patient.driverId) {
+              router.push(`/conducteurs/${patient.driverId}`);
+            } else {
+              router.push(`/patients/${patient.id}`);
+            }
+          },
+          onError: (erreur) => {
+            const manquantes = extraireMesuresManquantes(erreur);
+            if (manquantes) setMesuresManquantes(manquantes);
+          },
+        },
+      );
+    },
+    [
+      completeExam,
+      numericExamId,
+      patient.id,
+      patient.hasDriver,
+      patient.driverId,
+      router,
+    ],
+  );
+
+  const handleFinalizeExam = useCallback(() => finaliser(), [finaliser]);
 
   const handleUncompleteExam = useCallback(() => {
     uncompleteExam({ id: numericExamId });
@@ -677,6 +700,14 @@ function AdultExamPageInner() {
         dicteeNonRelue={examData?.dictee_non_relue}
         onUploaded={handleAttachmentUploaded}
       />
+      {mesuresManquantes && (
+        <MesuresNonFaitesDialog
+          mesures={mesuresManquantes}
+          isPending={isCompleting}
+          onConfirm={finaliser}
+          onCancel={() => setMesuresManquantes(null)}
+        />
+      )}
     </SidebarProvider>
   );
 }
