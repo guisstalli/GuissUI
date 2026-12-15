@@ -4,19 +4,26 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
+// Un mot à filet, pas une pastille. La couleur est un état clinique ; les trois
+// publics (Adulte bleu, Enfant vert, Conducteur prune) sont des mots à filet.
 const badgeVariants = cva(
-  'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive focus-visible:ring-ring/50 inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring [&>svg]:pointer-events-none [&>svg]:size-3',
+  'aria-invalid:border-destructive inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-sm border px-1.5 text-xs font-semibold leading-[18px] transition-colors focus-visible:ring-2 focus-visible:ring-ring [&>svg]:pointer-events-none [&>svg]:size-3',
   {
     variants: {
       variant: {
-        default:
-          '[a&]:hover:bg-primary/90 border-transparent bg-primary text-primary-foreground',
-        secondary:
-          '[a&]:hover:bg-secondary/90 border-transparent bg-secondary text-secondary-foreground',
-        destructive:
-          'focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90 border-transparent bg-destructive text-white',
+        default: 'border-border-strong bg-transparent text-muted-foreground',
+        secondary: 'border-transparent bg-secondary text-secondary-foreground',
+        destructive: 'border-transparent bg-danger-subtle text-danger',
+        danger: 'border-transparent bg-danger-subtle text-danger',
+        success: 'border-transparent bg-success-subtle text-success',
+        warning: 'border-transparent bg-warning-subtle text-warning',
+        info: 'border-transparent bg-info-subtle text-info',
         outline:
-          'text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
+          'border-border-strong text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
+        adulte: 'border-serie-adulte/40 bg-transparent text-serie-adulte',
+        enfant: 'border-serie-enfant/40 bg-transparent text-serie-enfant',
+        conducteur:
+          'border-serie-conducteur/40 bg-transparent text-serie-conducteur',
       },
     },
     defaultVariants: {
