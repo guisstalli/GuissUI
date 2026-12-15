@@ -96,7 +96,9 @@ describe('Dialogue « Signaler à… »', () => {
       message: 'À rattacher au site de Thiès',
     });
     // L'examen est connu : on ne le redemande pas.
-    expect(screen.queryByLabelText("Numéro de l'examen")).toBeNull();
+    expect(
+      screen.queryByLabelText("Numéro de l'examen"),
+    ).not.toBeInTheDocument();
   });
 
   test("sur l'écran Qualité, l'examen et l'anomalie se saisissent", async () => {

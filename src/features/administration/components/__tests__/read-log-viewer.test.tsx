@@ -108,14 +108,17 @@ describe('Journal des lectures', () => {
     await user.type(screen.getByLabelText('Du'), '2026-12-01');
     await user.type(screen.getByLabelText('Au'), '2026-12-14');
 
-    await waitFor(() => {
-      const derniere = requetes[requetes.length - 1].searchParams;
-      expect(derniere.get('user_id')).toBe('7');
-      expect(derniere.get('object_type')).toBe('examen_adult');
-      expect(derniere.get('object_id')).toBe('1042');
-      expect(derniere.get('date_from')).toBe('2026-12-01T00:00:00');
-      expect(derniere.get('date_to')).toBe('2026-12-14T23:59:59');
-    });
+    // On attend la dernière requête (celle qui porte tous les filtres).
+    await waitFor(() =>
+      expect(requetes[requetes.length - 1].searchParams.get('date_to')).toBe(
+        '2026-12-14T23:59:59',
+      ),
+    );
+    const derniere = requetes[requetes.length - 1].searchParams;
+    expect(derniere.get('user_id')).toBe('7');
+    expect(derniere.get('object_type')).toBe('examen_adult');
+    expect(derniere.get('object_id')).toBe('1042');
+    expect(derniere.get('date_from')).toBe('2026-12-01T00:00:00');
   });
 
   test("l'objet n° n'est saisissable qu'avec un type", async () => {
@@ -145,6 +148,8 @@ describe('Journal des lectures', () => {
     expect(
       await screen.findByText('Impossible de charger le journal'),
     ).toBeVisible();
-    expect(screen.queryByText('Aucune lecture enregistrée.')).toBeNull();
+    expect(
+      screen.queryByText('Aucune lecture enregistrée.'),
+    ).not.toBeInTheDocument();
   });
 });

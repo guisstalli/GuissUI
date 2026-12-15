@@ -90,7 +90,7 @@ describe('Mes signalements', () => {
     await waitFor(() =>
       expect(
         screen.queryByRole('button', { name: 'Marquer comme traité' }),
-      ).toBeNull(),
+      ).not.toBeInTheDocument(),
     );
     // « Traité » est aussi une option du filtre : le badge fait le second.
     expect(screen.getAllByText('Traité')).toHaveLength(2);
@@ -119,7 +119,7 @@ describe('Mes signalements', () => {
     expect(await screen.findByText(/À Technicien/)).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Marquer comme traité' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Annuler' }));
     await waitFor(() => expect(annule).toBe(true));
   });
@@ -153,6 +153,8 @@ describe('Mes signalements', () => {
     expect(
       await screen.findByText('Impossible de charger les signalements'),
     ).toBeVisible();
-    expect(screen.queryByText('Aucun signalement reçu.')).toBeNull();
+    expect(
+      screen.queryByText('Aucun signalement reçu.'),
+    ).not.toBeInTheDocument();
   });
 });

@@ -88,7 +88,9 @@ describe('Signalement depuis la fiche d’examen', () => {
 
     rendre('adulte');
 
-    await waitFor(() => expect(screen.queryByText(/Signalé le/)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText(/Signalé le/)).not.toBeInTheDocument(),
+    );
   });
 
   test('le bouton suit la capacité quality.signal', async () => {
@@ -102,7 +104,9 @@ describe('Signalement depuis la fiche d’examen', () => {
     serveur({ capacites: ['exams.read'] });
     rendre();
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /Signaler à…/ })).toBeNull(),
+      expect(
+        screen.queryByRole('button', { name: /Signaler à…/ }),
+      ).not.toBeInTheDocument(),
     );
   });
 

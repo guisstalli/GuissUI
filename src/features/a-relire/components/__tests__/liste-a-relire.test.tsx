@@ -6,8 +6,8 @@ import { env } from '@/config/env';
 import { server } from '@/testing/mocks/server';
 import { rtlRender, screen, userEvent, waitFor } from '@/testing/test-utils';
 
-import { ListeARelire } from '../liste-a-relire';
 import { CompteurARelire } from '../compteur-a-relire';
+import { ListeARelire } from '../liste-a-relire';
 
 const comptes = {
   total: 5,
@@ -174,7 +174,9 @@ describe('Liste « À relire »', () => {
     expect(
       await screen.findByText('Impossible de charger la liste'),
     ).toBeVisible();
-    expect(screen.queryByText('Aucun examen à relire.')).toBeNull();
+    expect(
+      screen.queryByText('Aucun examen à relire.'),
+    ).not.toBeInTheDocument();
   });
 });
 
