@@ -17,7 +17,7 @@ describe('Notification Registre', () => {
         onDismiss={onDismiss}
       />,
     );
-    expect(screen.getByRole('alert')).toHaveTextContent('Enregistré');
+    expect(screen.getByRole('status')).toHaveTextContent('Enregistré');
     expect(screen.getByText('Examen sauvegardé')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button'));
     expect(onDismiss).toHaveBeenCalledWith('1');
@@ -31,5 +31,16 @@ describe('Notification Registre', () => {
       />,
     );
     expect(screen.getByRole('alert')).toHaveClass('border-l-danger');
+  });
+
+  test('le bouton Fermer est de type button et les erreurs sont des alertes', () => {
+    render(
+      <Notification
+        notification={{ id: '3', type: 'warning', title: 'Attention' }}
+        onDismiss={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button')).toHaveAttribute('type', 'button');
   });
 });

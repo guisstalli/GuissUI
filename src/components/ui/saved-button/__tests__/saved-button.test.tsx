@@ -20,6 +20,28 @@ describe('SavedButton', () => {
   });
 });
 
+describe('SavedButton en échec', () => {
+  test('affiche et annonce l échec, en variante destructive', () => {
+    render(<SavedButton status="error">Enregistrer</SavedButton>);
+    expect(screen.getByRole('button')).toHaveTextContent(
+      'Échec de l’enregistrement',
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Échec de l’enregistrement',
+    );
+    expect(screen.getByRole('button')).toHaveClass('bg-destructive');
+  });
+
+  test('accepte une variante personnalisée au repos', () => {
+    render(
+      <SavedButton status="idle" variant="outline">
+        Enregistrer
+      </SavedButton>,
+    );
+    expect(screen.getByRole('button')).not.toHaveClass('bg-primary');
+  });
+});
+
 describe('useSavedStatus', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -35,5 +57,18 @@ describe('useSavedStatus', () => {
       vi.advanceTimersByTime(1500);
     });
     expect(result.current.status).toBe('idle');
+  });
+
+  test('markError repasse à idle puis le minuteur est nettoyé au démontage', () => {
+    const { result, unmount } = renderHook(() => useSavedStatus(1000));
+    act(() => result.current.markError());
+    expect(result.current.status).toBe('error');
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.status).toBe('idle');
+    act(() => result.current.markSaved());
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -41,7 +41,7 @@ export const Notification = ({
       <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card shadow-float duration-200 animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
         <div
           className={cn('border-l-4 p-4', filet)}
-          role="alert"
+          role={type === 'error' || type === 'warning' ? 'alert' : 'status'}
           aria-label={title}
         >
           <div className="flex items-start">
@@ -56,6 +56,7 @@ export const Notification = ({
             </div>
             <div className="ml-4 flex shrink-0">
               <button
+                type="button"
                 className="inline-flex rounded-sm text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   onDismiss(id);
