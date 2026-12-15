@@ -23,9 +23,12 @@ export const createSignalement = async (
   input: CreateSignalementInput,
 ): Promise<Signalement> =>
   signalementSchema.parse(
-    // Erreurs silencieuses : le client toasterait un « Accès refusé » générique
-    // sur le 403 « vous ne signalez que vos examens », qui a son propre texte.
-    await api.post('/signalements/create/', input, { silentErrors: true }),
+    // Le 403 « vous ne signalez que vos examens » porte son propre texte : sans
+    // `silentForbidden`, le client le remplacerait par un « Accès refusé » générique.
+    await api.post('/signalements/create/', input, {
+      silentErrors: true,
+      silentForbidden: true,
+    }),
   );
 
 /** Message du serveur quand il en donne un (403 « vos examens seulement », 404). */

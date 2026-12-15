@@ -17,6 +17,7 @@ const cloturer = async ({
   signalementSchema.parse(
     await api.post(`/signalements/${signalementId}/${action}/`, undefined, {
       silentErrors: true,
+      silentForbidden: true,
     }),
   );
 
