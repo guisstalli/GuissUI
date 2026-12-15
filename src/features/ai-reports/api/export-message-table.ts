@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { useNotifications } from '@/components/ui/notifications';
-import { downloadPdf } from '@/utils/download-pdf';
+import { DownloadError, downloadPdf } from '@/utils/download-pdf';
 
 export type ExportFormat = 'xlsx' | 'csv';
 
@@ -29,16 +29,27 @@ export const exportMessageTable = ({
     `guiss-assistant-${conversationId}-${messageId}.${format}`,
   );
 
+/** Message selon la cause : réglage coupé (403), pas de tableau (404), autre. */
+export const messageExportImpossible = (error: unknown): string => {
+  if (error instanceof DownloadError) {
+    if (error.status === 403) return "L'export des tableaux est désactivé.";
+    if (error.status === 404) {
+      return 'Cette réponse ne contient aucun tableau à exporter.';
+    }
+  }
+  return "Le tableau de cette réponse n'a pas pu être exporté.";
+};
+
 export const useExportMessageTable = () => {
   const { addNotification } = useNotifications();
 
   return useMutation({
     mutationFn: exportMessageTable,
-    onError: () => {
+    onError: (error) => {
       addNotification({
         type: 'error',
         title: 'Export impossible',
-        message: "Le tableau de cette réponse n'a pas pu être exporté.",
+        message: messageExportImpossible(error),
       });
     },
   });

@@ -16,9 +16,9 @@ type ExportTableButtonsProps = {
   sources: SourceDisplay[] | undefined;
 };
 
-const FORMATS: { id: ExportFormat; label: string }[] = [
-  { id: 'xlsx', label: 'Excel' },
-  { id: 'csv', label: 'CSV' },
+const FORMATS: { id: ExportFormat; label: string; aria: string }[] = [
+  { id: 'xlsx', label: 'Excel', aria: 'Exporter en Excel' },
+  { id: 'csv', label: 'CSV', aria: 'Exporter en CSV' },
 ];
 
 /** Une réponse n'a un tableau à exporter que si elle cite au moins un relevé. */
@@ -48,11 +48,13 @@ export function ExportTableButtons({
     >
       <Download className="size-3" aria-hidden />
       Exporter
-      {FORMATS.map(({ id, label }) => (
+      {FORMATS.map(({ id, label, aria }) => (
         <button
           key={id}
           type="button"
           disabled={exportation.isPending}
+          aria-label={aria}
+          aria-busy={exportation.isPending}
           onClick={() =>
             exportation.mutate({ conversationId, messageId, format: id })
           }
@@ -61,7 +63,9 @@ export function ExportTableButtons({
             'disabled:cursor-not-allowed disabled:opacity-50',
           )}
         >
-          {label}
+          {exportation.isPending && exportation.variables?.format === id
+            ? 'Export…'
+            : label}
         </button>
       ))}
     </div>

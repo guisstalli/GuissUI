@@ -2,13 +2,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, test, vi } from 'vitest';
 
 import { rtlRender, screen, userEvent, waitFor } from '@/testing/test-utils';
+import { DownloadError } from '@/utils/download-pdf';
 
+import { messageExportImpossible } from '../../../api/export-message-table';
 import type { ChatMessage as ChatMessageType } from '../../../types';
 import { ChatMessage } from '../chat-message';
 import { ExportTableButtons } from '../export-table-buttons';
 
 const telecharger = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock('@/utils/download-pdf', () => ({ downloadPdf: telecharger }));
+vi.mock('@/utils/download-pdf', async () => {
+  const actual = await vi.importActual<typeof import('@/utils/download-pdf')>(
+    '@/utils/download-pdf',
+  );
+  return { ...actual, downloadPdf: telecharger };
+});
 
 vi.mock('next-auth/react', async () => {
   const actual =
@@ -45,7 +52,7 @@ describe('Exporter le tableau d’une réponse', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Excel' }));
+    await user.click(screen.getByRole('button', { name: 'Exporter en Excel' }));
 
     await waitFor(() =>
       expect(telecharger).toHaveBeenCalledWith(
@@ -65,7 +72,7 @@ describe('Exporter le tableau d’une réponse', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'CSV' }));
+    await user.click(screen.getByRole('button', { name: 'Exporter en CSV' }));
 
     await waitFor(() =>
       expect(telecharger).toHaveBeenLastCalledWith(
@@ -81,7 +88,7 @@ describe('Exporter le tableau d’une réponse', () => {
     );
 
     expect(
-      screen.queryByRole('button', { name: 'Excel' }),
+      screen.queryByRole('button', { name: 'Exporter en Excel' }),
     ).not.toBeInTheDocument();
   });
 
@@ -97,7 +104,7 @@ describe('Exporter le tableau d’une réponse', () => {
     avecClient(<ChatMessage message={enVol} conversationId={42} />);
 
     expect(
-      screen.queryByRole('button', { name: 'Excel' }),
+      screen.queryByRole('button', { name: 'Exporter en Excel' }),
     ).not.toBeInTheDocument();
   });
 
@@ -112,6 +119,24 @@ describe('Exporter le tableau d’une réponse', () => {
 
     avecClient(<ChatMessage message={persistee} conversationId={42} />);
 
-    expect(screen.getByRole('button', { name: 'Excel' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Exporter en Excel' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Message d’échec de l’export', () => {
+  test.each([
+    [403, "L'export des tableaux est désactivé."],
+    [404, 'Cette réponse ne contient aucun tableau à exporter.'],
+    [500, "Le tableau de cette réponse n'a pas pu être exporté."],
+  ])('statut %s', (statut, attendu) => {
+    expect(messageExportImpossible(new DownloadError(statut))).toBe(attendu);
+  });
+
+  test('une panne réseau garde le message générique', () => {
+    expect(messageExportImpossible(new TypeError('network'))).toBe(
+      "Le tableau de cette réponse n'a pas pu être exporté.",
+    );
   });
 });
