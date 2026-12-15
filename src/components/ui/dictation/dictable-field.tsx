@@ -1,7 +1,7 @@
 'use client';
 
 import { Loader2, Mic, Square } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button/button';
 import { useDictation } from '@/hooks/use-dictation';
@@ -10,6 +10,7 @@ import { useDicteeConfig } from '@/lib/dictee/get-dictee-config';
 import { transcribeDictee } from '@/lib/dictee/transcribe-dictee';
 import { cn } from '@/utils/cn';
 
+import { useDicteeReview } from './dictee-review-context';
 import { insertAtCursor } from './insert-at-cursor';
 
 type DictableFieldProps = {
@@ -47,15 +48,41 @@ export function DictableField({
 }: DictableFieldProps) {
   const { data: config } = useDicteeConfig();
   const actif = Boolean(config?.disponible && config.champs.includes(champ));
+  const [toReview, setToReview] = useState<string[] | null>(null);
+  const { mark, clear } = useDicteeReview();
+  const nonRelu = toReview !== null;
+
+  const markReviewed = useCallback(() => {
+    setToReview(null);
+    clear(champ);
+  }, [champ, clear]);
+
+  // Toute frappe ou collage manuel dans le champ vaut relecture. L'insertion de la dictée émet aussi un `input`, mais
+  // elle est faite AVANT que l'état « non relu » ne soit posé (voir `onInserted`) : elle ne le lève donc pas.
+  const onManualEdit = useCallback(
+    (event: React.FormEvent<HTMLDivElement>) => {
+      if (!toReview) return;
+      const el = event.target as HTMLElement;
+      if (el.matches('textarea, input')) markReviewed();
+    },
+    [toReview, markReviewed],
+  );
+
+  // Le champ quitte l'écran (section fermée, fenêtre fermée) : plus rien à relire à cet endroit.
+  useEffect(() => () => clear(champ), [champ, clear]);
 
   return (
     <div
       className={cn(
         'relative',
         actif && '[&_input]:pr-12 [&_textarea]:pr-12',
+        nonRelu &&
+          '[&_input]:border-warning [&_input]:bg-warning-subtle [&_textarea]:border-warning [&_textarea]:bg-warning-subtle',
         className,
       )}
       data-dictable={champ}
+      data-dictee-non-relue={nonRelu ? 'true' : undefined}
+      onInput={onManualEdit}
     >
       {children}
       {actif && config ? (
@@ -63,6 +90,12 @@ export function DictableField({
           champ={champ}
           label={label}
           maxSeconds={config.duree_max_s}
+          toReview={toReview}
+          onInserted={(warnings) => {
+            setToReview(warnings);
+            mark(champ);
+          }}
+          onReviewed={markReviewed}
         />
       ) : null}
     </div>
@@ -73,14 +106,19 @@ function DictationControl({
   champ,
   label,
   maxSeconds,
+  toReview,
+  onInserted,
+  onReviewed,
 }: {
   champ: DicteeChamp;
   label: string;
   maxSeconds: number;
+  toReview: string[] | null;
+  onInserted: (warnings: string[]) => void;
+  onReviewed: () => void;
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null);
   const statusId = useId();
-  const [toReview, setToReview] = useState<string[] | null>(null);
   const [heardNothing, setHeardNothing] = useState(false);
 
   const dictation = useDictation({
@@ -103,7 +141,7 @@ function DictationControl({
       }
       if (!target) return;
       insertAtCursor(target, text.trim());
-      setToReview(warnings);
+      onInserted(warnings);
     },
   });
 
@@ -170,7 +208,6 @@ function DictationControl({
               : `Dicter dans ${label}`
           }
           onClick={() => {
-            setToReview(null);
             setHeardNothing(false);
             if (listening) stop();
             else void start();
@@ -191,7 +228,8 @@ function DictationControl({
       {toReview ? (
         <ReviewNotice
           warnings={toReview}
-          onReviewed={() => setToReview(null)}
+          label={label}
+          onReviewed={onReviewed}
         />
       ) : null}
       {heardNothing ? (
@@ -210,16 +248,18 @@ function DictationControl({
 
 function ReviewNotice({
   warnings,
+  label,
   onReviewed,
 }: {
   warnings: string[];
+  label: string;
   onReviewed: () => void;
 }) {
   const found = warnings.map((w) => WARNING_LABELS[w] ?? w);
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span className="rounded border border-dashed border-border px-1.5 py-0.5 font-medium">
-        Dicté, à relire
+      <span className="rounded border border-dashed border-warning bg-warning-subtle px-1.5 py-0.5 font-medium text-warning">
+        Dicté — à relire
       </span>
       {found.length > 0 ? (
         <span className="text-destructive">
@@ -227,7 +267,13 @@ function ReviewNotice({
           d&apos;enregistrer.
         </span>
       ) : null}
-      <Button type="button" size="sm" variant="ghost" onClick={onReviewed}>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        onClick={onReviewed}
+        aria-label={`Relu : ${label}`}
+      >
         Relu
       </Button>
     </div>

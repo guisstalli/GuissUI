@@ -7,6 +7,10 @@ import { server } from '@/testing/mocks/server';
 import { render, screen, userEvent, waitFor } from '@/testing/test-utils';
 
 import { DictableField } from '../dictable-field';
+import {
+  DicteeReviewProvider,
+  useDicteeReview,
+} from '../dictee-review-context';
 
 class FakeMediaRecorder {
   static isTypeSupported = () => true;
@@ -57,6 +61,109 @@ function renderField(
     </QueryClientProvider>,
   );
 }
+
+function NonRelus() {
+  const { dicteeNonRelue } = useDicteeReview();
+  return <output aria-label="non relus">{dicteeNonRelue.join(',')}</output>;
+}
+
+function renderReviewForm(onSave: () => void) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <DicteeReviewProvider>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave();
+          }}
+        >
+          <DictableField champ="conclusion.observation" label="Observation">
+            <textarea
+              aria-label="Observation"
+              defaultValue="Allergie oculaire"
+            />
+          </DictableField>
+          <NonRelus />
+          <button type="submit">Enregistrer</button>
+        </form>
+      </DicteeReviewProvider>
+    </QueryClientProvider>,
+  );
+}
+
+async function dicter() {
+  server.use(
+    dicteeConfigDisponible(),
+    http.post(`${env.API_URL}/dictee/transcrire/`, () =>
+      HttpResponse.json({ texte: 'conjonctivite', avertissements: [] }),
+    ),
+  );
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Dicter dans Observation' }),
+  );
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: 'Arrêter la dictée dans Observation',
+    }),
+  );
+  await screen.findByText('Dicté — à relire');
+}
+
+describe('Dictée non relue (D19)', () => {
+  const surligne = () =>
+    document
+      .querySelector('[data-dictable]')
+      ?.hasAttribute('data-dictee-non-relue');
+
+  it('surligne le champ après l insertion, avec un libellé texte, et l expose au formulaire', async () => {
+    renderReviewForm(vi.fn());
+    await dicter();
+
+    expect(surligne()).toBe(true);
+    expect(screen.getByLabelText('non relus')).toHaveTextContent(
+      'conclusion.observation',
+    );
+  });
+
+  it('« Relu » lève l état, au clavier aussi', async () => {
+    renderReviewForm(vi.fn());
+    await dicter();
+
+    await userEvent.tab();
+    const relu = screen.getByRole('button', { name: 'Relu : Observation' });
+    relu.focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(surligne()).toBe(false);
+    expect(screen.queryByText('Dicté — à relire')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('non relus')).toHaveTextContent('');
+  });
+
+  it('une frappe manuelle dans le champ lève l état', async () => {
+    renderReviewForm(vi.fn());
+    await dicter();
+
+    await userEvent.type(screen.getByLabelText('Observation'), '!');
+
+    expect(surligne()).toBe(false);
+    expect(screen.queryByText('Dicté — à relire')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('non relus')).toHaveTextContent('');
+  });
+
+  it('n empêche jamais l enregistrement', async () => {
+    const onSave = vi.fn();
+    renderReviewForm(onSave);
+    await dicter();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(surligne()).toBe(true);
+  });
+});
 
 beforeEach(() => {
   FakeMediaRecorder.instances = [];
@@ -122,7 +229,7 @@ describe('DictableField', () => {
     await waitFor(() =>
       expect(champ.value).toBe('Allergie oculaire conjonctivite'),
     );
-    expect(screen.getByText('Dicté, à relire')).toBeInTheDocument();
+    expect(screen.getByText('Dicté — à relire')).toBeInTheDocument();
     expect(stopTrack).toHaveBeenCalled();
   });
 
