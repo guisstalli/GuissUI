@@ -113,36 +113,20 @@ const navGroups: NavGroup[] = [
         icon: LayoutDashboard,
         permission: null,
       },
-    ],
-  },
-  {
-    label: 'Patients',
-    items: [
+      // Patients et Examens sont à plat, au premier niveau : le médecin y
+      // revient dix fois par jour, un sous-menu repliable coûte un clic de
+      // plus à chaque fois. La corbeille se trouve dans la liste des patients.
       {
         title: 'Patients',
         url: paths.patients.list.getHref(),
         icon: Users,
         permission: 'patients:view',
-        children: [
-          {
-            title: 'Liste des patients',
-            url: paths.patients.list.getHref(),
-            icon: Users,
-            permission: 'patients:view',
-          },
-          {
-            title: 'Examens',
-            url: paths.exams.list.getHref(),
-            icon: ClipboardList,
-            permission: 'exams:view',
-          },
-          {
-            title: 'Corbeille',
-            url: paths.patients.trash.getHref(),
-            icon: Trash2,
-            permission: 'patients:view',
-          },
-        ],
+      },
+      {
+        title: 'Examens',
+        url: paths.exams.list.getHref(),
+        icon: ClipboardList,
+        permission: 'exams:view',
       },
     ],
   },
@@ -237,7 +221,7 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'Configuration',
+    label: 'Réglages',
     items: [
       {
         title: 'Sites',
@@ -394,13 +378,6 @@ export function resolveActiveUrl(
 // (permission cliente puis capacite serveur) apres normalisation de
 // `permission` a `null`. Une seule fonction, donc une seule regle a maintenir.
 
-const roleColors: Record<string, string> = {
-  ADMIN: 'bg-red-500',
-  STAFF: 'bg-blue-500',
-  DOCTEUR: 'bg-green-500',
-  TECHNICIEN: 'bg-amber-500',
-};
-
 function getInitials(name: string, email: string): string {
   if (name && name.trim()) {
     return name
@@ -552,7 +529,7 @@ export function AppSidebar() {
 
     const ordonnes: NavGroup[] = [];
     for (const group of navGroups) {
-      if (group.label === 'Configuration') ordonnes.push(groupeAdministration);
+      if (group.label === 'Réglages') ordonnes.push(groupeAdministration);
       ordonnes.push(group);
     }
 
@@ -567,7 +544,6 @@ export function AppSidebar() {
   }, [user, myCapabilities]);
 
   const initials = user ? getInitials(user.name ?? '', user.email ?? '') : 'U';
-  const avatarBg = roleColors[user?.role ?? ''] ?? 'bg-muted';
   const roleLabel = user?.role
     ? getRoleLabel(user.role as Parameters<typeof getRoleLabel>[0])
     : '';
@@ -673,8 +649,9 @@ export function AppSidebar() {
                 >
                   <div
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-sm text-xs font-semibold text-white',
-                      avatarBg,
+                      // Étiquette neutre : la couleur est réservée aux états
+                      // cliniques, pas à l'identité du rôle.
+                      'flex size-8 shrink-0 items-center justify-center rounded-sm border border-sidebar-border bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground',
                     )}
                     aria-hidden="true"
                   >

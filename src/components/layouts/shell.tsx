@@ -11,6 +11,7 @@ interface AppShellProps {
   children: ReactNode;
   title: string;
   patientName?: string;
+  subtitle?: string;
   rightPanel?: ReactNode;
   /** Slot for feature-level header actions. Composed at the app/page level. */
   headerActions?: ReactNode;
@@ -20,6 +21,7 @@ export function Shell({
   children,
   title,
   patientName,
+  subtitle,
   rightPanel,
   headerActions,
 }: AppShellProps) {
@@ -30,6 +32,7 @@ export function Shell({
         <Header
           title={title}
           patientName={patientName}
+          subtitle={subtitle}
           actions={headerActions}
         />
         <div className="flex min-h-0 flex-1">
