@@ -7,13 +7,11 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import {
   ArrowLeft,
-  Baby,
   ClipboardList,
   ExternalLink,
   Loader2,
   MessageSquare,
   Plus,
-  User,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -179,28 +177,17 @@ export default function PatientDetailPage() {
       </div>
 
       {/* Patient Header */}
-      <div className="mb-6 rounded-lg border border-border bg-card p-4">
+      <div className="mb-6 rounded-sm border border-border bg-card p-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex size-12 items-center justify-center rounded-lg bg-muted">
-              {patient.is_adult ? (
-                <User
-                  className="size-6 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Baby
-                  className="size-6 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
             <div>
-              <h2 className="text-lg font-semibold text-foreground">
+              <h2 className="font-serif text-2xl font-semibold leading-8 text-foreground">
                 {patient.full_name}
               </h2>
               <div className="mt-1 flex items-center gap-3 text-sm font-medium text-muted-foreground">
-                <span className="font-mono">{patient.numero_identifiant}</span>
+                <span className="font-mono tabular-nums">
+                  {patient.numero_identifiant}
+                </span>
                 <span aria-hidden="true">·</span>
                 <span>{patient.age} ans</span>
                 <span aria-hidden="true">·</span>
@@ -209,7 +196,7 @@ export default function PatientDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">
+            <Badge variant={patient.is_adult ? 'adulte' : 'enfant'}>
               {patient.is_adult ? 'Adulte' : 'Enfant'}
             </Badge>
             {/* Corrections de fiche — nées de l'import du 26/06/2026, qui a
@@ -262,7 +249,7 @@ export default function PatientDetailPage() {
               <h3 className="text-sm font-medium text-foreground">
                 Etat civil
               </h3>
-              <div className="rounded-lg border border-border bg-card p-4">
+              <div className="rounded-sm border border-border bg-card p-4">
                 <dl className="space-y-3">
                   <div className="flex justify-between">
                     <dt className="text-sm font-medium text-muted-foreground">
@@ -315,7 +302,7 @@ export default function PatientDetailPage() {
             {/* Contact */}
             <div className="space-y-4">
               <h3 className="text-sm font-medium text-foreground">Contact</h3>
-              <div className="rounded-lg border border-border bg-card p-4">
+              <div className="rounded-sm border border-border bg-card p-4">
                 <dl className="space-y-3">
                   <div className="flex justify-between">
                     <dt className="text-sm font-medium text-muted-foreground">
@@ -354,7 +341,7 @@ export default function PatientDetailPage() {
               {/* Examens Adulte */}
               {patientExams?.adult && patientExams.adult.length > 0 && (
                 <div className="space-y-3">
-                  <div className="overflow-x-auto rounded-lg border border-border">
+                  <div className="overflow-x-auto rounded-sm border border-border">
                     <table className="w-full">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
@@ -460,7 +447,7 @@ export default function PatientDetailPage() {
               {/* Examens Enfant */}
               {patientExams?.child && patientExams.child.length > 0 && (
                 <div className="space-y-3">
-                  <div className="overflow-x-auto rounded-lg border border-border">
+                  <div className="overflow-x-auto rounded-sm border border-border">
                     <table className="w-full">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
@@ -549,7 +536,7 @@ export default function PatientDetailPage() {
               {/* Empty state */}
               {(!patientExams?.adult || patientExams.adult.length === 0) &&
                 (!patientExams?.child || patientExams.child.length === 0) && (
-                  <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-12">
+                  <div className="flex flex-col items-center justify-center rounded-sm border border-dashed border-border py-12">
                     <ClipboardList className="mb-3 size-10 text-muted-foreground" />
                     <p className="text-sm font-medium text-muted-foreground">
                       Aucun examen réalisé pour ce patient

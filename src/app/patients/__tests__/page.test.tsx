@@ -76,3 +76,35 @@ describe('Liste des patients — conversion en conducteur', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('Liste des patients — Registre', () => {
+  test('donne les effectifs en chiffres en marge', async () => {
+    afficher();
+
+    expect(
+      await screen.findByRole('group', { name: 'Effectifs des patients' }),
+    ).toBeVisible();
+    expect(screen.getByText('Total patients')).toBeVisible();
+    expect(screen.getByText('hors conducteurs')).toBeVisible();
+  });
+
+  test('étiquette adulte et enfant par un mot, sans couleur propre au rôle', async () => {
+    afficher();
+
+    const ligneAdulte = (await screen.findByText('Aminata Diallo')).closest(
+      'tr',
+    );
+    const ligneEnfant = (await screen.findByText('Fatou Sow')).closest('tr');
+
+    expect(ligneAdulte).toHaveTextContent('Adulte');
+    expect(ligneEnfant).toHaveTextContent('Enfant');
+  });
+
+  test('retrouve la corbeille depuis la liste', async () => {
+    afficher();
+
+    expect(
+      await screen.findByRole('link', { name: 'Corbeille' }),
+    ).toHaveAttribute('href', '/patients/corbeille');
+  });
+});

@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Baby,
   CalendarIcon,
   ChevronLeft,
   ChevronRight,
@@ -14,8 +13,6 @@ import {
   Plus,
   Search,
   Trash2,
-  User,
-  Users,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -25,6 +22,7 @@ import { useState } from 'react';
 import { AppShell as Shell } from '@/app/_shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Chiffre } from '@/components/ui/chiffre/chiffre';
 import {
   Dialog,
   DialogContent,
@@ -48,7 +46,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/form';
-import { KpiCard } from '@/components/ui/kpi-card/kpi-card';
 import {
   TableBody,
   TableCell,
@@ -57,6 +54,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { paths } from '@/config/paths';
 import { DriverRecordDialog } from '@/features/drivers/components/driver-record-dialog';
 import { useCreateAdultExam } from '@/features/exams/api/adult/mutations';
 import { useCreateChildExam } from '@/features/exams/api/child/mutations';
@@ -272,35 +270,34 @@ export default function PatientsPage() {
         </Button>
       }
     >
-      {/* KPI Cards */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <KpiCard
-          title="Total patients"
-          value={totalPatients}
-          subtitle="hors conducteurs"
-          icon={Users}
+      {/* Chiffres en marge : l'effectif d'abord, la répartition à côté */}
+      <div
+        role="group"
+        aria-label="Effectifs des patients"
+        className="mb-6 grid grid-cols-1 gap-6 border-y border-border py-4 sm:grid-cols-3"
+      >
+        <Chiffre
+          valeur={totalPatients}
+          libelle="Total patients"
+          sous="hors conducteurs"
         />
-        <KpiCard
-          title="Adultes"
-          value={adultPatients}
-          subtitle={
+        <Chiffre
+          valeur={adultPatients}
+          libelle="Adultes"
+          sous={
             totalPatients > 0
               ? `${Math.round((adultPatients / totalPatients) * 100)}% du total`
               : '—'
           }
-          icon={User}
-          className="border-blue-200 dark:border-blue-900/40"
         />
-        <KpiCard
-          title="Enfants"
-          value={childPatients}
-          subtitle={
+        <Chiffre
+          valeur={childPatients}
+          libelle="Enfants"
+          sous={
             totalPatients > 0
               ? `${Math.round((childPatients / totalPatients) * 100)}% du total`
               : '—'
           }
-          icon={Baby}
-          className="border-purple-200 dark:border-purple-900/40"
         />
       </div>
 
@@ -332,7 +329,7 @@ export default function PatientsPage() {
             <Filter className="size-4" />
             Filtres
             {hasActiveFilters && (
-              <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+              <span className="flex size-5 items-center justify-center rounded-sm bg-primary text-xs text-primary-foreground">
                 !
               </span>
             )}
@@ -349,11 +346,20 @@ export default function PatientsPage() {
               Effacer
             </Button>
           )}
+
+          {/* La corbeille a quitté le menu latéral : on la retrouve ici. */}
+          <Link
+            href={paths.patients.trash.getHref()}
+            className="ml-auto inline-flex items-center gap-1.5 text-sm text-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            Corbeille
+          </Link>
         </div>
 
         {/* Extended Filters */}
         {showFilters && (
-          <div className="bg-muted/30 flex flex-wrap gap-4 rounded-lg border border-border p-4">
+          <div className="flex flex-wrap gap-4 rounded-sm border border-border bg-muted p-4">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-muted-foreground">
                 Type :
@@ -428,7 +434,7 @@ export default function PatientsPage() {
       {/* Patients Table */}
       {!isLoading && !error && (
         <>
-          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <div className="overflow-x-auto rounded-sm border border-border bg-card">
             <Table className="bg-card">
               <TableHeader>
                 <TableRow>
@@ -476,14 +482,7 @@ export default function PatientsPage() {
                         {SEX_LABELS[patient.sex] || patient.sex}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant="secondary"
-                          className={
-                            patient.is_adult
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
-                              : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400'
-                          }
-                        >
+                        <Badge variant={patient.is_adult ? 'adulte' : 'enfant'}>
                           {patient.is_adult ? 'Adulte' : 'Enfant'}
                         </Badge>
                       </TableCell>
