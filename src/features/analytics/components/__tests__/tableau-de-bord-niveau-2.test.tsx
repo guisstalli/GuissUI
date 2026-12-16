@@ -98,6 +98,15 @@ describe('C12, C17, C19 — carte acuité', () => {
     expect(screen.getByText(/55 yeux à 0/)).toBeInTheDocument();
   });
 
+  test('cite les 0 laissés hors de la moyenne faute de valeur réglée', () => {
+    rtlRender(
+      <VisualAcuityBarChart
+        data={{ ...acuite, kpis: { ...acuite.kpis, av_zero_excluded: 55 } }}
+      />,
+    );
+    expect(screen.getByText(/dont 55 hors de la moyenne/)).toBeInTheDocument();
+  });
+
   test('affiche le second indicateur sans correction au meilleur œil', () => {
     rtlRender(<VisualAcuityBarChart data={acuite} />);
     expect(
