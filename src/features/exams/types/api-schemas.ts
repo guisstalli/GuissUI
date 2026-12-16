@@ -236,6 +236,20 @@ export const ConclusionApiSchema = z.object({
    * antérieure à cette règle, que l'API classe alors « à viser »).
    */
   statut_validation: z.enum(['a_valider', 'validee']).nullable().optional(),
+  /** Médecin qui a validé (identifiant, ou objet selon la sérialisation), vide si jamais visée. */
+  valide_par: z
+    .union([
+      z.number(),
+      z.string(),
+      z.object({
+        id: z.number().optional(),
+        first_name: z.string().nullable().optional(),
+        last_name: z.string().nullable().optional(),
+      }),
+    ])
+    .nullable()
+    .optional(),
+  valide_le: z.string().nullable().optional(),
   created: z.string().optional(),
   modified: z.string().optional(),
 });

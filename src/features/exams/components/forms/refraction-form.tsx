@@ -17,10 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePersistentLocalTabState } from '@/hooks/use-persistent-tab-state';
 
-import {
-  RETINOSCOPIE_SPHERE_MAX,
-  RETINOSCOPIE_SPHERE_MIN,
-} from '../../utils/retinoscopie-bornes';
+import { useBornesSaisie } from '../../api/regles-saisie';
 
 interface RefractionFormProps {
   namePrefix?: string;
@@ -56,6 +53,7 @@ export function RefractionForm({
   scope,
 }: RefractionFormProps) {
   const form = useFormContext();
+  const bornes = useBornesSaisie();
   const prefix = namePrefix ? `${namePrefix}.` : '';
   const correction = form.watch(`${prefix}correction`);
 
@@ -113,9 +111,9 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-30"
-                    max="30"
-                    placeholder="-30 à +30"
+                    min={bornes.sphere_prescrite.min}
+                    max={bornes.sphere_prescrite.max}
+                    placeholder={`${bornes.sphere_prescrite.min} à +${bornes.sphere_prescrite.max}`}
                     {...field}
                     value={field.value ?? ''}
                     onChange={(e) =>
@@ -226,9 +224,9 @@ export function RefractionForm({
                     <Input
                       type="number"
                       step="0.25"
-                      min="-30"
-                      max="30"
-                      placeholder="-30 à +30"
+                      min={bornes.sphere_prescrite.min}
+                      max={bornes.sphere_prescrite.max}
+                      placeholder={`${bornes.sphere_prescrite.min} à +${bornes.sphere_prescrite.max}`}
                       {...field}
                       value={field.value ?? ''}
                       onChange={(e) =>
@@ -351,8 +349,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min={RETINOSCOPIE_SPHERE_MIN}
-                    max={RETINOSCOPIE_SPHERE_MAX}
+                    min={bornes.retinoscopie_focale.min}
+                    max={bornes.retinoscopie_focale.max}
                     placeholder="Focale H"
                     {...field}
                     value={field.value ?? ''}
@@ -377,8 +375,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-10"
-                    max="10"
+                    min={bornes.retinoscopie_focale.min}
+                    max={bornes.retinoscopie_focale.max}
                     placeholder="Focale V"
                     {...field}
                     value={field.value ?? ''}
@@ -435,8 +433,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min={RETINOSCOPIE_SPHERE_MIN}
-                    max={RETINOSCOPIE_SPHERE_MAX}
+                    min={bornes.retinoscopie_focale.min}
+                    max={bornes.retinoscopie_focale.max}
                     placeholder="Focale H"
                     {...field}
                     value={field.value ?? ''}
@@ -461,8 +459,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-10"
-                    max="10"
+                    min={bornes.retinoscopie_focale.min}
+                    max={bornes.retinoscopie_focale.max}
                     placeholder="Focale V"
                     {...field}
                     value={field.value ?? ''}

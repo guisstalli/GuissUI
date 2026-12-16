@@ -69,6 +69,7 @@ import {
   type Section,
   type TechnicalSubsection,
 } from '@/features/exams/types/adult-exam';
+import type { ConclusionApi } from '@/features/exams/types/api-schemas';
 import {
   defaultBiomicroscopyAnterior,
   defaultBiomicroscopyPosterior,
@@ -390,7 +391,9 @@ function AdultExamPageInner() {
           perimetry: hasClinical,
           attachments: (attachmentsData?.length ?? 0) > 0,
         },
-        conclusion: hasFilledConclusion(examData.clinical_examen?.conclusion),
+        conclusion:
+          hasFilledConclusion(examData.clinical_examen?.conclusion) &&
+          !conclusionEstAValider(examData.clinical_examen?.conclusion),
       });
 
       // Charger les données techniques
@@ -530,7 +533,7 @@ function AdultExamPageInner() {
     addClinical(
       { id: numericExamId, data: apiData },
       {
-        onSuccess: () => {
+        onSuccess: (resultat) => {
           // The mutation already invalidates the exam detail query
           // (['exams', 'adult', id]); no manual refetch needed.
           setSectionStatus((prev) => ({
@@ -541,7 +544,10 @@ function AdultExamPageInner() {
               biomicroscopy: true,
               perimetry: true,
             },
-            conclusion: true,
+            // Une conclusion à valider n'est pas « faite » (PRE-8).
+            conclusion: !conclusionEstAValider(
+              resultat?.clinical_examen?.conclusion,
+            ),
           }));
         },
       },
@@ -702,9 +708,7 @@ function AdultExamPageInner() {
         // Attachments
         clinicalExamId={clinicalExamId}
         dicteeNonRelue={examData?.dictee_non_relue}
-        conclusionAValider={conclusionEstAValider(
-          examData?.clinical_examen?.conclusion,
-        )}
+        conclusion={examData?.clinical_examen?.conclusion}
         onUploaded={handleAttachmentUploaded}
       />
       {mesuresManquantes && (
@@ -754,7 +758,7 @@ interface AdultExamContentProps {
   /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
   dicteeNonRelue?: readonly string[];
   /** PRE-8 : conclusion préparée par la saisie, en attente d'un médecin. */
-  conclusionAValider?: boolean;
+  conclusion?: ConclusionApi | null;
   onUploaded?: () => void;
 }
 
@@ -787,9 +791,10 @@ function AdultExamContent(props: AdultExamContentProps) {
     isUncompleting,
     clinicalExamId,
     dicteeNonRelue,
-    conclusionAValider,
+    conclusion,
     onUploaded,
   } = props;
+  const conclusionAValider = conclusionEstAValider(conclusion);
 
   const { mutate: downloadReport, isPending: isDownloadingReport } =
     useDownloadAdultReport();
@@ -1029,7 +1034,8 @@ function AdultExamContent(props: AdultExamContentProps) {
                         handleSaveSection={handleSaveSection}
                         isSaving={isSaving}
                         isDriver={patient.hasDriver}
-                        conclusionAValider={conclusionAValider}
+                        conclusion={conclusion}
+                        examId={numericExamId}
                       />
                     )}
                   </FormProvider>

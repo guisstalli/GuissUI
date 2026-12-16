@@ -5,27 +5,53 @@ import { ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useUser } from '@/lib/auth';
 
-import { LIBELLE_A_VALIDER } from '../utils/conclusion-status';
+import type { ConclusionApi } from '../types/api-schemas';
+import {
+  conclusionAViser,
+  conclusionARevalider,
+  conclusionEstAValider,
+  estMedecin,
+  LIBELLE_A_REVALIDER,
+  LIBELLE_A_VALIDER,
+  libelleValidation,
+} from '../utils/conclusion-status';
 
 interface ConclusionValidationBandeauProps {
-  /** Vrai quand la conclusion est préparée et attend un médecin. */
-  aValider: boolean;
+  /** Conclusion telle que renvoyée par l'API. */
+  conclusion?: ConclusionApi | null;
 }
 
 /**
- * Statut d'une conclusion préparée par l'agent de saisie (PRE-8).
+ * Statut d'une conclusion (PRE-8, D39).
  *
  * Dit à qui regarde l'écran pourquoi rien ne sort pour l'instant : l'examen
  * n'est pas conclu tant qu'un médecin n'a pas validé, donc ni certificat ni
- * aptitude. Au médecin, il rappelle ce qu'il lui reste à faire.
+ * aptitude. Au médecin, il rappelle ce qu'il lui reste à faire. Une fois la
+ * conclusion validée, il affiche qui l'a validée et quand.
  */
 export function ConclusionValidationBandeau({
-  aValider,
+  conclusion,
 }: ConclusionValidationBandeauProps) {
   const { user } = useUser();
-  if (!aValider) return null;
+  const medecin = estMedecin(user?.role);
+  const aValider = conclusionEstAValider(conclusion);
+  const aViser = conclusionAViser(conclusion);
 
-  const medecin = user?.role === 'DOCTEUR' || user?.role === 'SUPERUSER';
+  if (!aValider && !aViser) {
+    const validation = libelleValidation(conclusion);
+    return validation ? (
+      <p className="mb-4 text-sm text-muted-foreground" role="status">
+        {validation}
+      </p>
+    ) : null;
+  }
+
+  const aRevalider = conclusionARevalider(conclusion);
+  const titre = aRevalider
+    ? LIBELLE_A_REVALIDER
+    : medecin
+      ? LIBELLE_A_VALIDER
+      : 'Enregistré — à valider par un médecin';
 
   return (
     <div
@@ -37,10 +63,12 @@ export function ConclusionValidationBandeau({
         aria-hidden="true"
       />
       <div className="space-y-1">
-        <Badge variant="secondary">{LIBELLE_A_VALIDER}</Badge>
+        <Badge variant="secondary">{titre}</Badge>
         <p className="text-sm text-muted-foreground">
           {medecin
-            ? 'Cette conclusion a été préparée par la saisie. Relisez-la, corrigez si besoin, puis validez-la : sans votre validation, l’examen n’est pas conclu.'
+            ? aRevalider
+              ? 'Une mesure a été modifiée depuis votre validation. Relisez la conclusion, puis validez-la de nouveau.'
+              : 'Relisez cette conclusion, corrigez si besoin, puis validez-la : sans votre validation, l’examen n’est pas conclu.'
             : 'L’examen n’est pas conclu : aucun certificat ni aucune aptitude ne sort tant qu’un médecin n’a pas validé cette conclusion.'}
         </p>
       </div>

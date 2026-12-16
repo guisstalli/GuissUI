@@ -15,11 +15,11 @@ import {
 import { Input } from '@/components/ui/form/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/form/radio-group';
 
+import { useMotifsBiomicroscopie } from '../api/regles-saisie';
 import {
   estBiomicroscopieParOeil,
   MESURES_LABELS,
   MOTIF_DOSSIER_PAPIER,
-  MOTIFS_BIOMICROSCOPIE,
   type MesuresNonFaites,
 } from '../utils/mesures-non-faites';
 
@@ -56,6 +56,7 @@ export function MesuresNonFaitesDialog({
   onConfirm,
   onCancel,
 }: MesuresNonFaitesDialogProps) {
+  const motifsBiomicroscopie = useMotifsBiomicroscopie();
   const [choix, setChoix] = useState<Record<string, Choix>>({});
   const complet = mesures.every((m) => motifDe(choix[m]) !== '');
 
@@ -93,7 +94,7 @@ export function MesuresNonFaitesDialog({
                       }))
                     }
                   >
-                    {MOTIFS_BIOMICROSCOPIE.map((motif) => (
+                    {motifsBiomicroscopie.map((motif) => (
                       <div key={motif.code} className="flex items-center gap-2">
                         <RadioGroupItem
                           value={motif.libelle}

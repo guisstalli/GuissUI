@@ -1,18 +1,45 @@
 /**
- * Bornes de la sphère de rétinoscopie (standard et cycloplégique), en dioptries.
+ * Bornes de saisie des mesures de réfraction, en dioptries.
  *
- * Décision PRE-3 (16/12, à confirmer par la Pre) : −20 / +15 D. La sphère
- * PRESCRITE (réfraction subjective) reste bornée à ±30 D : ce n'est pas la même
- * mesure et elle n'est pas concernée.
+ * L'AUTORITÉ est le serveur : `GET /depistage/bornes-saisie/` (registre de
+ * réglages, modifiable sans déploiement, lisible par tout compte de saisie).
+ * Les constantes ci-dessous ne sont qu'un REPLI, utilisé tant que l'API n'a pas
+ * répondu ou si elle est indisponible. Le serveur refuse de toute façon tout
+ * dépassement.
  *
- * Côté serveur, ces bornes vivent dans le registre de réglages
- * (`apps/reglages/catalogue.py`), modifiables sans déploiement. Le registre n'est
- * lisible que par l'administration (`access.administration`) : un technicien ou
- * un médecin ne peut pas l'interroger. Tant que l'API n'expose pas ces deux
- * valeurs à tout utilisateur de la saisie, l'écran en garde une copie ICI, en
- * un seul endroit ; le serveur reste l'autorité et refuse tout dépassement.
+ * Le schéma Zod étant construit une fois, il lit les bornes courantes ici
+ * (`bornesCourantes`) ; le hook `useBornesSaisie` les met à jour.
  */
-export const RETINOSCOPIE_SPHERE_MIN = -20;
-export const RETINOSCOPIE_SPHERE_MAX = 15;
+export interface Borne {
+  min: number;
+  max: number;
+}
 
-export const MESSAGE_BORNES_RETINOSCOPIE = `La sphère de rétinoscopie doit être comprise entre ${RETINOSCOPIE_SPHERE_MIN} et +${RETINOSCOPIE_SPHERE_MAX} D`;
+export interface BornesSaisie {
+  /** Les focales de rétinoscopie : horizontale et verticale, standard et cycloplégique. */
+  retinoscopie_focale: Borne;
+  /** Sphère de la réfraction subjective et de la correction prescrite. */
+  sphere_prescrite: Borne;
+}
+
+/** Repli : PRE-3 (−20 / +15 D) pour les focales, ±30 D pour la sphère prescrite. */
+export const BORNES_SAISIE_REPLI: BornesSaisie = {
+  retinoscopie_focale: { min: -20, max: 15 },
+  sphere_prescrite: { min: -30, max: 30 },
+};
+
+let courantes: BornesSaisie = BORNES_SAISIE_REPLI;
+
+export const bornesCourantes = (): BornesSaisie => courantes;
+
+export const definirBornesCourantes = (bornes: BornesSaisie): void => {
+  courantes = bornes;
+};
+
+const signe = (n: number): string => (n > 0 ? `+${n}` : String(n));
+
+export const messageBornesRetinoscopie = (b: Borne): string =>
+  `Une focale de rétinoscopie doit être comprise entre ${signe(b.min)} et ${signe(b.max)} D`;
+
+export const messageBornesSphere = (b: Borne): string =>
+  `La sphère doit être comprise entre ${signe(b.min)} et ${signe(b.max)} D`;

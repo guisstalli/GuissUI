@@ -32,8 +32,8 @@ export const MOTIF_DOSSIER_PAPIER = 'Non disponible sur le dossier papier';
  * PRE-1 (16/12, à confirmer par la Pre) : la biomicroscopie est exigée sur les
  * DEUX yeux. L'API signale chaque œil à part (`biomicroscopie_od`,
  * `biomicroscopie_og`) et n'accepte, pour un œil non fait, qu'un motif choisi
- * dans cette liste : un texte libre ne suffit pas. La liste est ici, en un seul
- * endroit, pour qu'ajouter ou retirer un motif ne touche pas au dialogue.
+ * dans cette liste : un texte libre ne suffit pas. La liste de référence vient de
+ * l'API (`motifs_biomicroscopie`) ; celle-ci n'est qu'un REPLI si elle est absente.
  */
 export const MOTIFS_BIOMICROSCOPIE: readonly {
   code: string;

@@ -7,6 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
 
 import { RefractionSchema } from '@/features/exams/types/schemas';
+import { QueryWrapper } from '@/testing/query-wrapper';
 
 import { RefractionForm } from '../refraction-form';
 
@@ -72,6 +73,7 @@ describe('RefractionForm — useEffect cleanup (W3-BUG-4 regression)', () => {
         defaultValues={{ correction: true }}
         onValuesChange={onValuesChange}
       />,
+      { wrapper: QueryWrapper },
     );
 
     const switchEl = screen.getAllByRole('switch')[0];
@@ -101,6 +103,7 @@ describe('RefractionForm — useEffect cleanup (W3-BUG-4 regression)', () => {
         defaultValues={{ correction: true }}
         onValuesChange={onValuesChange}
       />,
+      { wrapper: QueryWrapper },
     );
 
     const switchEl = screen.getAllByRole('switch')[0];

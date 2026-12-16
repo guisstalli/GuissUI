@@ -246,6 +246,8 @@ export const AnalyticsSymptomsSchema = z.object({
     // Liste complète (C9) : top 10 affiché, le reste sur demande.
     all_diagnostics: z.array(z.tuple([z.string(), z.number()])).optional(),
     diagnostics_exam_count: z.number().optional(),
+    /** D41 : conclusions non validées, donc exclues des verdicts ci-dessus. */
+    en_attente_validation: z.number().optional(),
     esterman_mean: z.number().nullable(),
     esterman_sample_size: z.number(),
   }),

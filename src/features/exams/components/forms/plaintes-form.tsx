@@ -162,7 +162,13 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
               <FormControl>
                 <Switch
                   checked={field.value}
-                  onCheckedChange={field.onChange}
+                  onCheckedChange={(valeur) => {
+                    field.onChange(valeur);
+                    // PRE-2 : le degré n'est exigé que pour un ptosis saisi ici.
+                    if (name === 'ptosis') {
+                      form.setValue(`${prefix}ptosis_modifie`, true);
+                    }
+                  }}
                 />
               </FormControl>
             </FormItem>

@@ -5,6 +5,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 
+import { QueryWrapper } from '@/testing/query-wrapper';
+
 import { MesuresNonFaitesDialog } from '../mesures-non-faites-dialog';
 
 function rendre(mesures = ['pachymetrie', 'tension']) {
@@ -17,6 +19,7 @@ function rendre(mesures = ['pachymetrie', 'tension']) {
       onConfirm={onConfirm}
       onCancel={onCancel}
     />,
+    { wrapper: QueryWrapper },
   );
   return { onConfirm, onCancel };
 }

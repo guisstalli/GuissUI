@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 
+import {
+  BORNES_SAISIE_REPLI,
+  definirBornesCourantes,
+} from '../../utils/retinoscopie-bornes';
 import {
   VisualAcuitySchema,
   RefractionSchema,
@@ -167,12 +171,37 @@ describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
   });
 
   describe('bornes de la sphère de rétinoscopie (PRE-3)', () => {
+    // UI-1 : les QUATRE focales, horizontales (sphère) ET verticales (cylindre).
     const champs = [
       'retino_od_sphere',
       'retino_og_sphere',
       'cyclo_od_sphere',
       'cyclo_og_sphere',
+      'retino_od_cylinder',
+      'retino_og_cylinder',
+      'cyclo_od_cylinder',
+      'cyclo_og_cylinder',
     ] as const;
+
+    afterEach(() => definirBornesCourantes(BORNES_SAISIE_REPLI));
+
+    it('suit les bornes renvoyées par l’API (réglables sans déploiement)', () => {
+      definirBornesCourantes({
+        ...BORNES_SAISIE_REPLI,
+        retinoscopie_focale: { min: -25, max: 20 },
+      });
+      expect(
+        RefractionSchema.safeParse({
+          correction: false,
+          retino_od_cylinder: -25,
+          cyclo_og_sphere: 20,
+        }).success,
+      ).toBe(true);
+      expect(
+        RefractionSchema.safeParse({ correction: false, retino_od_sphere: 21 })
+          .success,
+      ).toBe(false);
+    });
 
     it.each(champs)('%s accepte -20 et +15', (champ) => {
       for (const valeur of [-20, 15]) {
@@ -949,10 +978,11 @@ describe('PlaintesSchema', () => {
   });
 
   describe('ptosis_type obligatoire (PRE-2)', () => {
-    it('échoue si ptosis=true sans type', () => {
+    it('échoue si le ptosis est saisi dans la session sans type', () => {
       const r = PlaintesSchema.safeParse({
         ...baseValid,
         ptosis: true,
+        ptosis_modifie: true,
         ptosis_eye: 'og',
         ptosis_type: null,
       });
@@ -962,6 +992,16 @@ describe('PlaintesSchema', () => {
           'ptosis_type',
         );
       }
+    });
+
+    it('passe pour une fiche ancienne : ptosis sans type, non modifié (B2)', () => {
+      const r = PlaintesSchema.safeParse({
+        ...baseValid,
+        ptosis: true,
+        ptosis_eye: 'og',
+        ptosis_type: null,
+      });
+      expect(r.success).toBe(true);
     });
 
     it.each(['leger', 'modere', 'severe'])('passe avec le type %s', (type) => {

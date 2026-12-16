@@ -21,6 +21,11 @@ import type {
 } from '@/features/exams/api/ordonnances';
 import { cn } from '@/lib/utils';
 
+import {
+  MESSAGE_CONCLUSION_A_VALIDER,
+  MESSAGE_ORDONNANCE_SANS_CONCLUSION,
+} from '../utils/conclusion-status';
+
 import { ShareRecordDialog } from './share-record-dialog';
 
 type Section = 'technical' | 'clinical' | 'complementary' | 'conclusion';
@@ -217,7 +222,10 @@ export function ChildExamSidebar({
             <Button
               size="sm"
               className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
-              disabled={isCompleting}
+              disabled={isCompleting || conclusionAValider}
+              title={
+                conclusionAValider ? MESSAGE_CONCLUSION_A_VALIDER : undefined
+              }
               onClick={() => setShowFinalizeDialog(true)}
             >
               {isCompleting ? (
@@ -313,6 +321,11 @@ export function ChildExamSidebar({
               </p>
               {canGenerateOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="outline"
                   size="sm"
                   className="w-full"
@@ -324,6 +337,11 @@ export function ChildExamSidebar({
               )}
               {medicamentOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="ghost"
                   size="sm"
                   className="w-full text-xs"
@@ -346,6 +364,11 @@ export function ChildExamSidebar({
               </p>
               {canGenerateOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="outline"
                   size="sm"
                   className="w-full"
@@ -357,6 +380,11 @@ export function ChildExamSidebar({
               )}
               {optiqueOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="ghost"
                   size="sm"
                   className="w-full text-xs"

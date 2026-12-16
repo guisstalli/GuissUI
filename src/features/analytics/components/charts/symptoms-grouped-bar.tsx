@@ -74,6 +74,14 @@ export const SymptomsGroupedBar = ({ data }: SymptomsGroupedBarProps) => {
             </div>
           </div>
         </div>
+        {(kpis.en_attente_validation ?? 0) > 0 && (
+          <p className="text-xs text-muted-foreground" role="status">
+            {kpis.en_attente_validation}{' '}
+            {kpis.en_attente_validation === 1
+              ? 'conclusion en attente de validation'
+              : 'conclusions en attente de validation'}
+          </p>
+        )}
       </CardHeader>
       <CardContent className="p-0">
         <div className="grid gap-0 divide-y border-t md:grid-cols-2 md:divide-x md:divide-y-0">
