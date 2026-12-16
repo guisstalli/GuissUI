@@ -12,6 +12,7 @@ import {
   QrCode,
   Search,
   Truck,
+  Undo2,
   UserPlus,
   Users,
   XCircle,
@@ -50,7 +51,9 @@ import {
   useInscriptions,
 } from '@/features/events/api/get-inscriptions';
 import { useEventQRCode } from '@/features/events/api/get-qr-code';
+import { AnnulerPointageDialog } from '@/features/events/components/annuler-pointage-dialog';
 import type { PatientExistant } from '@/features/events/types/schemas';
+import { useDialogCleanup } from '@/hooks/use-dialog-cleanup';
 import { usePersistentTabState } from '@/hooks/use-persistent-tab-state';
 import { cn } from '@/lib/utils';
 
@@ -226,6 +229,9 @@ export default function EventInscriptionsPage() {
   const [checkinRowId, setCheckinRowId] = useState<number | null>(null);
   const [dossierConducteur, setDossierConducteur] =
     useState<Inscription | null>(null);
+  const [annulationPointage, setAnnulationPointage] =
+    useState<Inscription | null>(null);
+  useDialogCleanup([!!dossierConducteur, !!annulationPointage]);
 
   // Debounce ~300ms de la recherche pour limiter les requêtes serveur.
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -553,6 +559,13 @@ export default function EventInscriptionsPage() {
                           const canCheckin =
                             event?.statut === 'en_cours' &&
                             ins.statut === 'inscrit';
+                          // Pointé par erreur : possible tant que l'événement
+                          // n'est pas clos (le serveur refuse aussi si l'examen
+                          // ouvert par le pointage contient déjà des données).
+                          const canAnnulerPointage =
+                            ins.statut === 'present' &&
+                            event?.statut !== 'termine' &&
+                            event?.statut !== 'annule';
                           const canViewPatient = !!ins.patient_id;
                           // Numéro déjà pris : on RATTACHE, on ne crée pas.
                           // Créer produisait un 500 (`phone_number` unique).
@@ -576,6 +589,7 @@ export default function EventInscriptionsPage() {
 
                           if (
                             !canCheckin &&
+                            !canAnnulerPointage &&
                             !canCreatePatient &&
                             !canRattacher &&
                             !canViewPatient &&
@@ -614,6 +628,17 @@ export default function EventInscriptionsPage() {
                                     {checkinRowId === ins.id
                                       ? 'Check-in…'
                                       : 'Check-in'}
+                                  </DropdownMenuItem>
+                                )}
+                                {canAnnulerPointage && (
+                                  <DropdownMenuItem
+                                    onSelect={(e) => {
+                                      e.preventDefault();
+                                      setAnnulationPointage(ins);
+                                    }}
+                                  >
+                                    <Undo2 className="mr-2 size-3.5" />
+                                    Annuler le pointage
                                   </DropdownMenuItem>
                                 )}
                                 {canViewPatient && (
@@ -691,6 +716,15 @@ export default function EventInscriptionsPage() {
           )}
         </div>
       </div>
+
+      {annulationPointage && (
+        <AnnulerPointageDialog
+          eventId={eventId}
+          inscriptionId={annulationPointage.id}
+          participant={`${annulationPointage.prenom} ${annulationPointage.nom}`}
+          onClose={() => setAnnulationPointage(null)}
+        />
+      )}
 
       {dossierConducteur?.patient_id && (
         <DriverRecordDialog
