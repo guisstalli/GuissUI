@@ -214,6 +214,13 @@ export const paths = {
     changeLog: {
       getHref: () => '/administration/journal',
     },
+    /**
+     * Journal des LECTURES : qui a ouvert quel dossier, examen ou conducteur.
+     * Troisième journal, distinct des deux précédents.
+     */
+    readLog: {
+      getHref: () => '/administration/journal-lectures',
+    },
     permissions: {
       getHref: () => '/administration/permissions',
     },
@@ -237,6 +244,24 @@ export const paths = {
     arbitrations: {
       getHref: () => '/administration/arbitrages',
     },
+
+    /**
+     * Registre des règles de saisie et de leur source clinique. Né du 17/09/2026 :
+     * 102 enregistrements refusés par une règle que personne ne savait rattacher
+     * à une validation médicale.
+     */
+    inputRules: {
+      getHref: () => '/administration/regles-de-saisie',
+    },
+  },
+
+  // Relecture : examens à relire du médecin, signalements de qualité.
+  aRelire: {
+    getHref: (motif?: string) =>
+      motif ? `/a-relire?motif=${encodeURIComponent(motif)}` : '/a-relire',
+  },
+  signalements: {
+    getHref: () => '/signalements',
   },
 
   // Events (public + staff)
@@ -321,6 +346,9 @@ export const activePaths = [
   '/administration/securite',
   '/administration/permissions',
   '/administration/propositions-ia',
+  '/administration/journal-lectures',
+  '/a-relire',
+  '/signalements',
   '/unauthorized',
   '/maintenance',
 ] as const;

@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 
+import { DictableField } from '@/components/ui/dictation/dictable-field';
 import {
   FormControl,
   FormField,
@@ -128,14 +129,19 @@ export function ClinicalCheckChildForm({
                     Détail de l&apos;anomalie{' '}
                     <span className="text-destructive">*</span>
                   </FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      value={field.value ?? ''}
-                      placeholder="Décrivez l'anomalie du reflet pupillaire..."
-                      className="mt-1"
-                    />
-                  </FormControl>
+                  <DictableField
+                    champ="enfant.reflet_pupillaire_detail"
+                    label="Détail du reflet pupillaire"
+                  >
+                    <FormControl>
+                      <Input
+                        {...field}
+                        value={field.value ?? ''}
+                        placeholder="Décrivez l'anomalie du reflet pupillaire..."
+                        className="mt-1"
+                      />
+                    </FormControl>
+                  </DictableField>
                   <FormMessage />
                 </FormItem>
               )}
@@ -193,14 +199,19 @@ export function ClinicalCheckChildForm({
                     Détail de l&apos;anomalie{' '}
                     <span className="text-destructive">*</span>
                   </FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      value={field.value ?? ''}
-                      placeholder="Décrivez l'anomalie du fond d'œil..."
-                      className="mt-1"
-                    />
-                  </FormControl>
+                  <DictableField
+                    champ="enfant.fond_oeil_detail"
+                    label="Détail du fond d'œil"
+                  >
+                    <FormControl>
+                      <Input
+                        {...field}
+                        value={field.value ?? ''}
+                        placeholder="Décrivez l'anomalie du fond d'œil..."
+                        className="mt-1"
+                      />
+                    </FormControl>
+                  </DictableField>
                   <FormMessage />
                 </FormItem>
               )}

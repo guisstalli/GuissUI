@@ -30,10 +30,42 @@ export const EventPublicSchema = z.object({
 
 export type EventPublic = z.infer<typeof EventPublicSchema>;
 
+/**
+ * Dossier de campagne : ce qu'aucun examen ne porte.
+ *
+ * Un rapport d'activité institutionnel s'ouvre sur la justification du projet,
+ * ses objectifs et sa méthodologie, et se termine par l'équipe. Ces faits ne se
+ * déduisent d'aucune donnée clinique : faute de les saisir, le module IA — à qui
+ * l'on interdit d'inventer — écrivait un paragraphe générique.
+ */
+export const MembreEquipeSchema = z.object({
+  nom: z.string().min(1, 'Nom requis'),
+  role: z.string().default(''),
+});
+
+export const EventDossierSchema = z.object({
+  projet: z.string().default(''),
+  contexte: z.string().default(''),
+  objectif_general: z.string().default(''),
+  objectifs_specifiques: z.array(z.string()).default([]),
+  methodologie: z.string().default(''),
+  materiel: z.array(z.string()).default([]),
+  partenaires: z.array(z.string()).default([]),
+  equipe: z.array(MembreEquipeSchema).default([]),
+  population_cible: z.string().default(''),
+});
+
+export type EventDossier = z.infer<typeof EventDossierSchema>;
+export type MembreEquipe = z.infer<typeof MembreEquipeSchema>;
+
 export const EventStaffSchema = EventPublicSchema.extend({
   id: z.number(),
   created: z.string().optional(),
-});
+  // Servis par l'API depuis le début, jamais déclarés ici : la modification
+  // d'un événement ne pouvait donc pas pré-remplir son site.
+  site_id: z.number().nullable().optional(),
+  site_nom: z.string().nullable().optional(),
+}).merge(EventDossierSchema.partial());
 
 export type EventStaff = z.infer<typeof EventStaffSchema>;
 
@@ -123,20 +155,50 @@ export const PaginatedEventsSchema = z.object({
 
 export type PaginatedEvents = z.infer<typeof PaginatedEventsSchema>;
 
-export const EventCreateInputSchema = z.object({
-  titre: z.string().min(1, 'Titre requis'),
-  date_event: z.string(),
-  /** NULL = événement d'une seule journée. */
-  date_fin: z.string().nullable().optional(),
-  heure_debut: z.string(),
-  heure_fin: z.string(),
-  lieu: z.string().min(1, 'Lieu requis'),
-  type_examen: EventTypeExamenSchema,
-  capacite_max: z.number().optional().nullable(),
-  description: z.string().optional(),
-  pour_conducteurs: z.boolean().optional(),
-  site_id: z.number().optional().nullable(),
-});
+export const EventCreateInputSchema = z
+  .object({
+    titre: z.string().min(1, 'Titre requis'),
+    date_event: z.string(),
+    /** NULL = événement d'une seule journée. */
+    date_fin: z.string().nullable().optional(),
+    heure_debut: z.string(),
+    heure_fin: z.string(),
+    lieu: z.string().min(1, 'Lieu requis'),
+    type_examen: EventTypeExamenSchema,
+    capacite_max: z.number().optional().nullable(),
+    description: z.string().optional(),
+    pour_conducteurs: z.boolean().optional(),
+    // Requis à la création : c'est le site de l'événement que reçoivent les
+    // patients qui s'y inscrivent. Un événement sans site produisait des
+    // fiches sans lieu — 3 441 dans le dump du 18/09/2026. Le serveur
+    // l'accepte encore nul, pour les événements déjà créés.
+    site_id: z.number({
+      required_error: 'Choisissez le site où se déroule l’événement.',
+      invalid_type_error: 'Choisissez le site où se déroule l’événement.',
+    }),
+  })
+  // Miroir de ScreeningEvent.clean : le serveur refuse une fin avant le début.
+  // Le formulaire l'acceptait, et l'erreur revenait sans champ désigné.
+  .superRefine((data, ctx) => {
+    if (
+      data.heure_debut &&
+      data.heure_fin &&
+      data.heure_fin <= data.heure_debut
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['heure_fin'],
+        message: "L'heure de fin doit être après l'heure de début",
+      });
+    }
+    if (data.date_fin && data.date_event && data.date_fin < data.date_event) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['date_fin'],
+        message: 'La date de fin ne peut pas précéder la date de début',
+      });
+    }
+  });
 
 export type EventCreateInput = z.infer<typeof EventCreateInputSchema>;
 

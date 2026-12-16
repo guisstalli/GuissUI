@@ -10,12 +10,15 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import { Header } from '@/components/layouts/header';
 import { AppSidebar } from '@/components/layouts/sidebar';
 import { Button } from '@/components/ui/button';
+import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
+import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-context';
+import { useNotifications } from '@/components/ui/notifications';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -44,6 +47,7 @@ import { ChildExamConclusionPanel } from '@/features/exams/components/child-exam
 import { ChildExamDialogs } from '@/features/exams/components/child-exam-dialogs';
 import { ChildExamSidebar } from '@/features/exams/components/child-exam-sidebar';
 import { ChildExamTechnicalPanel } from '@/features/exams/components/child-exam-technical-panel';
+import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import {
   OrdonnanceFormDialog,
   type PrescriptionData,
@@ -82,6 +86,13 @@ import {
   mapRefractionFormToApi,
   mapVisualAcuityFormToApi,
 } from '@/features/exams/utils/form-to-api-mappers';
+import {
+  extraireMesuresManquantes,
+  type MesuresNonFaites,
+} from '@/features/exams/utils/mesures-non-faites';
+import { validerSection } from '@/features/exams/utils/valider-section';
+import { BanniereAntecedents } from '@/features/patients/components/banniere-antecedents';
+import { ActionsSignalementExamen } from '@/features/signalements/components/actions-signalement-examen';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   usePersistentLocalTabState,
@@ -135,6 +146,14 @@ const COMPLEMENTARY_SUBS = [
 ];
 
 export default function ChildExamPage() {
+  return (
+    <DicteeReviewProvider>
+      <ChildExamPageInner />
+    </DicteeReviewProvider>
+  );
+}
+
+function ChildExamPageInner() {
   const params = useParams();
   const router = useRouter();
   const examId = params.id as string;
@@ -239,19 +258,53 @@ export default function ChildExamPage() {
   const [showFinalizeDialog, setShowFinalizeDialog] = useState(false);
   const isComplete = examData?.is_completed ?? false;
 
+  // Mesures exigées par le protocole et absentes, en attente d'un motif.
+  const [mesuresManquantes, setMesuresManquantes] = useState<string[] | null>(
+    null,
+  );
+
   const { mutate: finalizeExam, isPending: isCompleting } =
     useCompleteChildExam({
       mutationConfig: {
-        onSuccess: () => setShowFinalizeDialog(false),
+        onSuccess: () => {
+          setShowFinalizeDialog(false);
+          setMesuresManquantes(null);
+        },
       },
     });
+
+  /** Mesures exigées sans motif : on ouvre le dialogue de motifs (sans écraser le traitement d'erreur du hook). */
+  const ouvrirMotifsSiExiges = useMemo(
+    () => ({
+      onError: (erreur: unknown) => {
+        const manquantes = extraireMesuresManquantes(erreur);
+        if (manquantes) {
+          setShowFinalizeDialog(false);
+          setMesuresManquantes(manquantes);
+        }
+      },
+    }),
+    [],
+  );
 
   const { mutate: uncompleteExam, isPending: isUncompleting } =
     useUncompleteChildExam();
 
   const handleFinalizeExam = useCallback(() => {
-    if (numericExamId > 0) finalizeExam({ id: numericExamId });
-  }, [finalizeExam, numericExamId]);
+    if (numericExamId > 0)
+      finalizeExam({ id: numericExamId }, ouvrirMotifsSiExiges);
+  }, [finalizeExam, numericExamId, ouvrirMotifsSiExiges]);
+
+  const handleFinalizeWithMotifs = useCallback(
+    (motifs: MesuresNonFaites) => {
+      if (numericExamId > 0)
+        finalizeExam(
+          { id: numericExamId, mesuresNonFaites: motifs },
+          ouvrirMotifsSiExiges,
+        );
+    },
+    [finalizeExam, numericExamId, ouvrirMotifsSiExiges],
+  );
 
   const handleUncompleteExam = useCallback(() => {
     if (numericExamId > 0) uncompleteExam({ id: numericExamId });
@@ -306,13 +359,20 @@ export default function ChildExamPage() {
     defaultValues: {
       visualAcuity: {
         parinaud: null,
+        parinaud_od: null,
+        parinaud_og: null,
+        parinaud_odg: null,
         correction: false,
         avsc_od: null,
         avsc_og: null,
         avsc_odg: null,
+        avsc_od_stade: null,
+        avsc_og_stade: null,
         avac_od: null,
         avac_og: null,
         avac_odg: null,
+        avac_od_stade: null,
+        avac_og_stade: null,
         avac_od_prescrite: null,
         avac_og_prescrite: null,
         avac_odg_prescrite: null,
@@ -339,6 +399,7 @@ export default function ChildExamPage() {
         cyclo_og_cylinder: null,
         cyclo_og_axis: null,
         dp: null,
+        cycloplegie: null,
         correction: false,
         od_sphere_avec_correction: null,
         od_cylinder_avec_correction: null,
@@ -358,6 +419,7 @@ export default function ChildExamPage() {
         stereoscopy_lang: null,
         pupillary_reflex: null,
         pupillary_reflex_laterality: null,
+        pupillary_reflex_detail: null,
         cover_test_vl_type: null,
         cover_test_vl_direction: null,
         cover_test_vp_type: null,
@@ -500,6 +562,16 @@ export default function ChildExamPage() {
     }
   }, [examData, form]);
 
+  /** Dit QUEL champ corriger, au lieu d'un refus du serveur sans contexte. */
+  const { addNotification } = useNotifications();
+
+  const signalerSaisie = useCallback(
+    (message: string) => {
+      addNotification({ type: 'error', title: 'Saisie à corriger', message });
+    },
+    [addNotification],
+  );
+
   const buildVisionBinoculairePayload = useCallback(
     (vb: ChildExamFormValues['visionBinoculaire']) => {
       const pupillaryReflex = vb.pupillary_reflex;
@@ -516,7 +588,9 @@ export default function ChildExamPage() {
       if (pupillaryReflex) {
         payload.reflet_pupillaire = pupillaryReflex;
         if (needsDetail) {
-          payload.reflet_pupillaire_detail = null;
+          // La précision était envoyée à null alors que le serveur l'exige
+          // pour tout reflet anormal : l'enregistrement échouait à coup sûr.
+          payload.reflet_pupillaire_detail = vb.pupillary_reflex_detail;
           payload.reflet_lateralite = vb.pupillary_reflex_laterality;
         }
       }
@@ -525,7 +599,17 @@ export default function ChildExamPage() {
     [],
   );
 
-  const handleSaveTechnical = useCallback(() => {
+  const handleSaveTechnical = useCallback(async () => {
+    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
+    // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
+    if (
+      !(await validerSection(
+        form,
+        ['visualAcuity', 'refraction', 'ocularTension', 'pachymetry'],
+        signalerSaisie,
+      ))
+    )
+      return;
     const values = form.getValues();
     saveTechnical(
       {
@@ -544,9 +628,19 @@ export default function ChildExamPage() {
         },
       },
     );
-  }, [saveTechnical, form, numericExamId, refetchExam]);
+  }, [saveTechnical, form, numericExamId, refetchExam, signalerSaisie]);
 
-  const handleSaveClinical = useCallback(() => {
+  const handleSaveClinical = useCallback(async () => {
+    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
+    // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
+    if (
+      !(await validerSection(
+        form,
+        ['visionBinoculaire', 'clinicalCheck'],
+        signalerSaisie,
+      ))
+    )
+      return;
     const values = form.getValues();
     // Save VB + reflet/FO fields to technical endpoint, simplified flag to clinical endpoint
     saveTechnical(
@@ -590,9 +684,20 @@ export default function ChildExamPage() {
     simplifiedClinicalExam,
     buildVisionBinoculairePayload,
     refetchExam,
+    signalerSaisie,
   ]);
 
-  const handleSaveComplementary = useCallback(() => {
+  const handleSaveComplementary = useCallback(async () => {
+    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
+    // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
+    if (
+      !(await validerSection(
+        form,
+        ['plaintes', 'perimetry', 'od', 'og'],
+        signalerSaisie,
+      ))
+    )
+      return;
     const values = form.getValues();
     saveClinical(
       {
@@ -622,9 +727,12 @@ export default function ChildExamPage() {
         },
       },
     );
-  }, [saveClinical, form, numericExamId, refetchExam]);
+  }, [saveClinical, form, numericExamId, refetchExam, signalerSaisie]);
 
-  const handleSaveConclusion = useCallback(() => {
+  const handleSaveConclusion = useCallback(async () => {
+    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
+    // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
+    if (!(await validerSection(form, ['conclusion'], signalerSaisie))) return;
     const values = form.getValues();
     saveClinical(
       {
@@ -642,7 +750,7 @@ export default function ChildExamPage() {
         },
       },
     );
-  }, [saveClinical, form, numericExamId, refetchExam]);
+  }, [saveClinical, form, numericExamId, refetchExam, signalerSaisie]);
 
   const isSaving = isSavingTechnical || isSavingClinical;
 
@@ -698,6 +806,7 @@ export default function ChildExamPage() {
         handleSaveConclusion={handleSaveConclusion}
         isSaving={isSaving}
         clinicalExamId={clinicalExamId}
+        dicteeNonRelue={examData?.dictee_non_relue}
         simplifiedClinicalExam={simplifiedClinicalExam}
         onToggleSimplifiedClinicalExam={handleToggleSimplifiedClinicalExam}
         isComplete={isComplete}
@@ -708,6 +817,14 @@ export default function ChildExamPage() {
         handleFinalizeExam={handleFinalizeExam}
         handleUncompleteExam={handleUncompleteExam}
       />
+      {mesuresManquantes && (
+        <MesuresNonFaitesDialog
+          mesures={mesuresManquantes}
+          isPending={isCompleting}
+          onConfirm={handleFinalizeWithMotifs}
+          onCancel={() => setMesuresManquantes(null)}
+        />
+      )}
     </SidebarProvider>
   );
 }
@@ -745,6 +862,8 @@ interface ChildExamContentProps {
   handleSaveConclusion: () => void;
   isSaving: boolean;
   clinicalExamId?: number;
+  /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
+  dicteeNonRelue?: readonly string[];
   simplifiedClinicalExam: boolean;
   onToggleSimplifiedClinicalExam: (enabled: boolean) => void;
   isComplete: boolean;
@@ -779,6 +898,7 @@ function ChildExamContent(props: ChildExamContentProps) {
     handleSaveConclusion,
     isSaving,
     clinicalExamId,
+    dicteeNonRelue,
     simplifiedClinicalExam,
     onToggleSimplifiedClinicalExam,
     isComplete,
@@ -842,7 +962,14 @@ function ChildExamContent(props: ChildExamContentProps) {
         <Header
           title="Examen Enfant"
           patientName={`${patient.lastName}, ${patient.firstName}`}
+          actions={
+            <ActionsSignalementExamen
+              typeExamen="enfant"
+              examenId={numericExamId}
+            />
+          }
         />
+        <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
         <div className="flex flex-1 overflow-hidden">
           <OrdonnanceFormDialog
@@ -925,6 +1052,13 @@ function ChildExamContent(props: ChildExamContentProps) {
             >
               <FormProvider {...form}>
                 <main className="size-full overflow-y-auto p-6">
+                  {/* Antécédents jamais demandés : visible à chaque ouverture du
+                dossier, jamais bloquant. L'équipe projet a retenu qu'on n'arrête
+                pas une file de cent personnes sur un champ déclaratif —
+                mais un manque que rien ne montre ne se rattrape jamais. */}
+                  <div className="mb-4">
+                    <BanniereAntecedents patientId={Number(patient.id)} />
+                  </div>
                   {/* Mobile section nav — hidden on md+ */}
                   {isMobile && (
                     <div className="mb-4 flex overflow-x-auto rounded-lg border bg-card">

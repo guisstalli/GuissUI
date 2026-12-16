@@ -28,6 +28,9 @@ export const ADMIN_AREA_PREFIXES = [
   '/administration',
   '/admin',
   '/parametres',
+  // « Signaler à… » est ouvert à l'ADMIN (capacité quality.signal) : il lit et
+  // émet des signalements sans toucher à aucun dossier.
+  '/signalements',
 ] as const;
 
 /**

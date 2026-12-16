@@ -50,7 +50,7 @@ describe('INTERNAL_APP_ROLES', () => {
 // verrouillent le périmètre exact du portail.
 
 describe('isAdminAreaPath', () => {
-  it.each(['/administration', '/admin', '/parametres'])(
+  it.each(['/administration', '/admin', '/parametres', '/signalements'])(
     'autorise la racine %s',
     (chemin) => {
       expect(isAdminAreaPath(chemin)).toBe(true);
@@ -61,17 +61,22 @@ describe('isAdminAreaPath', () => {
     '/administration/journal',
     '/administration/permissions',
     '/administration/securite',
+    '/administration/journal-lectures',
     '/admin/utilisateurs',
   ])('autorise la sous-page %s', (chemin) => {
     expect(isAdminAreaPath(chemin)).toBe(true);
   });
 
-  it.each(['/patients', '/examens', '/conducteurs', '/rapports-ia', '/'])(
-    'refuse l ecran clinique %s',
-    (chemin) => {
-      expect(isAdminAreaPath(chemin)).toBe(false);
-    },
-  );
+  it.each([
+    '/patients',
+    '/examens',
+    '/conducteurs',
+    '/rapports-ia',
+    '/a-relire',
+    '/',
+  ])('refuse l ecran clinique %s', (chemin) => {
+    expect(isAdminAreaPath(chemin)).toBe(false);
+  });
 
   it('compare sur une frontiere de segment, pas un simple prefixe', () => {
     // Sans cette garde, /administration-secret passerait parce qu'il commence
