@@ -12,6 +12,7 @@ import type {
   ExamenAdultProgressive,
   ExamenAdultComplete,
 } from '../../types/types';
+import { extraireConclusionNonValidee } from '../../utils/conclusion-status';
 import type {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
@@ -334,6 +335,16 @@ export const useCompleteAdultExam = ({
     onError: (error) => {
       // Mesures exigées sans motif : le dialogue de motifs prend le relais.
       if (extraireMesuresManquantes(error)) return;
+      // D39 : conclusion non validée par un médecin (400 `conclusion_non_validee`).
+      const conclusionNonValidee = extraireConclusionNonValidee(error);
+      if (conclusionNonValidee) {
+        addNotification({
+          type: 'error',
+          title: 'Conclusion à valider',
+          message: conclusionNonValidee,
+        });
+        return;
+      }
       addNotification({
         type: 'error',
         title: 'Erreur',

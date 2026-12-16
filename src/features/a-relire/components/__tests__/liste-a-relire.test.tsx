@@ -17,7 +17,13 @@ import { ListeARelire } from '../liste-a-relire';
 
 const comptes = {
   total: 5,
-  par_motif: { sans_conclusion: 3, signale_qualite: 1, drapeau_rouge: 2 },
+  par_motif: {
+    sans_conclusion: 3,
+    signale_qualite: 1,
+    drapeau_rouge: 2,
+    conclusion_a_valider: 4,
+    conclusion_a_viser: 6,
+  },
   libelles: {
     sans_conclusion: 'Mesures faites, sans conclusion médicale',
     signale_qualite: "Signalé au médecin depuis l'écran Qualité",
@@ -93,6 +99,51 @@ describe('Liste « À relire »', () => {
     );
   });
 
+  test('une conclusion préparée par la saisie apparaît avec son motif (PRE-8)', async () => {
+    server.use(
+      overview(),
+      http.get(`${env.API_URL}/analytics/a-relire/`, () =>
+        HttpResponse.json({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [
+            ligne({ motifs: ['conclusion_a_valider', 'conclusion_a_viser'] }),
+          ],
+        }),
+      ),
+    );
+
+    rendre();
+
+    await screen.findByRole('link', { name: 'Examen EX-0012' });
+    const rangee = screen.getAllByRole('row')[1];
+    expect(rangee).toHaveTextContent('Conclusion préparée, à valider');
+    expect(rangee).toHaveTextContent(
+      'Conclusion saisie avant la règle, à viser',
+    );
+  });
+
+  test('le rappel nomme les trois drapeaux rouges retenus', async () => {
+    server.use(
+      overview(),
+      http.get(`${env.API_URL}/analytics/a-relire/`, () =>
+        HttpResponse.json({
+          count: 0,
+          next: null,
+          previous: null,
+          results: [],
+        }),
+      ),
+    );
+
+    rendre();
+
+    expect(await screen.findByText(/leucocorie/i)).toHaveTextContent(
+      /haut risque de glaucome.*champ visuel déficitaire/i,
+    );
+  });
+
   test('un examen enfant ouvre le formulaire enfant', async () => {
     server.use(
       overview(),
@@ -113,7 +164,7 @@ describe('Liste « À relire »', () => {
     ).toHaveAttribute('href', '/exams/child/9');
   });
 
-  test('les onglets portent les trois motifs et leurs effectifs', async () => {
+  test('les onglets portent les cinq motifs et leurs effectifs', async () => {
     server.use(
       overview(),
       http.get(`${env.API_URL}/analytics/a-relire/`, () =>
@@ -132,7 +183,7 @@ describe('Liste « À relire »', () => {
       name: 'Filtrer par motif de relecture',
     });
     const onglets = within(filtre).getAllByRole('button');
-    expect(onglets).toHaveLength(4);
+    expect(onglets).toHaveLength(6);
     // Un seul motif actif à la fois, annoncé comme bouton enfoncé.
     expect(onglets[0]).toHaveAttribute('aria-pressed', 'true');
     expect(onglets[3]).toHaveAttribute('aria-pressed', 'false');
@@ -145,6 +196,10 @@ describe('Liste « À relire »', () => {
     );
     expect(onglets[3]).toHaveTextContent(
       "Drapeau rouge qu'aucun médecin n'a ouvert2",
+    );
+    expect(onglets[4]).toHaveTextContent('Conclusion préparée, à valider4');
+    expect(onglets[5]).toHaveTextContent(
+      'Conclusion saisie avant la règle, à viser6',
     );
     expect(await screen.findByText('Aucun examen à relire.')).toBeVisible();
   });

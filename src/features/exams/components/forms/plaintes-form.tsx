@@ -162,7 +162,13 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
               <FormControl>
                 <Switch
                   checked={field.value}
-                  onCheckedChange={field.onChange}
+                  onCheckedChange={(valeur) => {
+                    field.onChange(valeur);
+                    // PRE-2 : le degré n'est exigé que pour un ptosis saisi ici.
+                    if (name === 'ptosis') {
+                      form.setValue(`${prefix}ptosis_modifie`, true);
+                    }
+                  }}
                 />
               </FormControl>
             </FormItem>
@@ -177,7 +183,9 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
               <FormItem className="ml-4">
                 <FormLabel>
                   {name === 'ptosis' ? (
-                    'Type de ptosis (facultatif)'
+                    <>
+                      Type de ptosis <span className="text-destructive">*</span>
+                    </>
                   ) : (
                     <>
                       Type <span className="text-destructive">*</span>
@@ -210,15 +218,6 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
                     ))}
                   </SelectContent>
                 </Select>
-                {name === 'ptosis' && field.value && (
-                  <button
-                    type="button"
-                    className="text-xs text-muted-foreground underline"
-                    onClick={() => field.onChange(null)}
-                  >
-                    Effacer le type
-                  </button>
-                )}
                 <FormMessage />
               </FormItem>
             )}

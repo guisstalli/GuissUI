@@ -21,6 +21,11 @@ import type {
 } from '@/features/exams/api/ordonnances';
 import { cn } from '@/lib/utils';
 
+import {
+  MESSAGE_CONCLUSION_A_VALIDER,
+  MESSAGE_ORDONNANCE_SANS_CONCLUSION,
+} from '../utils/conclusion-status';
+
 import { ShareRecordDialog } from './share-record-dialog';
 
 type Section = 'technical' | 'clinical' | 'complementary' | 'conclusion';
@@ -67,6 +72,8 @@ interface ChildExamSidebarProps {
   downloadReport: (id: number) => void;
   isDownloadingConclusion: boolean;
   downloadConclusion: (id: number) => void;
+  /** PRE-8 : conclusion préparée, non validée : aucun certificat ne sort. */
+  conclusionAValider?: boolean;
   canGenerateOrdonnance: boolean;
   medicamentOrdonnance?: OrdonnanceListItem;
   optiqueOrdonnance?: OrdonnanceListItem;
@@ -98,6 +105,7 @@ export function ChildExamSidebar({
   downloadReport,
   isDownloadingConclusion,
   downloadConclusion,
+  conclusionAValider = false,
   canGenerateOrdonnance,
   medicamentOrdonnance,
   optiqueOrdonnance,
@@ -214,7 +222,10 @@ export function ChildExamSidebar({
             <Button
               size="sm"
               className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
-              disabled={isCompleting}
+              disabled={isCompleting || conclusionAValider}
+              title={
+                conclusionAValider ? MESSAGE_CONCLUSION_A_VALIDER : undefined
+              }
               onClick={() => setShowFinalizeDialog(true)}
             >
               {isCompleting ? (
@@ -253,7 +264,12 @@ export function ChildExamSidebar({
             variant="outline"
             size="sm"
             className="w-full"
-            disabled={isDownloadingConclusion}
+            disabled={isDownloadingConclusion || conclusionAValider}
+            title={
+              conclusionAValider
+                ? 'Disponible après validation par un médecin'
+                : undefined
+            }
             onClick={() => downloadConclusion(Number(examId))}
           >
             {isDownloadingConclusion ? (
@@ -279,11 +295,13 @@ export function ChildExamSidebar({
             {/* Meme mecanique de lien, document different : le
                 praticien partage souvent la seule conclusion, sans le
                 detail des mesures. */}
-            <ShareRecordDialog
-              examType="enfant"
-              examId={Number(examId)}
-              document="conclusion"
-            />
+            {!conclusionAValider && (
+              <ShareRecordDialog
+                examType="enfant"
+                examId={Number(examId)}
+                document="conclusion"
+              />
+            )}
           </div>
         </Can>
       )}
@@ -303,6 +321,11 @@ export function ChildExamSidebar({
               </p>
               {canGenerateOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="outline"
                   size="sm"
                   className="w-full"
@@ -314,6 +337,11 @@ export function ChildExamSidebar({
               )}
               {medicamentOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="ghost"
                   size="sm"
                   className="w-full text-xs"
@@ -336,6 +364,11 @@ export function ChildExamSidebar({
               </p>
               {canGenerateOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="outline"
                   size="sm"
                   className="w-full"
@@ -347,6 +380,11 @@ export function ChildExamSidebar({
               )}
               {optiqueOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="ghost"
                   size="sm"
                   className="w-full text-xs"

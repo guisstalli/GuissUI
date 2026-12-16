@@ -11,6 +11,7 @@ import { MutationConfig } from '@/lib/react-query';
 
 import type { ExamenChildDetailApi } from '../../types/api-schemas';
 import type { ExamenChildCreate } from '../../types/types';
+import { extraireConclusionNonValidee } from '../../utils/conclusion-status';
 import { extraireMesuresManquantes } from '../../utils/mesures-non-faites';
 
 import {
@@ -361,6 +362,16 @@ export const useCompleteChildExam = ({
     onError: (error) => {
       // Mesures exigées sans motif : le dialogue de motifs prend le relais.
       if (extraireMesuresManquantes(error)) return;
+      // D39 : conclusion non validée par un médecin (400 `conclusion_non_validee`).
+      const conclusionNonValidee = extraireConclusionNonValidee(error);
+      if (conclusionNonValidee) {
+        addNotification({
+          type: 'error',
+          title: 'Conclusion à valider',
+          message: conclusionNonValidee,
+        });
+        return;
+      }
       addNotification({
         type: 'error',
         title: 'Erreur',

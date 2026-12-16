@@ -52,6 +52,7 @@ import {
   OrdonnanceFormDialog,
   type PrescriptionData,
 } from '@/features/exams/components/ordonnance-form-dialog';
+import type { ConclusionApi } from '@/features/exams/types/api-schemas';
 import {
   childExamSchema,
   type ChildExamFormValues,
@@ -73,7 +74,10 @@ import {
   mapVisualAcuityApiToForm,
   mapVisionBinoculaireApiToForm,
 } from '@/features/exams/utils/api-to-form-mappers';
-import { hasFilledConclusion } from '@/features/exams/utils/conclusion-status';
+import {
+  conclusionEstAValider,
+  hasFilledConclusion,
+} from '@/features/exams/utils/conclusion-status';
 import { setSectionValues } from '@/features/exams/utils/form-hydration';
 import {
   mapBiomicroscopyAnteriorFormToApi,
@@ -488,9 +492,9 @@ function ChildExamPageInner() {
         examData.vision_binoculaire
       );
       const hasComplementary = !!examData.clinical_examen;
-      const hasConclusion = hasFilledConclusion(
-        examData.clinical_examen?.conclusion,
-      );
+      const hasConclusion =
+        hasFilledConclusion(examData.clinical_examen?.conclusion) &&
+        !conclusionEstAValider(examData.clinical_examen?.conclusion);
 
       setSectionStatus({
         technical: hasTechnical,
@@ -743,9 +747,15 @@ function ChildExamPageInner() {
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (resultat) => {
           refetchExam();
-          setSectionStatus((prev) => ({ ...prev, conclusion: true }));
+          // Une conclusion à valider n'est pas « faite » (PRE-8).
+          setSectionStatus((prev) => ({
+            ...prev,
+            conclusion: !conclusionEstAValider(
+              resultat?.clinical_examen?.conclusion,
+            ),
+          }));
           setShowSaveDialog(false);
         },
       },
@@ -807,6 +817,7 @@ function ChildExamPageInner() {
         isSaving={isSaving}
         clinicalExamId={clinicalExamId}
         dicteeNonRelue={examData?.dictee_non_relue}
+        conclusion={examData?.clinical_examen?.conclusion}
         simplifiedClinicalExam={simplifiedClinicalExam}
         onToggleSimplifiedClinicalExam={handleToggleSimplifiedClinicalExam}
         isComplete={isComplete}
@@ -864,6 +875,8 @@ interface ChildExamContentProps {
   clinicalExamId?: number;
   /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
   dicteeNonRelue?: readonly string[];
+  /** PRE-8 : conclusion préparée par la saisie, en attente d'un médecin. */
+  conclusion?: ConclusionApi | null;
   simplifiedClinicalExam: boolean;
   onToggleSimplifiedClinicalExam: (enabled: boolean) => void;
   isComplete: boolean;
@@ -899,6 +912,7 @@ function ChildExamContent(props: ChildExamContentProps) {
     isSaving,
     clinicalExamId,
     dicteeNonRelue,
+    conclusion,
     simplifiedClinicalExam,
     onToggleSimplifiedClinicalExam,
     isComplete,
@@ -909,6 +923,7 @@ function ChildExamContent(props: ChildExamContentProps) {
     handleFinalizeExam,
     handleUncompleteExam,
   } = props;
+  const conclusionAValider = conclusionEstAValider(conclusion);
 
   const visibleSections = sections.filter(
     (s) =>
@@ -1030,6 +1045,7 @@ function ChildExamContent(props: ChildExamContentProps) {
                     downloadReport={downloadReport}
                     isDownloadingConclusion={isDownloadingConclusion}
                     downloadConclusion={downloadConclusion}
+                    conclusionAValider={conclusionAValider}
                     canGenerateOrdonnance={canGenerateOrdonnance}
                     medicamentOrdonnance={medicamentOrdonnance}
                     optiqueOrdonnance={optiqueOrdonnance}
@@ -1141,6 +1157,7 @@ function ChildExamContent(props: ChildExamContentProps) {
                         examId={examId}
                         isSaving={isSaving}
                         onRequestSave={() => setShowSaveDialog(true)}
+                        conclusion={conclusion}
                       />
                     )}
                   </fieldset>

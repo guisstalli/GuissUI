@@ -69,6 +69,7 @@ import {
   type Section,
   type TechnicalSubsection,
 } from '@/features/exams/types/adult-exam';
+import type { ConclusionApi } from '@/features/exams/types/api-schemas';
 import {
   defaultBiomicroscopyAnterior,
   defaultBiomicroscopyPosterior,
@@ -84,7 +85,10 @@ import {
   mapPerimetryApiToForm,
   mapConclusionApiToForm,
 } from '@/features/exams/utils/api-to-form-mappers';
-import { hasFilledConclusion } from '@/features/exams/utils/conclusion-status';
+import {
+  conclusionEstAValider,
+  hasFilledConclusion,
+} from '@/features/exams/utils/conclusion-status';
 import { setSectionValues } from '@/features/exams/utils/form-hydration';
 import {
   mapTechnicalFormToApi,
@@ -387,7 +391,9 @@ function AdultExamPageInner() {
           perimetry: hasClinical,
           attachments: (attachmentsData?.length ?? 0) > 0,
         },
-        conclusion: hasFilledConclusion(examData.clinical_examen?.conclusion),
+        conclusion:
+          hasFilledConclusion(examData.clinical_examen?.conclusion) &&
+          !conclusionEstAValider(examData.clinical_examen?.conclusion),
       });
 
       // Charger les données techniques
@@ -527,7 +533,7 @@ function AdultExamPageInner() {
     addClinical(
       { id: numericExamId, data: apiData },
       {
-        onSuccess: () => {
+        onSuccess: (resultat) => {
           // The mutation already invalidates the exam detail query
           // (['exams', 'adult', id]); no manual refetch needed.
           setSectionStatus((prev) => ({
@@ -538,7 +544,10 @@ function AdultExamPageInner() {
               biomicroscopy: true,
               perimetry: true,
             },
-            conclusion: true,
+            // Une conclusion à valider n'est pas « faite » (PRE-8).
+            conclusion: !conclusionEstAValider(
+              resultat?.clinical_examen?.conclusion,
+            ),
           }));
         },
       },
@@ -699,6 +708,7 @@ function AdultExamPageInner() {
         // Attachments
         clinicalExamId={clinicalExamId}
         dicteeNonRelue={examData?.dictee_non_relue}
+        conclusion={examData?.clinical_examen?.conclusion}
         onUploaded={handleAttachmentUploaded}
       />
       {mesuresManquantes && (
@@ -747,6 +757,8 @@ interface AdultExamContentProps {
   clinicalExamId?: number;
   /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
   dicteeNonRelue?: readonly string[];
+  /** PRE-8 : conclusion préparée par la saisie, en attente d'un médecin. */
+  conclusion?: ConclusionApi | null;
   onUploaded?: () => void;
 }
 
@@ -779,8 +791,10 @@ function AdultExamContent(props: AdultExamContentProps) {
     isUncompleting,
     clinicalExamId,
     dicteeNonRelue,
+    conclusion,
     onUploaded,
   } = props;
+  const conclusionAValider = conclusionEstAValider(conclusion);
 
   const { mutate: downloadReport, isPending: isDownloadingReport } =
     useDownloadAdultReport();
@@ -888,6 +902,7 @@ function AdultExamContent(props: AdultExamContentProps) {
                     isDownloadingConclusion={isDownloadingConclusion}
                     downloadReport={downloadReport}
                     downloadConclusion={downloadConclusion}
+                    conclusionAValider={conclusionAValider}
                     canGenerateOrdonnance={canGenerateOrdonnance}
                     medicamentOrdonnance={medicamentOrdonnance}
                     optiqueOrdonnance={optiqueOrdonnance}
@@ -1019,6 +1034,8 @@ function AdultExamContent(props: AdultExamContentProps) {
                         handleSaveSection={handleSaveSection}
                         isSaving={isSaving}
                         isDriver={patient.hasDriver}
+                        conclusion={conclusion}
+                        examId={numericExamId}
                       />
                     )}
                   </FormProvider>

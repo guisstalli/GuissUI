@@ -16,6 +16,8 @@ import { DrilldownHint } from './drilldown-hint';
 type ConclusionDonutChartProps = {
   data: Record<string, number>;
   onSegmentClick?: (criterion: CohortCriterion) => void;
+  /** Conclusions préparées par la saisie, pas encore validées : hors verdicts (D41), comptées à part. */
+  enAttenteValidation?: number;
 };
 
 const COLORS: Record<string, string> = {
@@ -30,9 +32,21 @@ const LABELS: Record<string, string> = {
   incompatible: 'Incompatible',
 };
 
+function EnAttenteValidation({ nombre }: { nombre?: number }) {
+  if (nombre === undefined) return null;
+  return (
+    <p className="mt-3 text-center text-xs text-muted-foreground">
+      {nombre === 0
+        ? 'Aucune conclusion en attente de validation'
+        : `${nombre} ${nombre > 1 ? 'conclusions' : 'conclusion'} en attente de validation, non comptée${nombre > 1 ? 's' : ''} dans les verdicts`}
+    </p>
+  );
+}
+
 export const ConclusionDonutChart = ({
   data,
   onSegmentClick,
+  enAttenteValidation,
 }: ConclusionDonutChartProps) => {
   const chartData = Object.entries(data).map(([key, value]) => ({
     name: LABELS[key] ?? key,
@@ -51,7 +65,12 @@ export const ConclusionDonutChart = ({
           </CardTitle>
         </CardHeader>
         <CardContent className="flex h-[250px] items-center justify-center">
-          <p className="text-sm text-muted-foreground">Données indisponibles</p>
+          <div>
+            <p className="text-sm text-muted-foreground">
+              Données indisponibles
+            </p>
+            <EnAttenteValidation nombre={enAttenteValidation} />
+          </div>
         </CardContent>
       </Card>
     );
@@ -114,6 +133,7 @@ export const ConclusionDonutChart = ({
             </PieChart>
           </ResponsiveContainer>
         </div>
+        <EnAttenteValidation nombre={enAttenteValidation} />
       </CardContent>
     </Card>
   );

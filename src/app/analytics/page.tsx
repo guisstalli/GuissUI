@@ -394,6 +394,9 @@ export default function AnalyticsPage() {
                             reqOverview.data.population.conclusion_distribution
                           }
                           onSegmentClick={setCohortCriterion}
+                          enAttenteValidation={
+                            reqOverview.data.population.en_attente_validation
+                          }
                         />
                       </div>
                     )}

@@ -15,6 +15,8 @@ export const MESURES_LABELS: Record<string, string> = {
   reflet: 'Reflet pupillaire',
   champ_visuel: 'Champ visuel (Esterman)',
   biomicroscopie: 'Biomicroscopie',
+  biomicroscopie_od: 'Biomicroscopie — œil droit',
+  biomicroscopie_og: 'Biomicroscopie — œil gauche',
   conduite: 'Fiche de conduite',
 };
 
@@ -25,6 +27,26 @@ export const MESURES_LABELS: Record<string, string> = {
  * panne. Ne pas le reformuler.
  */
 export const MOTIF_DOSSIER_PAPIER = 'Non disponible sur le dossier papier';
+
+/**
+ * PRE-1 (16/12, à confirmer par la Pre) : la biomicroscopie est exigée sur les
+ * DEUX yeux. L'API signale chaque œil à part (`biomicroscopie_od`,
+ * `biomicroscopie_og`) et n'accepte, pour un œil non fait, qu'un motif choisi
+ * dans cette liste : un texte libre ne suffit pas. La liste de référence vient de
+ * l'API (`motifs_biomicroscopie`) ; celle-ci n'est qu'un REPLI si elle est absente.
+ */
+export const MOTIFS_BIOMICROSCOPIE: readonly {
+  code: string;
+  libelle: string;
+}[] = [
+  { code: 'non_examinable', libelle: 'Non examinable' },
+  { code: 'prothese', libelle: 'Prothèse' },
+  { code: 'dossier_papier', libelle: MOTIF_DOSSIER_PAPIER },
+];
+
+/** Vrai pour les codes de biomicroscopie par œil (motif à choisir dans la liste). */
+export const estBiomicroscopieParOeil = (mesure: string): boolean =>
+  mesure === 'biomicroscopie_od' || mesure === 'biomicroscopie_og';
 
 /** Motif par code de mesure, tel que l'API l'attend. */
 export type MesuresNonFaites = Record<string, string>;

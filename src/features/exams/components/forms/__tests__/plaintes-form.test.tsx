@@ -254,16 +254,15 @@ describe('PlaintesForm', () => {
       ).toBeInTheDocument();
     });
 
-    it('le type de ptosis n apparaît qu avec un ptosis, et est facultatif', async () => {
+    it('le type de ptosis n apparaît qu avec un ptosis, et est obligatoire (PRE-2)', async () => {
       const user = userEvent.setup();
       render(<PlaintesFormWrapper />);
       expect(screen.queryByText(/type de ptosis/i)).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('switch', { name: /ptosis/i }));
 
-      expect(
-        await screen.findByText(/type de ptosis \(facultatif\)/i),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(/type de ptosis/i)).toBeInTheDocument();
+      expect(screen.queryByText(/facultatif/i)).not.toBeInTheDocument();
     });
 
     it('propose léger, modéré et sévère (les valeurs que l API accepte)', async () => {
@@ -286,7 +285,7 @@ describe('PlaintesForm', () => {
       ).toBeInTheDocument();
     });
 
-    it('RÉGRESSION : un ptosis sans type se soumet (le type est facultatif)', async () => {
+    it('PRE-2 : un ptosis sans type ne se soumet pas et dit pourquoi', async () => {
       const user = userEvent.setup();
       const onSubmit = vi.fn();
       render(<PlaintesFormWrapper onSubmit={onSubmit} />);
@@ -301,9 +300,34 @@ describe('PlaintesForm', () => {
       await user.click(await screen.findByRole('option', { name: /droit/i }));
       await user.click(screen.getByRole('button', { name: /soumettre/i }));
 
+      expect(
+        await screen.findByText(/préciser le type de ptosis/i),
+      ).toBeInTheDocument();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('un ptosis avec son type se soumet', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
+
+      await user.click(
+        screen.getByRole('checkbox', { name: /baisse acuité/i }),
+      );
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+      await user.click(
+        await screen.findByRole('combobox', { name: /œil concerné/i }),
+      );
+      await user.click(await screen.findByRole('option', { name: /droit/i }));
+      await user.click(
+        await screen.findByRole('combobox', { name: /type de ptosis/i }),
+      );
+      await user.click(await screen.findByRole('option', { name: 'Modéré' }));
+      await user.click(screen.getByRole('button', { name: /soumettre/i }));
+
       await waitFor(() =>
         expect(onSubmit).toHaveBeenCalledWith(
-          expect.objectContaining({ ptosis: true, ptosis_type: null }),
+          expect.objectContaining({ ptosis: true, ptosis_type: 'modere' }),
           expect.anything(),
         ),
       );

@@ -1,13 +1,21 @@
 import { z } from 'zod';
 
 /**
- * Les trois motifs pour lesquels un examen est « à relire » (D21). Un examen
- * peut en cumuler plusieurs : il n'apparaît qu'une fois dans la liste.
+ * Les motifs pour lesquels un examen est « à relire » (D21, complétés par
+ * PRE-8). Un examen peut en cumuler plusieurs : il n'apparaît qu'une fois dans
+ * la liste.
+ *
+ * - `conclusion_a_valider` : conclusion PRÉPARÉE par l'agent de saisie, qu'aucun
+ *   médecin n'a encore validée (l'examen n'est pas conclu) ;
+ * - `conclusion_a_viser` : conclusion saisie par un agent AVANT cette règle,
+ *   conservée telle quelle (jamais invalidée) mais à faire viser.
  */
 export const MOTIFS = [
   'sans_conclusion',
   'signale_qualite',
   'drapeau_rouge',
+  'conclusion_a_valider',
+  'conclusion_a_viser',
 ] as const;
 
 export const motifSchema = z.enum(MOTIFS);
@@ -22,6 +30,8 @@ export const LIBELLES_MOTIF: Record<Motif, string> = {
   sans_conclusion: 'Mesures faites, sans conclusion médicale',
   signale_qualite: "Signalé au médecin depuis l'écran Qualité",
   drapeau_rouge: "Drapeau rouge qu'aucun médecin n'a ouvert",
+  conclusion_a_valider: 'Conclusion préparée, à valider',
+  conclusion_a_viser: 'Conclusion saisie avant la règle, à viser',
 };
 
 export const motifDepuisParametre = (valeur: string | null): Motif | null => {

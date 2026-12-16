@@ -229,6 +229,21 @@ export const ConclusionApiSchema = z.object({
   traitement: z.string().nullable().optional(),
   observation: z.string().nullable().optional(),
   diagnostic_cim_11: z.array(z.string()).nullable().optional(),
+  /**
+   * PRE-8 : une conclusion écrite par l'agent de saisie est « préparée » :
+   * `a_valider` tant qu'aucun médecin ne l'a validée, `validee` ensuite. Champ
+   * posé par le serveur ; absent = rien à valider (conclusion d'un médecin ou
+   * antérieure à cette règle, que l'API classe alors « à viser »).
+   */
+  statut_validation: z.enum(['a_valider', 'validee']).nullable().optional(),
+  /** Dernier médecin qui a visé la conclusion : `{id, nom_affiche}` (libellé déjà composé par l'API), vide si jamais visée. */
+  valide_par: z
+    .object({ id: z.number(), nom_affiche: z.string() })
+    .nullable()
+    .optional(),
+  valide_le: z.string().nullable().optional(),
+  /** Calculé par l'API : conclusion validée, jamais visée, écrite par la saisie seule (l'écran ne le devine pas). */
+  a_viser: z.boolean().optional(),
   created: z.string().optional(),
   modified: z.string().optional(),
 });

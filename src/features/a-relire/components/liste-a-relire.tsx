@@ -55,7 +55,7 @@ const formaterJour = (jour: string) => {
 /**
  * Examens « à relire » du médecin (D21).
  *
- * Trois motifs, une seule liste : un examen cumulant deux motifs n'apparaît
+ * Plusieurs motifs, une seule liste : un examen cumulant deux motifs n'apparaît
  * qu'une fois, avec ses deux pastilles. Le diagnostic reste celui du médecin :
  * cette liste rappelle, elle ne décide de rien.
  */
@@ -230,7 +230,10 @@ export function ListeARelire({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Rappel, pas une décision : le diagnostic reste celui du médecin.
+        Rappel, pas une décision : le diagnostic reste celui du médecin. Les
+        drapeaux rouges sont la leucocorie ou un reflet anormal chez
+        l&apos;enfant, le haut risque de glaucome et un champ visuel déficitaire
+        ; une baisse d&apos;acuité seule n&apos;en est pas un.
       </p>
     </div>
   );

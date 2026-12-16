@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 import { DICTEE_CHAMPS } from '@/lib/dictee/champs';
 
+import {
+  bornesCourantes,
+  messageBornesRetinoscopie,
+  messageBornesSphere,
+} from '../utils/retinoscopie-bornes';
+
 /** Marque de relecture d'une dictée (D19), commune aux corps d'enregistrement d'examen. */
 const DicteeRelecturePayloadShape = {
   dictee_non_relue: z.array(z.enum(DICTEE_CHAMPS)).optional(),
@@ -399,30 +405,61 @@ export const VisualAcuitySchema = z
     }
   });
 
+/**
+ * Focale de rétinoscopie (sphère = focale horizontale, cylindre = focale
+ * verticale) : bornes lues À LA VALIDATION dans `bornesCourantes()`, mises à
+ * jour depuis `GET /depistage/bornes-saisie/` (PRE-3, réglables côté serveur).
+ */
+const focaleRetinoscopie = () =>
+  z.coerce
+    .number()
+    .superRefine((valeur, ctx) => {
+      const b = bornesCourantes().retinoscopie_focale;
+      if (valeur < b.min || valeur > b.max) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: messageBornesRetinoscopie(b),
+        });
+      }
+    })
+    .optional()
+    .nullable();
+
+/** Sphère de la réfraction subjective / de la correction prescrite (bornes de l'API). */
+const spherePrescrite = () =>
+  z.coerce
+    .number()
+    .superRefine((valeur, ctx) => {
+      const b = bornesCourantes().sphere_prescrite;
+      if (valeur < b.min || valeur > b.max) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: messageBornesSphere(b),
+        });
+      }
+    })
+    .optional()
+    .nullable();
+
 /** Réfraction - Sphere (-30 to +30), Cylinder (-10 to +10), Axis (0-180) */
 export const RefractionSchema = z
   .object({
     id: z.number().optional(),
     correction: z.boolean().default(false).optional(),
     // Per eye OD
-    od_sphere: z.coerce.number().min(-30).max(30).optional().nullable(),
+    od_sphere: spherePrescrite(),
     od_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(),
     od_axis: z.coerce.number().min(0).max(180).optional().nullable(),
     od_visual_acuity: z.coerce.number().min(0).max(10).optional().nullable(),
     // Per eye OG
-    og_sphere: z.coerce.number().min(-30).max(30).optional().nullable(),
+    og_sphere: spherePrescrite(),
     og_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(),
     og_axis: z.coerce.number().min(0).max(180).optional().nullable(),
     og_visual_acuity: z.coerce.number().min(0).max(10).optional().nullable(),
     // Binoculaire
     odg_visual_acuity: z.coerce.number().min(0).max(10).optional().nullable(),
     // Champs avec correction
-    od_sphere_avec_correction: z.coerce
-      .number()
-      .min(-30)
-      .max(30)
-      .optional()
-      .nullable(),
+    od_sphere_avec_correction: spherePrescrite(),
     od_cylinder_avec_correction: z.coerce
       .number()
       .min(-10)
@@ -435,12 +472,7 @@ export const RefractionSchema = z
       .max(180)
       .optional()
       .nullable(),
-    og_sphere_avec_correction: z.coerce
-      .number()
-      .min(-30)
-      .max(30)
-      .optional()
-      .nullable(),
+    og_sphere_avec_correction: spherePrescrite(),
     og_cylinder_avec_correction: z.coerce
       .number()
       .min(-10)
@@ -472,30 +504,20 @@ export const RefractionSchema = z
       .optional()
       .nullable(),
     // Retinoscopy Standard OD - Focale H, Focale V, Axe H
-    retino_od_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
-    retino_od_cylinder: z.coerce
-      .number()
-      .min(-10)
-      .max(10)
-      .optional()
-      .nullable(), // Focale Verticale
+    retino_od_sphere: focaleRetinoscopie(), // Focale Horizontale
+    retino_od_cylinder: focaleRetinoscopie(), // Focale Verticale
     retino_od_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Standard OG - Focale H, Focale V, Axe H
-    retino_og_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
-    retino_og_cylinder: z.coerce
-      .number()
-      .min(-10)
-      .max(10)
-      .optional()
-      .nullable(), // Focale Verticale
+    retino_og_sphere: focaleRetinoscopie(), // Focale Horizontale
+    retino_og_cylinder: focaleRetinoscopie(), // Focale Verticale
     retino_og_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Cycloplegic OD - Focale H, Focale V, Axe H
-    cyclo_od_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
-    cyclo_od_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(), // Focale Verticale
+    cyclo_od_sphere: focaleRetinoscopie(), // Focale Horizontale
+    cyclo_od_cylinder: focaleRetinoscopie(), // Focale Verticale
     cyclo_od_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Cycloplegic OG - Focale H, Focale V, Axe H
-    cyclo_og_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
-    cyclo_og_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(), // Focale Verticale
+    cyclo_og_sphere: focaleRetinoscopie(), // Focale Horizontale
+    cyclo_og_cylinder: focaleRetinoscopie(), // Focale Verticale
     cyclo_og_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Addition (vision de près)
     addition_od: z.coerce.number().min(0).max(5).optional().nullable(),
@@ -743,6 +765,12 @@ export const PlaintesSchema = z
     ptosis: z.boolean().default(false),
     ptosis_eye: EyeEnum.optional().nullable(),
     ptosis_type: PtosisTypeEnum.optional().nullable(),
+    /**
+     * Posé par l'écran quand l'utilisateur saisit ou modifie le ptosis dans cette
+     * session. Le degré n'est exigé que dans ce cas : une fiche ancienne avec
+     * ptosis sans type s'enregistre sans forcer un degré.
+     */
+    ptosis_modifie: z.boolean().optional(),
     created: z.string().datetime().optional(),
     modified: z.string().datetime().optional(),
   })
@@ -804,6 +832,20 @@ export const PlaintesSchema = z
     {
       message: "Veuillez préciser l'œil concerné",
       path: ['ptosis_eye'],
+    },
+  )
+  .refine(
+    (data) => {
+      // PRE-2 : le degré (léger / modéré / sévère) est exigé avec tout ptosis
+      // saisi ou modifié dans la session (pas avec un ptosis hérité tel quel).
+      if (data.ptosis && data.ptosis_modifie) {
+        return !!data.ptosis_type;
+      }
+      return true;
+    },
+    {
+      message: 'Veuillez préciser le type de ptosis (léger, modéré ou sévère)',
+      path: ['ptosis_type'],
     },
   );
 

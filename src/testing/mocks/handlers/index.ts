@@ -13,6 +13,7 @@ import { billingHandlers } from './billing';
 import { dashboardHandlers } from './dashboard';
 import { dicteeHandlers } from './dictee';
 import { notificationsHandlers } from './notifications';
+import { reglesSaisieHandlers } from './regles-saisie';
 import { usersHandlers } from './users';
 
 export const handlers = [
@@ -27,6 +28,7 @@ export const handlers = [
   ...dashboardHandlers,
   ...dicteeHandlers,
   ...notificationsHandlers,
+  ...reglesSaisieHandlers,
   ...usersHandlers,
   http.get(`${env.API_URL}/healthcheck`, async () => {
     await networkDelay();

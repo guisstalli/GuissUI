@@ -84,6 +84,8 @@ export const AnalyticsOverviewSchema = z.object({
     sex_distribution: z.record(z.number()),
     // Optionnel pour rétro-compatibilité — alimente le donut « Verdicts cliniques »
     conclusion_distribution: z.record(z.number()).optional(),
+    // Conclusions en attente de validation (D41) : hors verdicts, affichées à côté du donut. Facultatif (anciennes réponses).
+    en_attente_validation: z.number().optional(),
   }),
 });
 
@@ -246,6 +248,8 @@ export const AnalyticsSymptomsSchema = z.object({
     // Liste complète (C9) : top 10 affiché, le reste sur demande.
     all_diagnostics: z.array(z.tuple([z.string(), z.number()])).optional(),
     diagnostics_exam_count: z.number().optional(),
+    /** D41 : conclusions non validées, donc exclues des verdicts ci-dessus. */
+    en_attente_validation: z.number().optional(),
     esterman_mean: z.number().nullable(),
     esterman_sample_size: z.number(),
   }),
