@@ -84,6 +84,8 @@ export const AnalyticsOverviewSchema = z.object({
     sex_distribution: z.record(z.number()),
     // Optionnel pour rétro-compatibilité — alimente le donut « Verdicts cliniques »
     conclusion_distribution: z.record(z.number()).optional(),
+    // Conclusions en attente de validation (D41) : hors verdicts, affichées à côté du donut. Facultatif (anciennes réponses).
+    en_attente_validation: z.number().optional(),
   }),
 });
 

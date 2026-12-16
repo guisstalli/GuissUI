@@ -12,6 +12,7 @@ import {
   conclusionEstAValider,
   estMedecin,
   LIBELLE_A_REVALIDER,
+  LIBELLE_A_VISER,
   LIBELLE_A_VALIDER,
   libelleValidation,
 } from '../utils/conclusion-status';
@@ -37,13 +38,36 @@ export function ConclusionValidationBandeau({
   const aValider = conclusionEstAValider(conclusion);
   const aViser = conclusionAViser(conclusion);
 
-  if (!aValider && !aViser) {
+  // « À viser » n'est qu'une information pour le médecin : la conclusion est validée, rien n'est bloqué. Pour tout autre
+  // compte (et sans conclusion en attente), on affiche seulement qui a validé et quand.
+  if (!aValider && !(aViser && medecin)) {
     const validation = libelleValidation(conclusion);
     return validation ? (
       <p className="mb-4 text-sm text-muted-foreground" role="status">
         {validation}
       </p>
     ) : null;
+  }
+
+  if (!aValider) {
+    return (
+      <div
+        role="status"
+        className="mb-4 flex items-start gap-3 rounded-md border p-3"
+      >
+        <ShieldAlert
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <div className="space-y-1">
+          <Badge variant="secondary">{LIBELLE_A_VISER}</Badge>
+          <p className="text-sm text-muted-foreground">
+            Cette conclusion a été saisie par un agent de saisie et reste valide
+            : vous pouvez la viser pour confirmer qu’un médecin l’a relue.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   const aRevalider = conclusionARevalider(conclusion);

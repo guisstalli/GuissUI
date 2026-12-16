@@ -49,12 +49,17 @@ const ancienne: ConclusionApi = {
   observation: 'Normal',
   statut_validation: 'validee',
   valide_par: null,
+  a_viser: true,
 };
-const revalidation: ConclusionApi = { ...preparee, valide_par: 7 };
+const revalidation: ConclusionApi = {
+  ...preparee,
+  valide_par: { id: 7, nom_affiche: 'Dr Aïssatou Wane' },
+};
 const validee: ConclusionApi = {
   observation: 'Normal',
   statut_validation: 'validee',
-  valide_par: { id: 7, first_name: 'Aïssatou', last_name: 'Wane' },
+  valide_par: { id: 7, nom_affiche: 'Dr Aïssatou Wane' },
+  a_viser: false,
   valide_le: '2026-12-16T10:00:00Z',
 };
 
@@ -70,10 +75,13 @@ describe('statut d’une conclusion', () => {
     expect(conclusionEstAValider(null)).toBe(false);
   });
 
-  test('« à viser » : validée par défaut mais jamais visée (valide_par vide)', () => {
+  test('« à viser » : se lit sur le booléen a_viser de l’API', () => {
     expect(conclusionAViser(ancienne)).toBe(true);
     expect(conclusionAViser(validee)).toBe(false);
-    expect(conclusionAViser({ observation: 'Normal' })).toBe(false);
+    // `valide_par` vide ne suffit plus : seul l'API sait si la saisie en est l'auteur.
+    expect(conclusionAViser({ observation: 'Normal', valide_par: null })).toBe(
+      false,
+    );
   });
 
   test('« à revalider » : déjà visée, repassée à valider', () => {
@@ -86,6 +94,21 @@ describe('statut d’une conclusion', () => {
       /^Validée par Dr Aïssatou Wane le \d{2}\/\d{2}\/2026$/,
     );
     expect(libelleValidation(preparee)).toBeNull();
+  });
+
+  test('le libellé affiche nom_affiche tel quel, sans « Dr » ajouté', () => {
+    expect(
+      libelleValidation({
+        ...validee,
+        valide_par: { id: 9, nom_affiche: 'Médecin #9' },
+      }),
+    ).toMatch(/^Validée par Médecin #9 le /);
+    expect(
+      libelleValidation({
+        ...validee,
+        valide_par: { id: 9, nom_affiche: 'Aïssatou Wane' },
+      }),
+    ).toMatch(/^Validée par Aïssatou Wane le /);
   });
 
   test('erreur 400 conclusion_non_validee reconnue', () => {
@@ -164,6 +187,24 @@ describe('panneau de conclusion adulte', () => {
     expect(
       screen.getByText('Conclusion à revalider par un médecin'),
     ).toBeInTheDocument();
+  });
+
+  test('« à viser » : jamais le bandeau bloquant « aucune aptitude ne sort »', () => {
+    // Pour la saisie : simple information (validée), aucun blocage.
+    rendre(ancienne);
+    expect(screen.queryByText(/aucune aptitude/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/aucun certificat/i)).not.toBeInTheDocument();
+  });
+
+  test('« à viser » : le médecin voit une simple information, avec le bouton pour viser', () => {
+    utilisateur.role = 'DOCTEUR';
+    rendre(ancienne);
+    expect(screen.getByText('À viser par un médecin')).toBeInTheDocument();
+    expect(screen.queryByText(/aucune aptitude/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/aucun certificat/i)).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'Valider la conclusion' }).length,
+    ).toBeGreaterThan(0);
   });
 
   test('sans conclusion en attente, aucun bandeau d’alerte', () => {
