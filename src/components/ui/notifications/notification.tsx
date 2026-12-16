@@ -1,29 +1,20 @@
 'use client';
 
-import { Info, CircleAlert, CircleX, CircleCheck, X } from 'lucide-react';
+import { Info, CircleAlert, CircleX, CircleCheck } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
-
-// La couleur dit l'état (filet à gauche + icône), jamais une décoration.
-const styles = {
-  info: { filet: 'border-l-info', icone: 'text-info', Icone: Info },
-  success: {
-    filet: 'border-l-success',
-    icone: 'text-success',
-    Icone: CircleCheck,
-  },
-  warning: {
-    filet: 'border-l-warning',
-    icone: 'text-warning',
-    Icone: CircleAlert,
-  },
-  error: { filet: 'border-l-danger', icone: 'text-danger', Icone: CircleX },
+const icons = {
+  info: <Info className="size-6 text-blue-500" aria-hidden="true" />,
+  success: <CircleCheck className="size-6 text-green-500" aria-hidden="true" />,
+  warning: (
+    <CircleAlert className="size-6 text-yellow-500" aria-hidden="true" />
+  ),
+  error: <CircleX className="size-6 text-red-500" aria-hidden="true" />,
 };
 
 export type NotificationProps = {
   notification: {
     id: string;
-    type: keyof typeof styles;
+    type: keyof typeof icons;
     title: string;
     message?: string;
   };
@@ -34,36 +25,32 @@ export const Notification = ({
   notification: { id, type, title, message },
   onDismiss,
 }: NotificationProps) => {
-  const { filet, icone, Icone } = styles[type];
-
   return (
     <div className="flex w-full flex-col items-center space-y-4 sm:items-end">
-      <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card shadow-float duration-200 animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
+      <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-lg bg-white shadow-lg ring-1 ring-black/5">
         <div
-          className={cn('border-l-4 p-4', filet)}
+          className="p-4"
           role={type === 'error' || type === 'warning' ? 'alert' : 'status'}
           aria-label={title}
         >
           <div className="flex items-start">
-            <div className="shrink-0">
-              <Icone className={cn('size-5', icone)} aria-hidden="true" />
-            </div>
+            <div className="shrink-0">{icons[type]}</div>
             <div className="ml-3 w-0 flex-1 pt-0.5">
-              <p className="text-sm font-semibold text-foreground">{title}</p>
+              <p className="text-sm font-medium text-gray-900">{title}</p>
               {message ? (
-                <p className="mt-1 text-sm text-muted-foreground">{message}</p>
+                <p className="mt-1 text-sm text-gray-500">{message}</p>
               ) : null}
             </div>
             <div className="ml-4 flex shrink-0">
               <button
                 type="button"
-                className="inline-flex rounded-sm text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"
                 onClick={() => {
                   onDismiss(id);
                 }}
               >
                 <span className="sr-only">Fermer</span>
-                <X className="size-4" aria-hidden="true" />
+                <CircleX className="size-5" aria-hidden="true" />
               </button>
             </div>
           </div>

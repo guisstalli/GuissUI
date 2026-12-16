@@ -2,22 +2,18 @@ import { render, screen } from '@testing-library/react';
 
 import { Badge } from '../badge';
 
-describe('Badge Registre', () => {
+describe('Badge charte v13', () => {
   test.each([
-    ['success', 'text-success'],
-    ['warning', 'text-warning'],
-    ['danger', 'text-danger'],
-    ['info', 'text-info'],
-    ['adulte', 'text-serie-adulte'],
-    ['enfant', 'text-serie-enfant'],
-    ['conducteur', 'text-serie-conducteur'],
+    ['default', 'bg-primary'],
+    ['secondary', 'bg-secondary'],
+    ['destructive', 'bg-destructive'],
   ] as const)('variante %s utilise le jeton %s', (variant, classe) => {
     render(<Badge variant={variant}>Libellé</Badge>);
     expect(screen.getByText('Libellé')).toHaveClass(classe);
   });
 
-  test('coins presque droits', () => {
+  test('coins arrondis de la charte', () => {
     render(<Badge>Mot</Badge>);
-    expect(screen.getByText('Mot')).toHaveClass('rounded-sm');
+    expect(screen.getByText('Mot')).toHaveClass('rounded-md');
   });
 });

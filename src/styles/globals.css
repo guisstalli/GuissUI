@@ -5,137 +5,249 @@
 @tailwind utilities;
 
 :root {
-  /* ===== GUISS « REGISTRE » - JETONS (clair) =====
-     Source : docs/maquette/sources-v14/kit/prod.css (décision V1-V7).
-     Papier médical, encre, filets fins, vert dossier pour l'action,
-     menu latéral vert nuit. La couleur est un état clinique. */
+  /* ===== GUISS MEDICAL DESIGN TOKENS - LIGHT MODE ===== */
+  /* Application médicale professionnelle - Single Source of Truth */
 
-  /* Encre et papier */
-  --papier: #f5f4ef;
-  --feuille: #ffffff;
-  --encre: #17211d;
-  --encre-douce: #4a534e;
-  --filet: #dad8d0;
-  --filet-fort: #b9b6ab;
-  --vert-dossier: #1f5c46;
-  --vert-nuit: #15201b;
+  /* Background & Surface */
+  --background: #f8fafc;
+  /* slate-50 */
+  --foreground: #0f172a;
+  /* slate-900 */
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  /* slate-100 */
+  --surface-subtle: #e2e8f0;
+  /* slate-200 */
 
-  /* Noms sémantiques (lus par Tailwind et par shadcn) */
-  --background: var(--papier);
-  --foreground: var(--encre);
-  --surface: var(--feuille);
-  --surface-muted: #edebe4;
-  --surface-subtle: #e4e2da;
+  /* Card & Popover */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
 
-  --card: var(--feuille);
-  --card-foreground: var(--encre);
-  --popover: var(--feuille);
-  --popover-foreground: var(--encre);
-
-  --primary: #1f5c46;
-  --primary-hover: #174836;
-  --primary-subtle: #e4efe8;
+  /* Primary - Sky (Medical) */
+  --primary: #0369a1;
+  /* sky-700 */
+  --primary-hover: #075985;
+  /* sky-800 */
+  --primary-subtle: #e0f2fe;
+  /* sky-100 */
   --primary-foreground: #ffffff;
 
-  --secondary: #edebe4;
-  --secondary-foreground: #2b3530;
+  /* Secondary */
+  --secondary: #f1f5f9;
+  /* slate-100 */
+  --secondary-foreground: #334155;
+  /* slate-700 */
 
-  --muted: #edebe4;
-  --muted-foreground: var(--encre-douce);
+  /* Muted */
+  --muted: #f1f5f9;
+  /* slate-100 */
+  --muted-foreground: #64748b;
+  /* slate-500 */
 
-  --accent: #edebe4;
-  --accent-foreground: #2b3530;
+  /* Accent */
+  --accent: #f1f5f9;
+  --accent-foreground: #334155;
 
-  --text-primary: var(--encre);
-  --text-secondary: #2b3530;
-  --text-muted: var(--encre-douce);
-  --text-disabled: #8a8f88;
+  /* Text hierarchy */
+  --text-primary: #0f172a;
+  /* slate-900 */
+  --text-secondary: #334155;
+  /* slate-700 */
+  --text-muted: #64748b;
+  /* slate-500 */
+  --text-disabled: #94a3b8;
+  /* slate-400 */
 
-  /* États cliniques : la couleur est un état, jamais une décoration */
-  --success: #2e6b4f;
-  --success-subtle: #e4efe8;
-  --warning: #8a5a00;
-  --warning-subtle: #f6ecd4;
-  --danger: #a3261e;
-  --danger-subtle: #f6e1de;
-  --info: #1d4e89;
-  --info-subtle: #e2eaf4;
-  --medical-info: #1d4e89;
+  /* Status Colors */
+  --success: #16a34a;
+  /* green-600 */
+  --success-subtle: #dcfce7;
+  /* green-100 */
+  --warning: #d97706;
+  /* amber-600 */
+  --warning-subtle: #fef3c7;
+  /* amber-100 */
+  --danger: #dc2626;
+  /* red-600 */
+  --danger-subtle: #fee2e2;
+  /* red-100 */
+  --info: #0284c7;
+  /* sky-600 */
+  --info-subtle: #e0f2fe;
+  /* sky-100 */
+  --medical-info: #0284c7;
+  /* sky-600 - Medical context */
 
-  --destructive: #a3261e;
+  /* Destructive (alias for danger) */
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
 
-  /* Bords */
-  --border: var(--filet);
-  --border-strong: var(--filet-fort);
-  --border-field: #9a978c;
-  --input: var(--border-field);
-  --ring: #1f5c46;
+  /* Borders */
+  --border: #e2e8f0;
+  /* slate-200 */
+  --border-strong: #cbd5e1;
+  /* slate-300 */
+  --input: #e2e8f0;
+  --ring: #0369a1;
+  /* sky-700 */
 
-  /* Séries de graphiques, ordre fixe : le bleu est réservé au public Adulte */
-  --serie-adulte: #2a6cb0;
-  --serie-enfant: #3b8a5f;
-  --serie-conducteur: #b05a8e;
-  --serie-ocre: #c08a2e;
-  --serie-autre: #b9b6ab;
-  --chart-1: #2a6cb0;
-  --chart-2: #3b8a5f;
-  --chart-3: #b05a8e;
-  --chart-4: #c08a2e;
-  --chart-5: #b9b6ab;
+  /* Charts */
+  --chart-1: #0369a1;
+  --chart-2: #0ea5e9;
+  --chart-3: #16a34a;
+  --chart-4: #d97706;
+  --chart-5: #64748b;
 
-  /* Formes : sections droites, contrôles à 4 px, ce qui flotte à 6 px */
-  --radius: 4px;
-  --radius-float: 6px;
-  --shadow-float: 0 8px 24px -8px rgba(23, 33, 29, 0.25);
+  --radius: 0.5rem;
 
-  /* Typographie (injectée par next/font dans le layout) */
-  --font-ui: 'Public Sans';
-  --font-lecture: 'Source Serif 4';
-
-  /* Mouvement */
-  --dur: 150ms;
-  --dur-in: 240ms;
-  --dur-out: 180ms;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-
-  /* Menu latéral : vert nuit */
-  --sidebar: var(--vert-nuit);
-  --sidebar-foreground: #e9e7df;
-  --sidebar-muted: #a7b0aa;
-  --sidebar-eyebrow: #9cc9b1;
-  --sidebar-primary: #9cc9b1;
-  --sidebar-primary-foreground: #15201b;
-  --sidebar-accent: rgba(233, 231, 223, 0.11);
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgba(233, 231, 223, 0.08);
-  --sidebar-ring: #9cc9b1;
+  /* Sidebar */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0369a1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #334155;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #0369a1;
 }
 
-/* Mode « plein soleil » (tablette en campagne) : Papier devient Blanc,
-   Encre douce devient Encre, filets plus foncés, cibles de 44 px.
-   Activé par la classe .soleil sur <html> (voir stores/soleil-store.ts). */
-.soleil {
-  --papier: #ffffff;
+.dark:not(.soleil) {
+  /* ===== GUISS MEDICAL DESIGN TOKENS - DARK MODE ===== */
+
+  /* Background & Surface */
+  --background: #020617;
+  /* slate-950 */
+  --foreground: #f8fafc;
+  /* slate-50 */
+  --surface: #020617;
+  --surface-muted: #0f172a;
+  /* slate-900 */
+  --surface-subtle: #1e293b;
+  /* slate-800 */
+
+  /* Card & Popover */
+  --card: #0f172a;
+  --card-foreground: #f8fafc;
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
+
+  /* Primary - Sky (Medical) */
+  --primary: #38bdf8;
+  /* sky-400 */
+  --primary-hover: #7dd3fc;
+  /* sky-300 */
+  --primary-subtle: #0c4a6e;
+  /* sky-900 */
+  --primary-foreground: #020617;
+
+  /* Secondary */
+  --secondary: #1e293b;
+  /* slate-800 */
+  --secondary-foreground: #cbd5e1;
+  /* slate-300 */
+
+  /* Muted */
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  /* slate-400 */
+
+  /* Accent */
+  --accent: #1e293b;
+  --accent-foreground: #f1f5f9;
+
+  /* Text hierarchy */
+  --text-primary: #f8fafc;
+  /* slate-50 */
+  --text-secondary: #cbd5e1;
+  /* slate-300 */
+  --text-muted: #94a3b8;
+  /* slate-400 */
+  --text-disabled: #64748b;
+  /* slate-500 */
+
+  /* Status Colors */
+  --success: #22c55e;
+  /* green-500 */
+  --success-subtle: #14532d;
+  /* green-900 */
+  --warning: #f59e0b;
+  /* amber-500 */
+  --warning-subtle: #78350f;
+  /* amber-900 */
+  --danger: #ef4444;
+  /* red-500 */
+  --danger-subtle: #7f1d1d;
+  /* red-900 */
+  --info: #38bdf8;
+  /* sky-400 */
+  --info-subtle: #075985;
+  /* sky-800 */
+  --medical-info: #38bdf8;
+  /* sky-400 - Medical context */
+
+  /* Destructive (alias for danger) */
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+
+  /* Borders */
+  --border: #1e293b;
+  /* slate-800 */
+  --border-strong: #334155;
+  /* slate-700 */
+  --input: #1e293b;
+  --ring: #38bdf8;
+
+  /* Charts */
+  --chart-1: #38bdf8;
+  --chart-2: #0ea5e9;
+  --chart-3: #22c55e;
+  --chart-4: #f59e0b;
+  --chart-5: #94a3b8;
+
+  /* Sidebar */
+  --sidebar: #0f172a;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #38bdf8;
+  --sidebar-primary-foreground: #020617;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #f1f5f9;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: #38bdf8;
+}
+
+/* Mode « plein soleil » (tablette en campagne), habillé en charte v13 :
+   fond blanc, texte noir, gris de texte plus foncé, filets marqués, bouton
+   primaire bleu foncé (5,9:1 avec du blanc), cibles de 44 px.
+   Activé par la classe .soleil sur <html> (voir stores/soleil-store.ts).
+   Prioritaire sur le thème sombre : les jetons sombres sont déclarés sous
+   `.dark:not(.soleil)`, donc ignorés dès que la classe soleil est posée, et la
+   variante Tailwind `dark:` suit la même règle (voir tailwind.config.cjs).
+   `color-scheme` est posé en !important car next-themes l'écrit en ligne. */
+html.soleil {
+  color-scheme: light !important;
   --background: #ffffff;
-  --encre: #000000;
   --foreground: #000000;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --card: #ffffff;
   --card-foreground: #000000;
-  --encre-douce: #17211d;
-  --muted-foreground: #17211d;
-  --text-muted: #17211d;
-  --text-secondary: #000000;
-  --filet: #8e8b80;
-  --border: #8e8b80;
-  --filet-fort: #4a534e;
-  --border-strong: #4a534e;
-  --border-field: #17211d;
-  --input: #17211d;
-  --surface-muted: #f2f1ec;
-  --secondary: #f2f1ec;
-  --muted: #f2f1ec;
-  --accent: #f2f1ec;
-  --primary: #174836;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --muted: #f1f5f9;
+  --muted-foreground: #334155;
+  --secondary: #f1f5f9;
+  --accent: #f1f5f9;
+  --text-primary: #000000;
+  --text-secondary: #0f172a;
+  --text-muted: #334155;
+  --border: #94a3b8;
+  --border-strong: #475569;
+  --input: #475569;
+  --primary: #0369a1;
+  --primary-hover: #075985;
+  --primary-foreground: #ffffff;
   --ring: #000000;
 }
 
@@ -151,78 +263,8 @@
   font-weight: 700;
 }
 
-.dark {
-  /* ===== GUISS « REGISTRE » - JETONS (sombre) ===== */
-  --papier: #0f1713;
-  --feuille: #17211d;
-  --encre: #ece9e0;
-  --encre-douce: #a7b0aa;
-
-  --background: #0f1713;
-  --foreground: #ece9e0;
-  --surface: #0f1713;
-  --surface-muted: #17211d;
-  --surface-subtle: #212d27;
-
-  --card: #17211d;
-  --card-foreground: #ece9e0;
-  --popover: #17211d;
-  --popover-foreground: #ece9e0;
-
-  --primary: #6fb393;
-  --primary-hover: #8cc5aa;
-  --primary-subtle: #1c3a2e;
-  --primary-foreground: #0f1713;
-
-  --secondary: #212d27;
-  --secondary-foreground: #d9ddd6;
-  --muted: #212d27;
-  --muted-foreground: #a7b0aa;
-  --accent: #212d27;
-  --accent-foreground: #ece9e0;
-
-  --text-primary: #ece9e0;
-  --text-secondary: #d9ddd6;
-  --text-muted: #a7b0aa;
-  --text-disabled: #6d756f;
-
-  --success: #6fb393;
-  --success-subtle: #1c3a2e;
-  --warning: #e0a93b;
-  --warning-subtle: #3d2e0c;
-  --danger: #ef7a70;
-  --danger-subtle: #46201c;
-  --info: #7fa9d8;
-  --info-subtle: #1b2c43;
-  --medical-info: #7fa9d8;
-
-  --destructive: #ef7a70;
-  --destructive-foreground: #0f1713;
-
-  --border: #2a3730;
-  --border-strong: #3d4a43;
-  --border-field: #5a6760;
-  --input: #5a6760;
-  --ring: #6fb393;
-
-  --chart-1: #6fa6dc;
-  --chart-2: #6fb393;
-  --chart-3: #d28ab4;
-  --chart-4: #d9a64a;
-  --chart-5: #7a837d;
-
-  --shadow-float: 0 8px 24px -8px rgba(0, 0, 0, 0.6);
-
-  --sidebar: #0a110e;
-  --sidebar-foreground: #e9e7df;
-  --sidebar-muted: #a7b0aa;
-  --sidebar-eyebrow: #9cc9b1;
-  --sidebar-border: rgba(233, 231, 223, 0.08);
-}
-
 @theme inline {
-  --font-sans: var(--font-ui), system-ui, sans-serif;
-  --font-serif: var(--font-lecture), Georgia, serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'Geist Mono', monospace;
 
   /* Background & Foreground */
@@ -292,10 +334,10 @@
   --color-chart-5: var(--chart-5);
 
   /* Radius */
-  --radius-sm: 2px;
-  --radius-md: var(--radius);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: var(--radius-float);
+  --radius-xl: calc(var(--radius) + 4px);
 
   /* Sidebar */
   --color-sidebar: var(--sidebar);
@@ -316,37 +358,14 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-ui), system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-family: var(--font-sans);
 }
 
-h1,
-h2,
-h3 {
-  text-wrap: balance;
-}
-
-p,
-li,
-dd {
-  text-wrap: pretty;
-}
-
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-::selection {
-  background: #cfe3d8;
-}
-
-/* Badges : un mot à filet, pas une pastille (classes historiques gardées) */
+/* Medical Badge utilities - GUISS Design Tokens */
 @layer components {
   .badge-default {
+    background-color: var(--surface-muted);
     color: var(--text-secondary);
-    border: 1px solid var(--border-strong);
   }
 
   .badge-success {
@@ -367,17 +386,5 @@ dd {
   .badge-info {
     background-color: var(--info-subtle);
     color: var(--info);
-  }
-}
-
-/* Mouvement : toute animation décorative s'éteint si l'utilisateur le demande */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

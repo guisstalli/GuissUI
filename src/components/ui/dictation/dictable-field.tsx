@@ -177,7 +177,7 @@ function DictationControl({
         {listening ? (
           <>
             <span
-              className="bg-destructive/10 flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium text-destructive"
+              className="bg-destructive/10 flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium text-red-700 dark:text-destructive"
               aria-hidden="true"
             >
               <span className="size-2 animate-pulse rounded-full bg-destructive" />
@@ -258,7 +258,7 @@ function ReviewNotice({
   const found = warnings.map((w) => WARNING_LABELS[w] ?? w);
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span className="rounded border border-dashed border-warning bg-warning-subtle px-1.5 py-0.5 font-medium text-warning">
+      <span className="rounded border border-dashed border-warning bg-warning-subtle px-1.5 py-0.5 font-medium text-amber-900 dark:text-amber-200">
         Dicté — à relire
       </span>
       {found.length > 0 ? (

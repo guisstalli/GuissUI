@@ -6,29 +6,30 @@ import { cn } from '@/utils/cn';
 
 import { Spinner } from '../spinner';
 
-// Deux formes reconnaissables : l'action est un rectangle vert dossier à
-// coins 4 px, le secondaire une pilule à filet d'encre.
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-sm font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-registre focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
-        saved: 'bg-success text-primary-foreground',
+        default:
+          'hover:bg-primary/90 bg-primary text-primary-foreground shadow',
+        // « Enregistré » : vert 700 + blanc = 5:1 (le vert 600 du jeton n'atteint que 3,3:1)
+        saved:
+          'bg-green-700 text-white dark:bg-success dark:text-primary-foreground',
         destructive:
-          'hover:bg-destructive/90 bg-destructive text-destructive-foreground',
+          'hover:bg-destructive/90 bg-destructive text-destructive-foreground shadow-sm',
         outline:
-          'rounded-full border-[1.5px] border-foreground bg-transparent text-foreground hover:bg-foreground hover:text-background',
+          'border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground',
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-surface-subtle',
-        ghost: 'font-medium hover:bg-accent hover:text-accent-foreground',
-        link: 'font-medium text-primary underline-offset-4 hover:underline',
+          'hover:bg-secondary/80 bg-secondary text-secondary-foreground shadow-sm',
+        ghost: 'hover:bg-accent hover:text-accent-foreground',
+        link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-8 px-3',
-        sm: 'h-7 px-2.5 text-xs',
-        lg: 'h-10 px-6',
-        icon: 'size-8',
+        default: 'h-9 px-4 py-2',
+        sm: 'h-8 rounded-md px-3 text-xs',
+        lg: 'h-10 rounded-md px-8',
+        icon: 'size-9',
       },
     },
     defaultVariants: {

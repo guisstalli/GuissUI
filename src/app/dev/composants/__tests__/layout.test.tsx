@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
-import RegistreLayout from '../layout';
+import ComposantsLayout from '../layout';
 
 const notFoundMock = vi.hoisted(() =>
   vi.fn(() => {
@@ -9,7 +9,7 @@ const notFoundMock = vi.hoisted(() =>
 );
 vi.mock('next/navigation', () => ({ notFound: notFoundMock }));
 
-describe('layout /dev/registre', () => {
+describe('layout /dev/composants', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     notFoundMock.mockClear();
@@ -18,22 +18,24 @@ describe('layout /dev/registre', () => {
   test('affiche la page hors production', () => {
     vi.stubEnv('NODE_ENV', 'development');
     render(
-      <RegistreLayout>
+      <ComposantsLayout>
         <p>contenu</p>
-      </RegistreLayout>,
+      </ComposantsLayout>,
     );
     expect(screen.getByText('contenu')).toBeInTheDocument();
   });
 
   test('renvoie un 404 en production', () => {
     vi.stubEnv('NODE_ENV', 'production');
-    expect(() => RegistreLayout({ children: null })).toThrow('NEXT_NOT_FOUND');
+    expect(() => ComposantsLayout({ children: null })).toThrow(
+      'NEXT_NOT_FOUND',
+    );
     expect(notFoundMock).toHaveBeenCalled();
   });
 
   test('reste accessible en production avec le drapeau explicite', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_ENABLE_DEV_PAGES', 'true');
-    expect(() => RegistreLayout({ children: null })).not.toThrow();
+    expect(() => ComposantsLayout({ children: null })).not.toThrow();
   });
 });

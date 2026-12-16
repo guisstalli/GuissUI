@@ -36,19 +36,16 @@ import {
 import { useSoleilStore } from '@/stores/soleil-store';
 
 const PALETTE = [
-  { nom: 'Papier', classe: 'bg-papier border' },
-  { nom: 'Feuille', classe: 'bg-feuille border' },
-  { nom: 'Encre', classe: 'bg-encre' },
-  { nom: 'Filet', classe: 'bg-filet' },
-  { nom: 'Vert dossier', classe: 'bg-vert-dossier' },
-  { nom: 'Vert nuit', classe: 'bg-vert-nuit' },
-  { nom: 'Normal', classe: 'bg-success' },
-  { nom: 'À surveiller', classe: 'bg-warning' },
-  { nom: 'Anormal', classe: 'bg-danger' },
+  { nom: 'Fond', classe: 'bg-background border' },
+  { nom: 'Carte', classe: 'bg-card border' },
+  { nom: 'Texte', classe: 'bg-foreground' },
+  { nom: 'Bordure', classe: 'bg-border' },
+  { nom: 'Primaire', classe: 'bg-primary' },
+  { nom: 'Primaire pâle', classe: 'bg-primary-subtle border' },
+  { nom: 'Succès', classe: 'bg-success' },
+  { nom: 'Avertissement', classe: 'bg-warning' },
+  { nom: 'Danger', classe: 'bg-danger' },
   { nom: 'Information', classe: 'bg-info' },
-  { nom: 'Adulte', classe: 'bg-serie-adulte' },
-  { nom: 'Enfant', classe: 'bg-serie-enfant' },
-  { nom: 'Conducteur', classe: 'bg-serie-conducteur' },
 ];
 
 const ETAPES = ['Identité', 'Acuité', 'Conclusion'];
@@ -62,7 +59,7 @@ function Section({
 }) {
   return (
     <section className="space-y-3 border-t border-border pt-6">
-      <h2 className="font-serif text-xl font-semibold">{titre}</h2>
+      <h2 className="text-xl font-semibold">{titre}</h2>
       {children}
     </section>
   );
@@ -81,7 +78,7 @@ function EtapesDemo() {
     <div className="space-y-3">
       <div className="min-h-16 border border-border bg-card p-4">
         <StepTransition stepKey={ETAPES[index]} direction={direction}>
-          <p className="font-serif text-lg">
+          <p className="text-lg">
             Étape {index + 1} sur {ETAPES.length} : {ETAPES[index]}
           </p>
         </StepTransition>
@@ -129,25 +126,25 @@ function SoleilDemo() {
         aria-label="Mode plein soleil"
       />
       <span className="text-sm text-muted-foreground">
-        Papier devient blanc, encre pleine, filets plus marqués, cibles de 44 px
-        pour la tablette en campagne.
+        Fond blanc, texte noir, bordures plus marquées, cibles de 44 px pour la
+        tablette en campagne.
       </span>
     </div>
   );
 }
 
-export default function RegistrePage() {
+export default function ComposantsPage() {
   const addNotification = useNotifications((s) => s.addNotification);
 
   return (
-    <Shell title="Socle Registre">
+    <Shell title="Contrôle des composants">
       <div className="mx-auto max-w-4xl space-y-8">
         <header className="space-y-1">
-          <h1 className="sr-only">Socle Registre</h1>
-          <p className="font-serif text-3xl font-semibold">Registre</p>
+          <h1 className="sr-only">Contrôle des composants</h1>
+          <p className="text-3xl font-semibold">Composants</p>
           <p className="text-muted-foreground">
-            Page de contrôle du socle visuel : papier médical, encre, filets
-            fins, vert dossier pour l’action. Non liée au menu.
+            Page de contrôle de la charte v13 : jetons, composants de base et
+            fonctions transverses. Non liée au menu.
           </p>
         </header>
 
@@ -205,11 +202,11 @@ export default function RegistrePage() {
             <CardHeader>
               <CardTitle>Examens à relire</CardTitle>
               <CardDescription>
-                Section à filet, coins droits, sans ombre.
+                Carte blanche, coins arrondis, ombre légère.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="font-serif text-4xl font-semibold tabular-nums">
+              <p className="text-4xl font-bold tabular-nums">
                 7{' '}
                 <span className="text-base text-muted-foreground">sur 12</span>
               </p>
@@ -220,13 +217,9 @@ export default function RegistrePage() {
         <Section titre="Badges">
           <div className="flex flex-wrap gap-2">
             <Badge>Défaut</Badge>
-            <Badge variant="success">Normal</Badge>
-            <Badge variant="warning">À surveiller</Badge>
-            <Badge variant="danger">Anormal</Badge>
-            <Badge variant="info">Information</Badge>
-            <Badge variant="adulte">Adulte</Badge>
-            <Badge variant="enfant">Enfant</Badge>
-            <Badge variant="conducteur">Conducteur</Badge>
+            <Badge variant="secondary">Secondaire</Badge>
+            <Badge variant="destructive">Destructif</Badge>
+            <Badge variant="outline">Contour</Badge>
           </div>
         </Section>
 

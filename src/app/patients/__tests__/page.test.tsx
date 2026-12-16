@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { env } from '@/config/env';
 import { patientsHandlers } from '@/testing/mocks/handlers/patients';
 import { server } from '@/testing/mocks/server';
-import { rtlRender, screen, userEvent } from '@/testing/test-utils';
+import { rtlRender, screen, userEvent, within } from '@/testing/test-utils';
 
 import PatientsPage from '../page';
 
@@ -74,5 +76,36 @@ describe('Liste des patients — conversion en conducteur', () => {
     expect(
       screen.queryByText('Convertir en conducteur'),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('Liste des patients — effectifs', () => {
+  test('donne les effectifs dans un groupe nommé', async () => {
+    afficher();
+
+    const groupe = await screen.findByRole('group', {
+      name: 'Effectifs des patients',
+    });
+    expect(within(groupe).getByText('Total patients')).toBeVisible();
+    expect(within(groupe).getByText('hors conducteurs')).toBeVisible();
+  });
+
+  test("un échec de chargement des effectifs n'affiche jamais de zéro", async () => {
+    server.use(
+      http.get(`${env.API_URL}/depistage/patients/`, ({ request }) => {
+        const limit = new URL(request.url).searchParams.get('limit');
+        if (limit === '1') {
+          return HttpResponse.json({ detail: 'erreur' }, { status: 500 });
+        }
+        return undefined;
+      }),
+    );
+    afficher();
+
+    const groupe = await screen.findByRole('group', {
+      name: 'Effectifs des patients',
+    });
+    expect(await within(groupe).findAllByText('indisponible')).toHaveLength(3);
+    expect(within(groupe).queryByText('0')).not.toBeInTheDocument();
   });
 });

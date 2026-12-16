@@ -17,12 +17,6 @@ function jetons(source: string): Record<string, string> {
   return out;
 }
 
-function resoudre(t: Record<string, string>, nom: string): string {
-  const v = t[nom];
-  const m = /^var\(--([\w-]+)\)$/.exec(v);
-  return m ? resoudre(t, m[1]) : v;
-}
-
 function luminance(hex: string): number {
   const c = [1, 3, 5].map((i) => {
     const v = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -36,38 +30,87 @@ function contraste(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-const JETONS_REGISTRE = [
-  'info',
-  'success',
-  'warning',
-  'danger',
-  'sidebar-eyebrow',
-  'sidebar-muted',
-  'shadow-float',
-];
+describe('jetons de la charte v13', () => {
+  const clair = jetons(bloc(':root'));
 
-describe('jetons Registre', () => {
-  test.each(JETONS_REGISTRE)('le thème sombre définit --%s', (nom) => {
-    expect(jetons(bloc('.dark'))[nom]).toBeDefined();
+  test('le thème clair reprend les valeurs d avant le style Registre', () => {
+    expect(clair['background']).toBe('#f8fafc');
+    expect(clair['primary']).toBe('#0369a1');
+    expect(clair['radius']).toBe('0.5rem');
+    expect(clair['sidebar']).toBe('#ffffff');
   });
 
-  test.each(['', '.dark'])(
-    'sidebar-muted et sidebar-eyebrow ont 4,5:1 sur le menu (%s)',
-    (theme) => {
-      const clair = jetons(bloc(':root'));
-      const t = theme ? { ...clair, ...jetons(bloc(theme)) } : clair;
-      for (const nom of ['sidebar-muted', 'sidebar-eyebrow']) {
-        expect(
-          contraste(resoudre(t, nom), resoudre(t, 'sidebar')),
-        ).toBeGreaterThanOrEqual(4.5);
-      }
+  test('le primaire clair a 4,5:1 avec du blanc, au repos et au survol', () => {
+    for (const nom of ['primary', 'primary-hover']) {
+      expect(
+        contraste(clair[nom], clair['primary-foreground']),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(
+      contraste(clair['ring'], clair['background']),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('plus aucun jeton Registre', () => {
+    for (const nom of ['papier', 'encre', 'vert-dossier', 'vert-nuit']) {
+      expect(clair[nom]).toBeUndefined();
+    }
+  });
+
+  test.each(['success', 'warning', 'danger', 'info'])(
+    'le thème sombre définit --%s',
+    (nom) => {
+      expect(jetons(bloc('.dark:not(.soleil)'))[nom]).toBeDefined();
     },
   );
+});
 
-  test('le mode soleil ne baisse pas le contraste du menu', () => {
-    // .soleil ne redéfinit aucun jeton du menu : le contraste clair s'applique.
-    const soleil = jetons(bloc('.soleil'));
-    expect(soleil['sidebar-muted']).toBeUndefined();
-    expect(soleil['sidebar-eyebrow']).toBeUndefined();
+describe('thème sombre en charte v13', () => {
+  test('un seul bloc sombre : aucun jeton oklch hérité ne vient écraser la charte', () => {
+    expect(css.match(/\n\.dark:not\(\.soleil\) \{/g)).toHaveLength(1);
+    expect(css).not.toContain('ADMIN DESIGN TOKENS - DARK MODE');
+    const sombre = jetons(bloc('.dark:not(.soleil)'));
+    expect(sombre['primary']).toBe('#38bdf8');
+    expect(Object.values(sombre).some((v) => v.startsWith('oklch'))).toBe(
+      false,
+    );
+  });
+});
+
+describe('mode plein soleil en charte v13', () => {
+  const soleil = jetons(bloc('html.soleil'));
+
+  test('fond blanc, texte noir', () => {
+    expect(soleil['background']).toBe('#ffffff');
+    expect(soleil['foreground']).toBe('#000000');
+  });
+
+  test('le bouton primaire a 4,5:1 (texte blanc sur fond)', () => {
+    expect(
+      contraste(soleil['primary'], soleil['primary-foreground']),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('le gris de texte a 4,5:1 sur le fond blanc', () => {
+    expect(
+      contraste(soleil['muted-foreground'], soleil['background']),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('les jetons sombres sont ignorés dès que le plein soleil est actif', () => {
+    expect(css).not.toMatch(/\n\.dark \{/);
+    expect(css.match(/\n\.dark:not\(\.soleil\) \{/g)).not.toBeNull();
+  });
+
+  test('impose le schéma clair, que next-themes écrit en ligne', () => {
+    expect(bloc('html.soleil')).toContain('color-scheme: light !important');
+  });
+
+  test('la variante dark: de Tailwind suit la même priorité', () => {
+    const config = readFileSync(
+      join(__dirname, '../../../tailwind.config.cjs'),
+      'utf8',
+    );
+    expect(config).toContain('.dark:not(.soleil)');
   });
 });
