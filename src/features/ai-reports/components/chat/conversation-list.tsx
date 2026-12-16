@@ -4,6 +4,8 @@ import {
   MessageSquarePlus,
   MoreHorizontal,
   Pencil,
+  Pin,
+  PinOff,
   Search,
   Trash,
 } from 'lucide-react';
@@ -115,8 +117,16 @@ function ConversationRow({
         className="min-w-0 flex-1 px-2 py-1.5 text-sm"
         aria-current={isActive ? 'page' : undefined}
       >
-        <span className="block truncate">
-          {conversation.title || 'Conversation sans titre'}
+        <span className="flex items-center gap-1.5 truncate">
+          {conversation.pinned && (
+            <Pin
+              className="size-3 shrink-0 text-muted-foreground"
+              aria-label="Épinglée"
+            />
+          )}
+          <span className="truncate">
+            {conversation.title || 'Conversation sans titre'}
+          </span>
         </span>
       </Link>
       <DropdownMenu>
@@ -142,6 +152,21 @@ function ConversationRow({
           >
             <Pencil className="mr-2 size-4" aria-hidden="true" />
             Renommer
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() =>
+              renameMutation.mutate({
+                conversationId: conversation.id,
+                pinned: !conversation.pinned,
+              })
+            }
+          >
+            {conversation.pinned ? (
+              <PinOff className="mr-2 size-4" aria-hidden="true" />
+            ) : (
+              <Pin className="mr-2 size-4" aria-hidden="true" />
+            )}
+            {conversation.pinned ? 'Désépingler' : 'Épingler'}
           </DropdownMenuItem>
           <ConfirmationDialog
             isDone={deleteMutation.isSuccess}

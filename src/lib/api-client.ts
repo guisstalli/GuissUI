@@ -18,6 +18,8 @@ type RequestOptions = {
   isFormData?: boolean;
   /** Si true, ne pas afficher de toast pour les erreurs */
   silentErrors?: boolean;
+  /** Si true, un 403 ne déclenche pas la notification globale « Accès refusé » : l'erreur garde le message du serveur. */
+  silentForbidden?: boolean;
   /** Codes de statut HTTP à ignorer silencieusement (retourne l'erreur sans toast) */
   silentStatusCodes?: number[];
   /** Permet à l'appelant d'interrompre la requête (bouton « Arrêter »). */
@@ -185,6 +187,7 @@ async function fetchApi<T>(
     accessToken: providedToken,
     isFormData = false,
     silentErrors = false,
+    silentForbidden = false,
     silentStatusCodes = [],
     signal,
   } = options;
@@ -233,8 +236,8 @@ async function fetchApi<T>(
     throw new Error('Unauthorized');
   }
 
-  // Handle 403 Forbidden
-  if (response.status === 403) {
+  // Handle 403 Forbidden (sauf `silentForbidden` : l'appelant affiche lui-même le message du serveur)
+  if (response.status === 403 && !silentForbidden) {
     if (typeof window !== 'undefined') {
       useNotifications.getState().addNotification({
         type: 'error',

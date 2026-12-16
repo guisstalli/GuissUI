@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { describe, it, expect } from 'vitest';
 
+import { QueryWrapper } from '@/testing/query-wrapper';
+
 import { ConclusionForm } from '../conclusion-form';
 
 /**
@@ -34,9 +36,11 @@ function Wrapper({
   });
 
   return (
-    <FormProvider {...form}>
-      <ConclusionForm namePrefix="conclusion" isDriver={isDriver} />
-    </FormProvider>
+    <QueryWrapper>
+      <FormProvider {...form}>
+        <ConclusionForm namePrefix="conclusion" isDriver={isDriver} />
+      </FormProvider>
+    </QueryWrapper>
   );
 }
 

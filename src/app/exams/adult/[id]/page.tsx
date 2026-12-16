@@ -19,6 +19,8 @@ import { Header } from '@/components/layouts/header';
 import { AppSidebar } from '@/components/layouts/sidebar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
+import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-context';
 import { useNotifications } from '@/components/ui/notifications';
 import {
   ResizableHandle,
@@ -55,6 +57,7 @@ import {
   type SectionStatus,
 } from '@/features/exams/components/adult-exam-types';
 import { CommentThread } from '@/features/exams/components/comment-thread';
+import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import {
   OrdonnanceFormDialog,
   type PrescriptionData,
@@ -87,8 +90,13 @@ import {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
 } from '@/features/exams/utils/form-to-api-mappers';
+import {
+  extraireMesuresManquantes,
+  type MesuresNonFaites,
+} from '@/features/exams/utils/mesures-non-faites';
 import { validerSection } from '@/features/exams/utils/valider-section';
 import { BanniereAntecedents } from '@/features/patients/components/banniere-antecedents';
+import { ActionsSignalementExamen } from '@/features/signalements/components/actions-signalement-examen';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   usePersistentLocalTabState,
@@ -123,6 +131,14 @@ const TECHNICAL_SUBS = ['acuity', 'refraction', 'tension'];
 const CLINICAL_SUBS = ['plaintes', 'biomicroscopy', 'perimetry', 'attachments'];
 
 export default function AdultExamPage() {
+  return (
+    <DicteeReviewProvider>
+      <AdultExamPageInner />
+    </DicteeReviewProvider>
+  );
+}
+
+function AdultExamPageInner() {
   const params = useParams();
   const router = useRouter();
   const examId = params.id as string;
@@ -260,13 +276,20 @@ export default function AdultExamPage() {
     defaultValues: {
       visualAcuity: {
         parinaud: null,
+        parinaud_od: null,
+        parinaud_og: null,
+        parinaud_odg: null,
         correction: false,
         avsc_od: null,
         avsc_og: null,
         avsc_odg: null,
+        avsc_od_stade: null,
+        avsc_og_stade: null,
         avac_od: null,
         avac_og: null,
         avac_odg: null,
+        avac_od_stade: null,
+        avac_og_stade: null,
         avac_od_prescrite: null,
         avac_og_prescrite: null,
         avac_odg_prescrite: null,
@@ -293,6 +316,7 @@ export default function AdultExamPage() {
         cyclo_og_cylinder: null,
         cyclo_og_axis: null,
         dp: null,
+        cycloplegie: null,
       },
       ocularTension: { od: null, og: null },
       pachymetry: { od: null, og: null, cto_od: null, cto_og: null },
@@ -537,30 +561,48 @@ export default function AdultExamPage() {
     [handleSaveTechnical, handleSaveClinical, examData?.is_completed],
   );
 
-  const handleFinalizeExam = useCallback(() => {
-    setShowSaveDialog(false);
-    completeExam(
-      {
-        id: numericExamId,
-      },
-      {
-        onSuccess: () => {
-          if (patient.hasDriver && patient.driverId) {
-            router.push(`/conducteurs/${patient.driverId}`);
-          } else {
-            router.push(`/patients/${patient.id}`);
-          }
+  // Mesures exigées par le protocole et absentes, en attente d'un motif.
+  const [mesuresManquantes, setMesuresManquantes] = useState<string[] | null>(
+    null,
+  );
+
+  const finaliser = useCallback(
+    (motifs?: MesuresNonFaites) => {
+      setShowSaveDialog(false);
+      completeExam(
+        {
+          id: numericExamId,
+          ...(motifs && {
+            data: { mark_completed: true, mesures_non_faites: motifs },
+          }),
         },
-      },
-    );
-  }, [
-    completeExam,
-    numericExamId,
-    patient.id,
-    patient.hasDriver,
-    patient.driverId,
-    router,
-  ]);
+        {
+          onSuccess: () => {
+            setMesuresManquantes(null);
+            if (patient.hasDriver && patient.driverId) {
+              router.push(`/conducteurs/${patient.driverId}`);
+            } else {
+              router.push(`/patients/${patient.id}`);
+            }
+          },
+          onError: (erreur) => {
+            const manquantes = extraireMesuresManquantes(erreur);
+            if (manquantes) setMesuresManquantes(manquantes);
+          },
+        },
+      );
+    },
+    [
+      completeExam,
+      numericExamId,
+      patient.id,
+      patient.hasDriver,
+      patient.driverId,
+      router,
+    ],
+  );
+
+  const handleFinalizeExam = useCallback(() => finaliser(), [finaliser]);
 
   const handleUncompleteExam = useCallback(() => {
     uncompleteExam({ id: numericExamId });
@@ -656,8 +698,17 @@ export default function AdultExamPage() {
         isUncompleting={isUncompleting}
         // Attachments
         clinicalExamId={clinicalExamId}
+        dicteeNonRelue={examData?.dictee_non_relue}
         onUploaded={handleAttachmentUploaded}
       />
+      {mesuresManquantes && (
+        <MesuresNonFaitesDialog
+          mesures={mesuresManquantes}
+          isPending={isCompleting}
+          onConfirm={finaliser}
+          onCancel={() => setMesuresManquantes(null)}
+        />
+      )}
     </SidebarProvider>
   );
 }
@@ -694,6 +745,8 @@ interface AdultExamContentProps {
   isUncompleting: boolean;
   // Attachments
   clinicalExamId?: number;
+  /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
+  dicteeNonRelue?: readonly string[];
   onUploaded?: () => void;
 }
 
@@ -725,6 +778,7 @@ function AdultExamContent(props: AdultExamContentProps) {
     isCompleting,
     isUncompleting,
     clinicalExamId,
+    dicteeNonRelue,
     onUploaded,
   } = props;
 
@@ -766,7 +820,14 @@ function AdultExamContent(props: AdultExamContentProps) {
         <Header
           title="Examen Adulte"
           patientName={`${patient.lastName}, ${patient.firstName}`}
+          actions={
+            <ActionsSignalementExamen
+              typeExamen="adulte"
+              examenId={numericExamId}
+            />
+          }
         />
+        <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
         <div className="flex flex-1 overflow-hidden">
           <OrdonnanceFormDialog

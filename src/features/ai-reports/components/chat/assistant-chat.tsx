@@ -335,6 +335,7 @@ export function AssistantChat({ conversationId }: AssistantChatProps) {
         <ChatMessageList
           messages={messages}
           isThinking={chatMutation.isPending || streaming}
+          conversationId={conversationId}
         />
         <div className="border-t border-border p-3">
           {/* Affiché aussi pendant le repli synchrone : cet appel peut durer

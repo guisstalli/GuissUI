@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 import { estHoteVitrine } from '@/lib/vitrine';
+import { SOLEIL_INIT_SCRIPT } from '@/stores/soleil-script';
 
 import { AppProvider } from './provider';
 
@@ -37,6 +38,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
       className={cn('font-sans', geist.variable)}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SOLEIL_INIT_SCRIPT }} />
+      </head>
       <body>
         <AppProvider hoteVitrine={hoteVitrine}>{children}</AppProvider>
       </body>
