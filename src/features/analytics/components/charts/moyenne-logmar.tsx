@@ -8,10 +8,14 @@ type MoyenneLogmarProps = {
   /** Moyenne des dixièmes, affichée si l'API ne renvoie pas encore le LogMAR. */
   repli?: number | null;
   /** « œil » (défaut) ou « examen » quand l'acuité est comptée au meilleur œil. */
-  unit?: 'œil' | 'examen';
+  unit?: 'œil' | 'examen' | 'patient';
 };
 
-const PLURIEL = { œil: 'yeux', examen: 'examens' } as const;
+const PLURIEL = {
+  œil: 'yeux',
+  examen: 'examens',
+  patient: 'patients',
+} as const;
 
 /**
  * Moyenne d'acuité en LogMAR, ramenée en dixièmes (C17) : la moyenne des

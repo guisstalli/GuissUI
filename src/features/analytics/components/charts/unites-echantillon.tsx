@@ -2,11 +2,15 @@ type UnitesEchantillonProps = {
   /** Nombre d'yeux (cartes par œil) ou d'examens (acuité au meilleur œil). */
   count: number;
   /** « œil » (défaut) ou « examen ». */
-  unit?: 'œil' | 'examen';
+  unit?: 'œil' | 'examen' | 'patient';
   patients?: number;
 };
 
-const PLURIEL = { œil: 'yeux', examen: 'examens' } as const;
+const PLURIEL = {
+  œil: 'yeux',
+  examen: 'examens',
+  patient: 'patients',
+} as const;
 
 /**
  * Échantillon d'une carte : « 4 807 yeux · 2 415 patients » (C12), ou

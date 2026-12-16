@@ -146,6 +146,9 @@ const _AcuitySummarySchema = z.object({
 
 export const AnalyticsVisualAcuitySchema = z.object({
   filters: AnalyticsFiltersSchema,
+  // Unité de comptage appliquée par l'API (décision 38) : un patient revu compte
+  // une fois (dernier examen) ou chaque examen compte.
+  unite: z.enum(['patient', 'examen']).optional(),
   kpis: z.object({
     av_mean: z.number().nullable(),
     av_logmar_mean: z.number().nullable().optional(),
