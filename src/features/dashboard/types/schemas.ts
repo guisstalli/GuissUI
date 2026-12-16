@@ -74,8 +74,9 @@ export const dashboardSchema = z.object({
   examens: examsSchema,
   patients: patientsSchema,
   conducteurs: conducteursSchema,
-  rendez_vous: rendezVousSchema,
-  evenements: evenementsSchema,
+  // Absents (et non à zéro) pour l'agent de saisie : P27 ter, décision 36.
+  rendez_vous: rendezVousSchema.optional(),
+  evenements: evenementsSchema.optional(),
 });
 
 export type Dashboard = z.infer<typeof dashboardSchema>;
