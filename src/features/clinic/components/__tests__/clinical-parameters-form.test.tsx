@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { mockClinicSettings } from '@/testing/mocks/handlers/clinic';
 import { rtlRender, screen } from '@/testing/test-utils';
 
+import { ClinicSettingsSchema } from '../../types/schemas';
 import { ClinicalParametersForm } from '../clinical-parameters-form';
 
 // Lot 4 du plan : paramètres cliniques administrables (LogMAR du 0, âges, ruptures).
@@ -28,5 +29,24 @@ describe('Paramètres cliniques administrables', () => {
     expect(
       screen.getByLabelText('Ruptures : taille de la fenêtre'),
     ).toHaveValue(30);
+  });
+
+  test('accepte un LogMAR du 0 vide (null) renvoyé par l’API', () => {
+    const parsed = ClinicSettingsSchema.safeParse({
+      ...mockClinicSettings,
+      logmar_zero_value: null,
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  test('affiche un champ vide quand le LogMAR du 0 n’est pas réglé', () => {
+    rtlRender(
+      <QueryClientProvider client={new QueryClient()}>
+        <ClinicalParametersForm
+          settings={{ ...mockClinicSettings, logmar_zero_value: null }}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByLabelText('LogMAR d’une acuité de 0')).toHaveValue(null);
   });
 });

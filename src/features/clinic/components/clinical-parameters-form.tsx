@@ -41,7 +41,7 @@ const CHAMPS: Champ[] = [
     name: 'logmar_zero_value',
     label: 'LogMAR d’une acuité de 0',
     description:
-      'Valeur donnée à une acuité de 0 dans la moyenne LogMAR du tableau de bord (convention : 1,9).',
+      'Valeur donnée à une acuité de 0 dans la moyenne LogMAR du tableau de bord (convention : 1,9). Vide : un 0 sans stade de basse vision sort de la moyenne, et le tableau de bord le signale.',
     step: '0.1',
   },
   {
@@ -107,7 +107,8 @@ export function ClinicalParametersForm({
   const onSubmit = (values: ClinicalParametersInput) => {
     const formData = new FormData();
     Object.entries(values).forEach(([key, value]) => {
-      formData.append(key, String(value));
+      // Valeur vide (LogMAR du 0) : chaîne vide = « effacer » côté API.
+      formData.append(key, value == null ? '' : String(value));
     });
     mutate(formData);
   };
@@ -130,7 +131,15 @@ export function ClinicalParametersForm({
                       step={champ.step}
                       {...field}
                       value={field.value ?? ''}
-                      onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === ''
+                            ? champ.name === 'logmar_zero_value'
+                              ? null
+                              : undefined
+                            : e.target.valueAsNumber,
+                        )
+                      }
                     />
                   </FormControl>
                   <FormDescription>{champ.description}</FormDescription>

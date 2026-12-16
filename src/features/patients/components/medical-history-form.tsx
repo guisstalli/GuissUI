@@ -314,6 +314,7 @@ export function MedicalHistoryForm({
               </div>
               <FormControl>
                 <ReponseTroisEtats
+                  ariaLabel="Le patient a-t-il des antécédents médicaux ?"
                   value={field.value ?? null}
                   onChange={field.onChange}
                 />

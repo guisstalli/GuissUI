@@ -10,7 +10,8 @@ export const ClinicSettingsSchema = z.object({
   numero_etablissement: z.string(),
   mentions_legales: z.string(),
   // Paramètres cliniques administrables (lot 4)
-  logmar_zero_value: z.number(),
+  // null : aucune valeur réglée, un 0 sans stade sort de la moyenne LogMAR.
+  logmar_zero_value: z.number().nullable(),
   adult_min_age: z.number(),
   driver_min_age: z.number(),
   rupture_window_exams: z.number(),
@@ -18,7 +19,7 @@ export const ClinicSettingsSchema = z.object({
 });
 
 export const ClinicalParametersSchema = z.object({
-  logmar_zero_value: z.number().min(0).max(5),
+  logmar_zero_value: z.number().min(0).max(5).nullable(),
   adult_min_age: z.number().int().min(1).max(30),
   driver_min_age: z.number().int().min(1).max(30),
   rupture_window_exams: z.number().int().min(1),

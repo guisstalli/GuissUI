@@ -17,6 +17,21 @@ describe('C25 — « a des antécédents » sans réponse par défaut', () => {
     expect(screen.getByRole('radio', { name: 'Non renseigné' })).toBeChecked();
   });
 
+  test('le groupe a un nom et se parcourt aux flèches', async () => {
+    const onChange = vi.fn();
+    rtlRender(
+      <ReponseTroisEtats
+        value={true}
+        onChange={onChange}
+        ariaLabel="Question"
+      />,
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Question' })).toBeVisible();
+    screen.getByRole('radio', { name: 'Oui' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenCalledWith(false);
+  });
+
   test('« Non » renvoie false, et non null', async () => {
     const onChange = vi.fn();
     rtlRender(<ReponseTroisEtats value={null} onChange={onChange} />);
