@@ -108,6 +108,8 @@ describe('useAddTechnicalData', () => {
         mockExamAdultDetail,
         expect.objectContaining({ id: 42 }),
         undefined,
+        // TanStack Query >= 5.9x ajoute le contexte de mutation en 4e argument.
+        expect.anything(),
       );
     });
 
@@ -241,6 +243,8 @@ describe('useAddClinicalData', () => {
         expect.objectContaining({ id: 42 }),
         expect.objectContaining({ id: 42 }),
         undefined,
+        // TanStack Query >= 5.9x ajoute le contexte de mutation en 4e argument.
+        expect.anything(),
       );
     });
 

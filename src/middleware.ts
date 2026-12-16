@@ -5,6 +5,7 @@ import {
   INTERNAL_APP_ROLES,
   ROLES,
   isAdminAreaPath,
+  isPathBlockedForRole,
 } from '@/lib/authorization';
 import { estHoteVitrine } from '@/lib/vitrine';
 
@@ -53,6 +54,10 @@ const withAuthMiddleware = withAuth(
       );
 
     if (hasInternalRole) {
+      // P27 / P27 ter : certaines pages sont fermées à l'agent de saisie.
+      if (isPathBlockedForRole(userRole, req.nextUrl.pathname)) {
+        return NextResponse.redirect(new URL('/unauthorized', req.url));
+      }
       return NextResponse.next();
     }
 
