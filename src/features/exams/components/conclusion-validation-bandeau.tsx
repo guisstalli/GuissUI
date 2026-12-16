@@ -91,7 +91,7 @@ export function ConclusionValidationBandeau({
         <p className="text-sm text-muted-foreground">
           {medecin
             ? aRevalider
-              ? 'Une mesure a été modifiée depuis votre validation. Relisez la conclusion, puis validez-la de nouveau.'
+              ? 'La conclusion ou une mesure a été modifiée depuis votre validation. Relisez la conclusion, puis validez-la de nouveau.'
               : 'Relisez cette conclusion, corrigez si besoin, puis validez-la : sans votre validation, l’examen n’est pas conclu.'
             : 'L’examen n’est pas conclu : aucun certificat ni aucune aptitude ne sort tant qu’un médecin n’a pas validé cette conclusion.'}
         </p>
