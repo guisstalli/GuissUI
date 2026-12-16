@@ -64,6 +64,7 @@ describe('validerSection', () => {
     expect(ok).toBe(false);
     expect(signaler).toHaveBeenCalledOnce();
     expect(signaler.mock.calls[0][0]).toMatch(/8/);
+    expect(signaler.mock.calls[0][0]).not.toMatch(/ne respectent pas/);
   });
 
   it('bloque un nystagmus sans œil affecté', async () => {
@@ -79,7 +80,7 @@ describe('validerSection', () => {
     });
 
     expect(ok).toBe(false);
-    expect(signaler.mock.calls[0][0]).toMatch(/œil affecté/i);
+    expect(signaler).toHaveBeenCalledWith("Précisez l'œil affecté");
   });
 
   it("ne bloque pas sur une section qu'on n'enregistre pas", async () => {
