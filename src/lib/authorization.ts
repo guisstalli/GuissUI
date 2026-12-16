@@ -31,6 +31,9 @@ export const ADMIN_AREA_PREFIXES = [
   // « Signaler à… » est ouvert à l'ADMIN (capacité quality.signal) : il lit et
   // émet des signalements sans toucher à aucun dossier.
   '/signalements',
+  // P6 (15/12) : l'ADMIN LIT les rendez-vous (noms compris) et règle l'agenda,
+  // sans en gérer aucun ni toucher à la facturation.
+  '/gestion/rendez-vous',
 ] as const;
 
 /**
@@ -41,6 +44,34 @@ export const ADMIN_AREA_PREFIXES = [
  */
 export function isAdminAreaPath(pathname: string): boolean {
   return ADMIN_AREA_PREFIXES.some(
+    (prefixe) => pathname === prefixe || pathname.startsWith(`${prefixe}/`),
+  );
+}
+
+/**
+ * Préfixes fermés à l'agent de saisie (DATA_ENTRY).
+ *
+ * P27 (15/12) : ni rendez-vous ni facturation. P27 ter, décision 36 (16/12) :
+ * ni événements ni assistant IA. Le menu les masque déjà par permission ; cette
+ * liste ferme AUSSI l'adresse tapée à la main, comme le serveur refuse l'appel.
+ * Le middleware et InternalAppGuard lisent la même fonction : ils ne doivent
+ * pas diverger.
+ */
+export const SAISIE_BLOCKED_PREFIXES = [
+  '/gestion',
+  '/facturation',
+  '/configuration/prestations',
+  '/assistant-ia',
+  '/rapports-ia',
+] as const;
+
+/** Ce chemin est-il fermé à ce rôle ? (frontière de segment, comme `isAdminAreaPath`) */
+export function isPathBlockedForRole(
+  role: string | undefined,
+  pathname: string,
+): boolean {
+  if (role !== ROLES.DATA_ENTRY) return false;
+  return SAISIE_BLOCKED_PREFIXES.some(
     (prefixe) => pathname === prefixe || pathname.startsWith(`${prefixe}/`),
   );
 }
@@ -173,7 +204,7 @@ export type Permission = keyof typeof PERMISSIONS;
 
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // ADMIN n'a pas accès à l'application interne — géré via interface admin dédiée
-  ADMIN: ['admin:users', 'admin:agent-channels'],
+  ADMIN: ['admin:users', 'admin:agent-channels', 'appointments:view'],
 
   // SUPERUSER : toutes les permissions sans restriction (pour tests)
   SUPERUSER: [
