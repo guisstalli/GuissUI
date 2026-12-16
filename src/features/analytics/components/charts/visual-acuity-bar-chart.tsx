@@ -166,6 +166,8 @@ export const VisualAcuityBarChart = ({
           decimal={kpis.av_logmar_decimal}
           logmar={kpis.av_logmar_mean}
           zeros={kpis.av_zero_count}
+          unit="examen"
+          exclus={kpis.av_zero_excluded}
           repli={kpis.av_mean}
         />
         {data.uncorrected_best_eye &&

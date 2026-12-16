@@ -3,21 +3,30 @@ type MoyenneLogmarProps = {
   decimal?: number | null;
   logmar?: number | null;
   zeros?: number;
+  /** Acuités à 0 laissées hors de la moyenne faute de valeur (à toujours citer). */
+  exclus?: number;
   /** Moyenne des dixièmes, affichée si l'API ne renvoie pas encore le LogMAR. */
   repli?: number | null;
+  /** « œil » (défaut) ou « examen » quand l'acuité est comptée au meilleur œil. */
+  unit?: 'œil' | 'examen';
 };
+
+const PLURIEL = { œil: 'yeux', examen: 'examens' } as const;
 
 /**
  * Moyenne d'acuité en LogMAR, ramenée en dixièmes (C17) : la moyenne des
- * dixièmes écrase les basses acuités. Une acuité de 0 y vaut 1,9 par
- * convention ; leur nombre est affiché à côté.
+ * dixièmes écrase les basses acuités. Une acuité de 0 y prend la valeur
+ * des paramètres cliniques (administrable, modifiable) ; leur nombre est affiché
+ * à côté, sans valeur codée en dur ici.
  */
 export const MoyenneLogmar = ({
   titre,
   decimal,
   logmar,
   zeros,
+  exclus,
   repli,
+  unit = 'œil',
 }: MoyenneLogmarProps) => {
   const valeur =
     decimal != null
@@ -32,11 +41,17 @@ export const MoyenneLogmar = ({
         <span className="text-muted-foreground">{titre}</span>
         <span className="text-lg font-bold">{valeur}</span>
       </div>
-      {logmar != null && (
+      {(logmar != null || !!zeros) && (
         <p className="text-xs text-muted-foreground">
-          LogMAR moyen {logmar.toFixed(2)}
+          {logmar != null
+            ? `LogMAR moyen ${logmar.toFixed(2)}`
+            : 'LogMAR moyen non calculable'}
           {zeros
-            ? ` · ${zeros} ${zeros > 1 ? 'yeux' : 'œil'} à 0 (compté 1,9)`
+            ? ` · ${zeros} ${zeros > 1 ? PLURIEL[unit] : unit} à 0${
+                exclus
+                  ? `, dont ${exclus} hors de la moyenne (aucune valeur réglée)`
+                  : ' (valeur des paramètres cliniques)'
+              }`
             : ''}
         </p>
       )}
