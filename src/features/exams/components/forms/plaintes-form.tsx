@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useEffect } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 
+import { DictableField } from '@/components/ui/dictation/dictable-field';
 import {
   Checkbox,
   FormControl,
@@ -28,6 +29,7 @@ import {
   EYE_LABELS,
   STRABISME_TYPES,
   PTOSIS_TYPES,
+  PTOSIS_TYPE_LABELS,
 } from '../../types/schemas';
 
 interface PlaintesFormProps {
@@ -174,11 +176,17 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
             render={({ field }) => (
               <FormItem className="ml-4">
                 <FormLabel>
-                  Type <span className="text-destructive">*</span>
+                  {name === 'ptosis' ? (
+                    'Type de ptosis (facultatif)'
+                  ) : (
+                    <>
+                      Type <span className="text-destructive">*</span>
+                    </>
+                  )}
                 </FormLabel>
                 <Select
                   onValueChange={field.onChange}
-                  value={field.value ?? undefined}
+                  value={field.value ?? ''}
                 >
                   <FormControl>
                     <SelectTrigger className="w-48">
@@ -193,11 +201,24 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
                         : DIPLOPIE_TYPES
                     ).map((type: string) => (
                       <SelectItem key={type} value={type}>
-                        {type.charAt(0).toUpperCase() + type.slice(1)}
+                        {name === 'ptosis'
+                          ? PTOSIS_TYPE_LABELS[
+                              type as keyof typeof PTOSIS_TYPE_LABELS
+                            ]
+                          : type.charAt(0).toUpperCase() + type.slice(1)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {name === 'ptosis' && field.value && (
+                  <button
+                    type="button"
+                    className="text-xs text-muted-foreground underline"
+                    onClick={() => field.onChange(null)}
+                  >
+                    Effacer le type
+                  </button>
+                )}
                 <FormMessage />
               </FormItem>
             )}
@@ -215,7 +236,7 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
                 </FormLabel>
                 <Select
                   onValueChange={field.onChange}
-                  value={field.value ?? undefined}
+                  value={field.value ?? ''}
                 >
                   <FormControl>
                     <SelectTrigger className="w-48">
@@ -271,16 +292,30 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
                         <Checkbox
                           checked={field.value?.includes(symptom)}
                           onCheckedChange={(checked) => {
-                            const currentValue = field.value || [];
-                            if (checked) {
-                              field.onChange([...currentValue, symptom]);
-                            } else {
+                            const actuels: string[] = field.value || [];
+
+                            if (!checked) {
                               field.onChange(
-                                currentValue.filter(
-                                  (v: string) => v !== symptom,
-                                ),
+                                actuels.filter((v) => v !== symptom),
                               );
+                              return;
                             }
+
+                            // « Aucun » s'exclut mutuellement du reste : cocher
+                            // un symptôme ET « aucun symptôme » décrit un état
+                            // impossible, que rien n'empêchait jusqu'ici.
+                            // L'exclusion joue dans LES DEUX SENS — la corriger
+                            // d'un seul côté laisserait l'incohérence
+                            // atteignable par l'autre.
+                            if (symptom === 'AUCUN') {
+                              field.onChange(['AUCUN']);
+                              return;
+                            }
+
+                            field.onChange([
+                              ...actuels.filter((v) => v !== 'AUCUN'),
+                              symptom,
+                            ]);
                           }}
                         />
                       </FormControl>
@@ -307,14 +342,19 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
               <FormLabel>
                 Précisez le symptôme <span className="text-destructive">*</span>
               </FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="Décrivez le symptôme..."
-                  {...field}
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value || null)}
-                />
-              </FormControl>
+              <DictableField
+                champ="plaintes.autre"
+                label="Précisez le symptôme"
+              >
+                <FormControl>
+                  <Input
+                    placeholder="Décrivez le symptôme..."
+                    {...field}
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.value || null)}
+                  />
+                </FormControl>
+              </DictableField>
               <FormMessage />
             </FormItem>
           )}

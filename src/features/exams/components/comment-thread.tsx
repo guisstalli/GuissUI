@@ -4,6 +4,7 @@ import { MessageSquare, Paperclip, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DictableField } from '@/components/ui/dictation/dictable-field';
 import { Textarea } from '@/components/ui/form';
 import { Spinner } from '@/components/ui/spinner';
 import { useUser } from '@/lib/auth';
@@ -52,12 +53,14 @@ function CommentComposer({
 
   return (
     <div className="space-y-2">
-      <Textarea
-        rows={3}
-        value={corps}
-        placeholder={placeholder}
-        onChange={(event) => setCorps(event.target.value)}
-      />
+      <DictableField champ="commentaire.corps" label="le commentaire">
+        <Textarea
+          rows={3}
+          value={corps}
+          placeholder={placeholder}
+          onChange={(event) => setCorps(event.target.value)}
+        />
+      </DictableField>
       <div className="flex items-center gap-2">
         <Button
           size="sm"
