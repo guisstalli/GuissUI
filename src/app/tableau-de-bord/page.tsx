@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { AppShell as Shell } from '@/app/_shell';
 import { KpiCard } from '@/components/ui/kpi-card/kpi-card';
 import { Spinner } from '@/components/ui/spinner';
+import { CompteurARelire } from '@/features/a-relire/components/compteur-a-relire';
 import { useDashboard } from '@/features/dashboard/api/get-dashboard';
 import { ActiveEvents } from '@/features/dashboard/components/active-events';
 import {
@@ -23,6 +24,12 @@ import {
 } from '@/features/dashboard/components/dismissible-alert';
 import { UpcomingAppointments } from '@/features/dashboard/components/upcoming-appointments';
 import { useUser } from '@/lib/auth';
+import { hasPermission } from '@/lib/authorization';
+import {
+  CAPABILITY,
+  hasCapability,
+  useMyCapabilities,
+} from '@/lib/capabilities';
 
 // recharts chargé en lazy : hors du bundle initial du dashboard.
 const ExamsChart = dynamic(
@@ -91,6 +98,12 @@ function getGreeting(): string {
 export default function DashboardPage() {
   const { data, isLoading } = useDashboard();
   const { user } = useUser();
+  const { data: capacites } = useMyCapabilities();
+  // Même garde que le serveur (analytics.read + patients.read) : sans le droit,
+  // on ne lance pas un appel voué au refus et on n'affiche pas de compteur.
+  const peutVoirARelire =
+    hasCapability(capacites, CAPABILITY.PATIENTS_READ) &&
+    hasPermission(user, 'analytics:view');
 
   const dateLabel = dayjs().format('dddd D MMMM YYYY');
   const greeting = getGreeting();
@@ -153,6 +166,8 @@ export default function DashboardPage() {
           </div>
         ) : (
           <>
+            {peutVoirARelire && <CompteurARelire />}
+
             {/* KPI Row */}
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <KpiCard

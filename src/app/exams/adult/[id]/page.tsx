@@ -91,6 +91,7 @@ import {
 } from '@/features/exams/utils/form-to-api-mappers';
 import { validerSection } from '@/features/exams/utils/valider-section';
 import { BanniereAntecedents } from '@/features/patients/components/banniere-antecedents';
+import { ActionsSignalementExamen } from '@/features/signalements/components/actions-signalement-examen';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   usePersistentLocalTabState,
@@ -780,6 +781,12 @@ function AdultExamContent(props: AdultExamContentProps) {
         <Header
           title="Examen Adulte"
           patientName={`${patient.lastName}, ${patient.firstName}`}
+          actions={
+            <ActionsSignalementExamen
+              typeExamen="adulte"
+              examenId={numericExamId}
+            />
+          }
         />
         <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
