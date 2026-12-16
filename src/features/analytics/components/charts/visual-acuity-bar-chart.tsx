@@ -11,23 +11,37 @@ import {
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-import type { AnalyticsVisualAcuity, CohortCriterion } from '../../types/types';
+import type {
+  AnalyticsVisualAcuity,
+  CohortCriterion,
+  UniteAcuite,
+} from '../../types/types';
 
 import { AcuiteSansCorrection } from './acuite-sans-correction';
 import { DrilldownHint } from './drilldown-hint';
 import { Effectif } from './effectif';
 import { MoyenneLogmar } from './moyenne-logmar';
+import { UniteAcuiteSelector } from './unite-acuite-selector';
 import { UnitesEchantillon } from './unites-echantillon';
 
 type VisualAcuityBarChartProps = {
   data: AnalyticsVisualAcuity;
   onSegmentClick?: (criterion: CohortCriterion) => void;
+  /** Unité demandée à l'API ; sans `onUniteChange`, aucun sélecteur n'est affiché. */
+  unite?: UniteAcuite;
+  onUniteChange?: (unite: UniteAcuite) => void;
 };
+
+const PLURIEL = { patient: 'patients', examen: 'examens' } as const;
 
 export const VisualAcuityBarChart = ({
   data,
   onSegmentClick,
+  unite: uniteDemandee,
+  onUniteChange,
 }: VisualAcuityBarChartProps) => {
+  // L'unité appliquée vient de l'API ; sans elle (ancienne réponse), l'examen.
+  const unite: UniteAcuite = data?.unite ?? 'examen';
   if (!data || !data.kpis || data.kpis.sample_size === 0) {
     return (
       <Card className="h-full">
@@ -96,11 +110,23 @@ export const VisualAcuityBarChart = ({
             <CardTitle className="text-sm font-medium">
               Acuité Visuelle
             </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              {unite === 'patient'
+                ? 'Meilleur œil, dernier examen de chaque patient'
+                : 'Meilleur œil, une valeur par examen'}
+            </p>
+            {onUniteChange && (
+              <UniteAcuiteSelector
+                value={uniteDemandee ?? unite}
+                onChange={onUniteChange}
+              />
+            )}
             {onSegmentClick && <DrilldownHint />}
           </div>
           <UnitesEchantillon
-            eyes={kpis.sample_size}
-            patients={kpis.patients_count}
+            count={kpis.sample_size}
+            unit={unite}
+            patients={unite === 'patient' ? undefined : kpis.patients_count}
           />
         </div>
       </CardHeader>
@@ -120,7 +146,7 @@ export const VisualAcuityBarChart = ({
                   const count = (item?.payload as { count?: number })?.count;
                   return [
                     count != null
-                      ? `${value} % (${count} sur ${kpis.sample_size} yeux)`
+                      ? `${value} % (${count} sur ${kpis.sample_size} ${PLURIEL[unite]})`
                       : `${value} %`,
                     'Proportion',
                   ];
@@ -151,8 +177,7 @@ export const VisualAcuityBarChart = ({
                 <Effectif
                   count={entry.count}
                   total={kpis.sample_size}
-                  unit="œil"
-                  unitPlural="yeux"
+                  unit={unite}
                 />
               </span>
             </li>
@@ -163,12 +188,16 @@ export const VisualAcuityBarChart = ({
           decimal={kpis.av_logmar_decimal}
           logmar={kpis.av_logmar_mean}
           zeros={kpis.av_zero_count}
+          unit={unite}
           exclus={kpis.av_zero_excluded}
           repli={kpis.av_mean}
         />
         {data.uncorrected_best_eye &&
           data.uncorrected_best_eye.sample_size > 0 && (
-            <AcuiteSansCorrection resume={data.uncorrected_best_eye} />
+            <AcuiteSansCorrection
+              resume={data.uncorrected_best_eye}
+              unite={unite}
+            />
           )}
       </CardContent>
     </Card>
