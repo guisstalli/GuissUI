@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Public_Sans, Source_Serif_4 } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
@@ -11,18 +11,7 @@ import { AppProvider } from './provider';
 
 import '@/styles/globals.css';
 
-// Direction « Registre » : Public Sans pour ce qu'on manipule (interface),
-// Source Serif 4 pour ce qu'on lit (titres de page, grands chiffres).
-const publicSans = Public_Sans({
-  subsets: ['latin'],
-  variable: '--font-ui',
-  display: 'swap',
-});
-const sourceSerif = Source_Serif_4({
-  subsets: ['latin'],
-  variable: '--font-lecture',
-  display: 'swap',
-});
+const geist = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
   title: 'Guiss',
@@ -47,7 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="fr"
       suppressHydrationWarning
-      className={cn('font-sans', publicSans.variable, sourceSerif.variable)}
+      className={cn('font-sans', geist.variable)}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: SOLEIL_INIT_SCRIPT }} />

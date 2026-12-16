@@ -3,18 +3,24 @@ import userEvent from '@testing-library/user-event';
 
 import { Button } from '../button';
 
-describe('Button Registre', () => {
-  test('l action principale est un rectangle à coins 4 px (jeton primary)', () => {
+describe('Button charte v13', () => {
+  test('l action principale utilise le jeton primary, coins 8 px', () => {
     render(<Button>Valider</Button>);
     const bouton = screen.getByRole('button', { name: 'Valider' });
     expect(bouton).toHaveClass('bg-primary');
     expect(bouton).toHaveClass('rounded-md');
-    expect(bouton).not.toHaveClass('shadow');
   });
 
-  test('le bouton secondaire est une pilule à filet d encre', () => {
+  test('le bouton outline garde la bordure de champ', () => {
     render(<Button variant="outline">Annuler</Button>);
-    expect(screen.getByRole('button')).toHaveClass('rounded-full');
+    expect(screen.getByRole('button')).toHaveClass('border-input');
+  });
+
+  test('la variante « saved » (retour Enregistré) a un contraste suffisant', () => {
+    render(<Button variant="saved">Enregistré</Button>);
+    const bouton = screen.getByRole('button');
+    expect(bouton).toHaveClass('bg-green-700');
+    expect(bouton).toHaveClass('text-white');
   });
 
   test('appelle onClick', async () => {

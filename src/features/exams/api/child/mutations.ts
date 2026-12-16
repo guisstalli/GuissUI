@@ -11,6 +11,7 @@ import { MutationConfig } from '@/lib/react-query';
 
 import type { ExamenChildDetailApi } from '../../types/api-schemas';
 import type { ExamenChildCreate } from '../../types/types';
+import { extraireMesuresManquantes } from '../../utils/mesures-non-faites';
 
 import {
   getChildExamsQueryOptions,
@@ -305,13 +306,22 @@ export const useUpdateClinicalData = ({
 export const completeChildExam = ({
   id,
   relecture = {},
+  mesuresNonFaites,
 }: {
   id: number;
   relecture?: DicteeRelecturePayload;
+  /** Motif par mesure exigée non réalisée (protocole de finalisation). */
+  mesuresNonFaites?: Record<string, string>;
 }): Promise<ExamenChildDetailApi> => {
   return api.post<ExamenChildDetailApi>(
     `/depistage/examens/enfants/${id}/complete/`,
-    avecRelecture({ mark_completed: true }, relecture),
+    avecRelecture(
+      {
+        mark_completed: true,
+        ...(mesuresNonFaites && { mesures_non_faites: mesuresNonFaites }),
+      },
+      relecture,
+    ),
   );
 };
 
@@ -329,7 +339,8 @@ export const useCompleteChildExam = ({
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: ({ id }) => completeChildExam({ id, relecture }),
+    mutationFn: ({ id, mesuresNonFaites }) =>
+      completeChildExam({ id, relecture, mesuresNonFaites }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getChildExamQueryOptions(variables.id).queryKey,
@@ -347,7 +358,9 @@ export const useCompleteChildExam = ({
       });
       onSuccess?.(data, variables, ...args);
     },
-    onError: () => {
+    onError: (error) => {
+      // Mesures exigées sans motif : le dialogue de motifs prend le relais.
+      if (extraireMesuresManquantes(error)) return;
       addNotification({
         type: 'error',
         title: 'Erreur',

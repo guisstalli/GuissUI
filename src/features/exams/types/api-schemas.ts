@@ -36,13 +36,20 @@ export const PatientNestedApiSchema = z.object({
 export const VisualAcuityApiSchema = z.object({
   id: z.number().optional(),
   parinaud: z.string().nullable().optional(),
+  parinaud_od: z.string().nullable().optional(),
+  parinaud_og: z.string().nullable().optional(),
+  parinaud_odg: z.string().nullable().optional(),
   correction: z.boolean().optional(),
   avsc_od: z.string().nullable().optional(),
   avsc_og: z.string().nullable().optional(),
   avsc_odg: z.string().nullable().optional(),
+  avsc_od_stade: z.string().nullable().optional(),
+  avsc_og_stade: z.string().nullable().optional(),
   avac_od: z.string().nullable().optional(),
   avac_og: z.string().nullable().optional(),
   avac_odg: z.string().nullable().optional(),
+  avac_od_stade: z.string().nullable().optional(),
+  avac_og_stade: z.string().nullable().optional(),
   avac_od_prescrite: z.string().nullable().optional(),
   avac_og_prescrite: z.string().nullable().optional(),
   avac_odg_prescrite: z.string().nullable().optional(),
@@ -88,6 +95,8 @@ export const RefractionApiSchema = z.object({
   addition_og: z.string().nullable().optional(),
   // Pupillary distance
   dp: z.string().nullable().optional(),
+  // Réfraction sous cycloplégie (oui / non / non renseigné)
+  cycloplegie: z.boolean().nullable().optional(),
   created: z.string().optional(),
   modified: z.string().optional(),
 });
@@ -268,13 +277,6 @@ export const DriverExperienceApiSchema = z.object({
   deces_cause: z.string().nullable().optional(),
   inactif_cause: z.string().nullable().optional(),
   km_parcourus: z.string().nullable().optional(),
-  nombre_accidents: z.number().nullable().optional(),
-  tranche_horaire: z.string().nullable().optional(),
-  corporel_dommage: z.boolean().optional(),
-  corporel_dommage_type: z.string().nullable().optional(),
-  materiel_dommage: z.boolean().optional(),
-  materiel_dommage_type: z.string().nullable().optional(),
-  date_dernier_accident: z.string().nullable().optional(),
 });
 
 // =============================================================================

@@ -214,6 +214,13 @@ export const paths = {
     changeLog: {
       getHref: () => '/administration/journal',
     },
+    /**
+     * Journal des LECTURES : qui a ouvert quel dossier, examen ou conducteur.
+     * Troisième journal, distinct des deux précédents.
+     */
+    readLog: {
+      getHref: () => '/administration/journal-lectures',
+    },
     permissions: {
       getHref: () => '/administration/permissions',
     },
@@ -246,6 +253,15 @@ export const paths = {
     inputRules: {
       getHref: () => '/administration/regles-de-saisie',
     },
+  },
+
+  // Relecture : examens à relire du médecin, signalements de qualité.
+  aRelire: {
+    getHref: (motif?: string) =>
+      motif ? `/a-relire?motif=${encodeURIComponent(motif)}` : '/a-relire',
+  },
+  signalements: {
+    getHref: () => '/signalements',
   },
 
   // Events (public + staff)
@@ -330,6 +346,9 @@ export const activePaths = [
   '/administration/securite',
   '/administration/permissions',
   '/administration/propositions-ia',
+  '/administration/journal-lectures',
+  '/a-relire',
+  '/signalements',
   '/unauthorized',
   '/maintenance',
 ] as const;

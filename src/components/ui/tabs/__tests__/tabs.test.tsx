@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../tabs';
 
-describe('Tabs Registre', () => {
+describe('Tabs charte v13', () => {
   test('change de panneau au clic', async () => {
     render(
       <Tabs defaultValue="a">
@@ -20,7 +20,7 @@ describe('Tabs Registre', () => {
     expect(await screen.findByText('Contenu B')).toBeInTheDocument();
   });
 
-  test('l onglet actif est souligné par un filet vert', () => {
+  test('l onglet actif prend le fond de la page', () => {
     render(
       <Tabs defaultValue="a">
         <TabsList>
@@ -29,7 +29,7 @@ describe('Tabs Registre', () => {
       </Tabs>,
     );
     expect(screen.getByRole('tab')).toHaveClass(
-      'data-[state=active]:border-primary',
+      'data-[state=active]:bg-background',
     );
   });
 });
