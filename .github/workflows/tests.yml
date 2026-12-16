@@ -121,6 +121,10 @@ jobs:
         working-directory: GuissAPI
         run: python manage.py seed_full_dataset
         continue-on-error: true
+        env:
+          # La commande refuse de semer quand DEBUG est faux (garde-fou côté API).
+          # Base jetable de la CI : DEBUG vrai ici, comme pour le serveur plus bas.
+          DJANGO_DEBUG: "True"
 
       - name: Start Django server
         working-directory: GuissAPI

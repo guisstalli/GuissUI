@@ -9,6 +9,7 @@ import {
   PlaintesSchema,
   type PlaintesFormValues,
 } from '@/features/exams/types/schemas';
+import { QueryWrapper } from '@/testing/query-wrapper';
 
 import { PlaintesForm } from '../plaintes-form';
 
@@ -42,12 +43,17 @@ function PlaintesFormWrapper({
   });
 
   return (
-    <FormProvider {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} data-testid="plaintes-form">
-        <PlaintesForm />
-        <button type="submit">Soumettre</button>
-      </form>
-    </FormProvider>
+    <QueryWrapper>
+      <FormProvider {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          data-testid="plaintes-form"
+        >
+          <PlaintesForm />
+          <button type="submit">Soumettre</button>
+        </form>
+      </FormProvider>
+    </QueryWrapper>
   );
 }
 
@@ -247,6 +253,85 @@ describe('PlaintesForm', () => {
         await screen.findByRole('combobox', { name: /œil concerné/i }),
       ).toBeInTheDocument();
     });
+
+    it('le type de ptosis n apparaît qu avec un ptosis, et est facultatif', async () => {
+      const user = userEvent.setup();
+      render(<PlaintesFormWrapper />);
+      expect(screen.queryByText(/type de ptosis/i)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+
+      expect(
+        await screen.findByText(/type de ptosis \(facultatif\)/i),
+      ).toBeInTheDocument();
+    });
+
+    it('propose léger, modéré et sévère (les valeurs que l API accepte)', async () => {
+      const user = userEvent.setup();
+      render(<PlaintesFormWrapper />);
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+
+      await user.click(
+        await screen.findByRole('combobox', { name: /type de ptosis/i }),
+      );
+
+      expect(
+        await screen.findByRole('option', { name: 'Léger' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('option', { name: 'Modéré' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('option', { name: 'Sévère' }),
+      ).toBeInTheDocument();
+    });
+
+    it('RÉGRESSION : un ptosis sans type se soumet (le type est facultatif)', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
+
+      await user.click(
+        screen.getByRole('checkbox', { name: /baisse acuité/i }),
+      );
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+      await user.click(
+        await screen.findByRole('combobox', { name: /œil concerné/i }),
+      );
+      await user.click(await screen.findByRole('option', { name: /droit/i }));
+      await user.click(screen.getByRole('button', { name: /soumettre/i }));
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ ptosis: true, ptosis_type: null }),
+          expect.anything(),
+        ),
+      );
+    });
+
+    it('le type de ptosis est vidé quand le ptosis est désactivé', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
+
+      await user.click(
+        screen.getByRole('checkbox', { name: /baisse acuité/i }),
+      );
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+      await user.click(
+        await screen.findByRole('combobox', { name: /type de ptosis/i }),
+      );
+      await user.click(await screen.findByRole('option', { name: 'Sévère' }));
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+      await user.click(screen.getByRole('button', { name: /soumettre/i }));
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ ptosis: false, ptosis_type: null }),
+          expect.anything(),
+        ),
+      );
+    });
   });
 
   // --------------------------------------------------------------------------
@@ -330,5 +415,89 @@ describe('PlaintesForm', () => {
         );
       });
     });
+  });
+});
+
+// =============================================================================
+// Exclusivité de « Aucun »
+// =============================================================================
+//
+// « Aucun » était une case comme les autres : cocher un symptôme ET « aucun
+// symptôme » décrivait un état impossible, que rien n'empêchait et qui partait
+// tel quel en base. Le formulaire sert les panneaux adulte ET enfant.
+
+describe('PlaintesForm — exclusivité de « Aucun »', () => {
+  /** Rend le formulaire et expose les symptômes cochés à chaque instant. */
+  function monterFormulaire() {
+    const suivi = { symptomes: [] as string[] };
+
+    function Suivi() {
+      const form = useForm<PlaintesFormValues>({
+        resolver: zodResolver(PlaintesSchema),
+        defaultValues,
+      });
+      suivi.symptomes = (form.watch('eye_symptom') as string[]) ?? [];
+      return (
+        <FormProvider {...form}>
+          <PlaintesForm />
+        </FormProvider>
+      );
+    }
+
+    render(<Suivi />);
+    return suivi;
+  }
+
+  const cocher = async (libelle: string) => {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('checkbox', { name: libelle }));
+  };
+
+  it('cocher un symptôme retire « Aucun »', async () => {
+    const suivi = monterFormulaire();
+
+    await cocher('Aucun');
+    expect(suivi.symptomes).toEqual(['AUCUN']);
+
+    await cocher('Rougeur');
+
+    expect(suivi.symptomes).not.toContain('AUCUN');
+    expect(suivi.symptomes).toContain('ROUGEUR');
+  });
+
+  it('cocher « Aucun » efface les symptômes déjà sélectionnés', async () => {
+    // Sens inverse : corriger d'un seul côté laisserait l'état incohérent
+    // atteignable par l'autre.
+    const suivi = monterFormulaire();
+
+    await cocher('Rougeur');
+    await cocher('Douleur');
+    expect(suivi.symptomes).toHaveLength(2);
+
+    await cocher('Aucun');
+
+    expect(suivi.symptomes).toEqual(['AUCUN']);
+  });
+
+  it('plusieurs symptômes réels restent cumulables', async () => {
+    // L'exclusivité ne concerne QUE « Aucun ».
+    const suivi = monterFormulaire();
+
+    await cocher('Rougeur');
+    await cocher('Douleur');
+
+    expect(suivi.symptomes).toContain('ROUGEUR');
+    expect(suivi.symptomes).toContain('DOULEUR');
+  });
+
+  it('décocher un symptôme ne rétablit pas « Aucun »', async () => {
+    // Une liste vide n'est pas « aucun symptôme constaté » : c'est une saisie
+    // non faite. Les deux ne se valent pas cliniquement.
+    const suivi = monterFormulaire();
+
+    await cocher('Rougeur');
+    await cocher('Rougeur');
+
+    expect(suivi.symptomes).toEqual([]);
   });
 });

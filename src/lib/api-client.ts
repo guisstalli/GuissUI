@@ -18,8 +18,12 @@ type RequestOptions = {
   isFormData?: boolean;
   /** Si true, ne pas afficher de toast pour les erreurs */
   silentErrors?: boolean;
+  /** Si true, un 403 ne déclenche pas la notification globale « Accès refusé » : l'erreur garde le message du serveur. */
+  silentForbidden?: boolean;
   /** Codes de statut HTTP à ignorer silencieusement (retourne l'erreur sans toast) */
   silentStatusCodes?: number[];
+  /** Permet à l'appelant d'interrompre la requête (bouton « Arrêter »). */
+  signal?: AbortSignal;
 };
 
 /**
@@ -106,12 +110,25 @@ async function handleUnauthorized() {
 class ApiError extends Error {
   status: number;
 
-  constructor(message: string, status: number) {
+  /**
+   * Corps brut de la reponse d'erreur.
+   *
+   * Sans lui, un refus qui PORTE une information exploitable la perdait : le
+   * 409 « examen deja ouvert aujourd'hui » renvoie l'identifiant de l'examen
+   * a REPRENDRE, et l'interface ne pouvait que signaler l'erreur au lieu de
+   * proposer la sortie.
+   */
+  data?: unknown;
+
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.data = data;
   }
 }
+
+export type { ApiError };
 
 // Handle API errors and extract error message
 async function handleApiError(
@@ -120,15 +137,27 @@ async function handleApiError(
 ): Promise<never> {
   let message = response.statusText;
   let title = 'Erreur';
+  let corps: unknown;
+
+  // `clone()` d'abord : le corps ne se lit qu'une fois, et si le JSON echoue
+  // (page HTML d'un proxy, corps vide) on perdrait toute information.
+  const copie = response.clone();
 
   try {
     const errorData = await response.json();
+    corps = errorData;
 
     // Utiliser les fonctions d'extraction pour parser l'erreur
     message = extractErrorMessage(errorData);
     title = extractErrorTitle(errorData, response.status);
   } catch {
-    // If we can't parse the error, use statusText
+    // Repli sur le texte brut : mieux vaut un corps illisible qu'aucun corps.
+    try {
+      const texte = await copie.text();
+      if (texte) corps = texte;
+    } catch {
+      // Corps definitivement inexploitable : on garde statusText.
+    }
   }
 
   // Only show notification if not silent
@@ -140,7 +169,7 @@ async function handleApiError(
     });
   }
 
-  throw new ApiError(message, response.status);
+  throw new ApiError(message, response.status, corps);
 }
 
 async function fetchApi<T>(
@@ -158,7 +187,9 @@ async function fetchApi<T>(
     accessToken: providedToken,
     isFormData = false,
     silentErrors = false,
+    silentForbidden = false,
     silentStatusCodes = [],
+    signal,
   } = options;
 
   // Get cookies from the request when running on server
@@ -196,6 +227,7 @@ async function fetchApi<T>(
     credentials: 'include',
     cache,
     next,
+    signal,
   });
 
   // Handle 401 Unauthorized — sign out and redirect to login
@@ -204,8 +236,8 @@ async function fetchApi<T>(
     throw new Error('Unauthorized');
   }
 
-  // Handle 403 Forbidden
-  if (response.status === 403) {
+  // Handle 403 Forbidden (sauf `silentForbidden` : l'appelant affiche lui-même le message du serveur)
+  if (response.status === 403 && !silentForbidden) {
     if (typeof window !== 'undefined') {
       useNotifications.getState().addNotification({
         type: 'error',

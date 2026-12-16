@@ -42,6 +42,11 @@ const coalesceValue = (
   return baseValue ?? null;
 };
 
+const stadeSiZero = (
+  acuite: number | null | undefined,
+  stade: string | null | undefined,
+): string | null => (acuite === 0 && stade ? stade : null);
+
 /**
  * Visual Acuity - Les noms de champs sont identiques
  * Avec fallback: si correction=true mais champ absent, utilise la valeur sans correction
@@ -50,14 +55,26 @@ export const mapVisualAcuityFormToApi = (data: VisualAcuity) => {
   const correction = data.correction ?? false;
 
   return {
-    parinaud: toFixedDecimalString(data.parinaud),
+    // L'ancien champ `parinaud` suit parinaud_odg (double écriture, phase
+    // expand). On l'envoie ALIGNÉ, jamais avec sa valeur lue : l'API ne le
+    // recopie que si parinaud_odg change, si bien qu'effacer le Parinaud d'un
+    // dossier ancien (seul `parinaud` rempli, ODG vide) ne l'effaçait pas.
+    parinaud: toFixedDecimalString(data.parinaud_odg, 1),
+    parinaud_od: toFixedDecimalString(data.parinaud_od, 1),
+    parinaud_og: toFixedDecimalString(data.parinaud_og, 1),
+    parinaud_odg: toFixedDecimalString(data.parinaud_odg, 1),
     correction: data.correction,
     avsc_od: toFixedDecimalString(data.avsc_od),
     avsc_og: toFixedDecimalString(data.avsc_og),
     avsc_odg: toFixedDecimalString(data.avsc_odg),
+    // Le stade ne se garde que si l'acuité vaut 0 : sinon il n'a pas de sens.
+    avsc_od_stade: stadeSiZero(data.avsc_od, data.avsc_od_stade),
+    avsc_og_stade: stadeSiZero(data.avsc_og, data.avsc_og_stade),
     avac_od: toFixedDecimalString(data.avac_od),
     avac_og: toFixedDecimalString(data.avac_og),
     avac_odg: toFixedDecimalString(data.avac_odg),
+    avac_od_stade: stadeSiZero(data.avac_od, data.avac_od_stade),
+    avac_og_stade: stadeSiZero(data.avac_og, data.avac_og_stade),
     avac_od_prescrite: toFixedDecimalString(
       coalesceValue(data.avac_od_prescrite, correction ? data.avac_od : null),
     ),
@@ -121,6 +138,8 @@ export const mapRefractionFormToApi = (data: Refraction) => {
 
   return {
     correction_prescrite: correction,
+    // Trois états : non renseigné reste null, il ne devient jamais « non ».
+    cycloplegie: data.cycloplegie ?? null,
     od_s: toFixedDecimalString(data.od_sphere),
     od_c: toFixedDecimalString(data.od_cylinder),
     od_a: toFixedDecimalString(data.od_axis),
@@ -221,7 +240,8 @@ export const mapPlaintesFormToApi = (data: Plaintes) => {
     nystagmus_eye: data.nystagmus_eye,
     ptosis: data.ptosis,
     ptosis_eye: data.ptosis_eye,
-    ptosis_type: data.ptosis_type,
+    // Le type n'a de sens qu'avec un ptosis : l'API le vide aussi, on ne l'envoie pas orphelin.
+    ptosis_type: data.ptosis ? (data.ptosis_type ?? null) : null,
   };
 };
 

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { Separator } from '@/components/ui/separator/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { SoleilToggle } from '@/components/ui/soleil-toggle/soleil-toggle';
 import { ThemeToggle } from '@/components/ui/theme-toggle/theme-toggle';
 
 interface AppHeaderProps {
@@ -33,6 +34,7 @@ export function Header({ title, patientName, actions }: AppHeaderProps) {
 
       <div className="ml-auto flex items-center gap-2">
         {actions}
+        <SoleilToggle className="size-9" />
         <ThemeToggle className="size-9" />
       </div>
     </header>

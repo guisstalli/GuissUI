@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { MotionConfig } from 'motion/react';
 import { usePathname } from 'next/navigation';
 import { SessionProvider } from 'next-auth/react';
 import { ThemeProvider } from 'next-themes';
@@ -12,15 +13,24 @@ import { MainErrorFallback } from '@/components/errors/main';
 import { Notifications } from '@/components/ui/notifications';
 import { TooltipProvider } from '@/components/ui/tooltip/tooltip';
 import { NotificationSocketProvider } from '@/features/notifications/hooks/use-notification-socket';
-import { resetBodyStyles } from '@/hooks/use-dialog-cleanup';
+import {
+  resetBodyStyles,
+  useBodyFrozenWatchdog,
+} from '@/hooks/use-dialog-cleanup';
 import { InternalAppGuard } from '@/lib/internal-app-guard';
 import { queryConfig } from '@/lib/react-query';
+import { useSoleilStore } from '@/stores/soleil-store';
 
 type AppProviderProps = {
   children: React.ReactNode;
+  /** Vrai quand l'hote est un domaine vitrine (lu au rendu serveur). */
+  hoteVitrine?: boolean;
 };
 
-export const AppProvider = ({ children }: AppProviderProps) => {
+export const AppProvider = ({
+  children,
+  hoteVitrine = false,
+}: AppProviderProps) => {
   const pathname = usePathname();
   const [queryClient] = React.useState(
     () =>
@@ -36,22 +46,40 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     resetBodyStyles();
   }, [pathname]);
 
+  // Filet global : `react-remove-scroll` restaure `pointer-events: none` APRES
+  // le demontage d'un dialogue ouvert par-dessus un menu, ce qu'aucun
+  // nettoyage declenche au demontage ne peut devancer. On observe donc
+  // l'ecriture au lieu de courir contre elle.
+  useBodyFrozenWatchdog();
+
+  // Mode « plein soleil » : relit la préférence mémorisée sur cet appareil.
+  const hydrateSoleil = useSoleilStore((state) => state.hydrate);
+  React.useEffect(() => {
+    hydrateSoleil();
+  }, [hydrateSoleil]);
+
   return (
     <ErrorBoundary FallbackComponent={MainErrorFallback}>
       <SessionProvider>
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          enableSystem={false}
+          defaultTheme="system"
+          enableSystem
           disableTransitionOnChange
         >
           <QueryClientProvider client={queryClient}>
-            <TooltipProvider>
-              {process.env.NODE_ENV === 'development' && <ReactQueryDevtools />}
-              <Notifications />
-              <NotificationSocketProvider />
-              <InternalAppGuard>{children}</InternalAppGuard>
-            </TooltipProvider>
+            <MotionConfig reducedMotion="user">
+              <TooltipProvider>
+                {process.env.NODE_ENV === 'development' && (
+                  <ReactQueryDevtools />
+                )}
+                <Notifications />
+                <NotificationSocketProvider />
+                <InternalAppGuard hoteVitrine={hoteVitrine}>
+                  {children}
+                </InternalAppGuard>
+              </TooltipProvider>
+            </MotionConfig>
           </QueryClientProvider>
         </ThemeProvider>
       </SessionProvider>

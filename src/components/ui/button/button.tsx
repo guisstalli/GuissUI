@@ -13,6 +13,9 @@ const buttonVariants = cva(
       variant: {
         default:
           'hover:bg-primary/90 bg-primary text-primary-foreground shadow',
+        // « Enregistré » : vert 700 + blanc = 5:1 (le vert 600 du jeton n'atteint que 3,3:1)
+        saved:
+          'bg-green-700 text-white dark:bg-success dark:text-primary-foreground',
         destructive:
           'hover:bg-destructive/90 bg-destructive text-destructive-foreground shadow-sm',
         outline:
