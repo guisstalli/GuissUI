@@ -210,7 +210,7 @@ export function AdultExamSidebar({
       {examId !== 'new' && (
         <div className="mt-4 space-y-2">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Rapports PDF
+            Dossier PDF
           </p>
           <Button
             variant="outline"
@@ -227,7 +227,7 @@ export function AdultExamSidebar({
             ) : (
               <Download className="mr-2 size-4" aria-hidden="true" />
             )}
-            Rapport complet
+            Dossier complet
           </Button>
           <Button
             variant="outline"
@@ -256,6 +256,14 @@ export function AdultExamSidebar({
               Partage
             </p>
             <ShareRecordDialog examType="adulte" examId={Number(examId)} />
+            {/* Meme mecanique de lien, document different : le
+                praticien partage souvent la seule conclusion, sans le
+                detail des mesures. */}
+            <ShareRecordDialog
+              examType="adulte"
+              examId={Number(examId)}
+              document="conclusion"
+            />
           </div>
         </Can>
       )}

@@ -1,6 +1,9 @@
 export const paths = {
   home: {
-    getHref: () => '/',
+    // Landing publique (URL donnee a Meta/WhatsApp Business). La racine /
+    // reste l'entree du personnel : redirection vers le tableau de bord,
+    // donc vers le login quand on n'est pas connecte (habitude conservee).
+    getHref: () => '/landing',
   },
 
   // Authentication
@@ -24,7 +27,7 @@ export const paths = {
 
   // Dashboard
   dashboard: {
-    getHref: () => '/',
+    getHref: () => '/tableau-de-bord',
   },
 
   // Patients
@@ -130,9 +133,19 @@ export const paths = {
   },
 
   // IA — assistant analytique + rapports générés
+  // Canaux de l'assistant (gestion des accès WhatsApp/email)
+  agentChannels: {
+    manage: {
+      getHref: () => '/parametres/canaux-assistant',
+    },
+  },
+
   aiReports: {
     chat: {
       getHref: () => '/assistant-ia',
+    },
+    conversation: {
+      getHref: (id: number | string) => `/assistant-ia/${id}`,
     },
     list: {
       getHref: () => '/rapports-ia',
@@ -186,13 +199,78 @@ export const paths = {
     },
   },
 
+  // Administration (capacités serveur : tableau de bord, sécurité, permissions)
+  administration: {
+    dashboard: {
+      getHref: () => '/administration',
+    },
+    security: {
+      getHref: () => '/administration/securite',
+    },
+    /**
+     * Journal des MODIFICATIONS — volontairement distinct de `security`, qui
+     * journalise les CONSULTATIONS. Sources et volumétries sans rapport.
+     */
+    changeLog: {
+      getHref: () => '/administration/journal',
+    },
+    /**
+     * Journal des LECTURES : qui a ouvert quel dossier, examen ou conducteur.
+     * Troisième journal, distinct des deux précédents.
+     */
+    readLog: {
+      getHref: () => '/administration/journal-lectures',
+    },
+    permissions: {
+      getHref: () => '/administration/permissions',
+    },
+    aiInsights: {
+      getHref: () => '/administration/propositions-ia',
+    },
+    /**
+     * Qualité des données — anomalies de saisie. Né de l'incident du
+     * 23/08/2026 : un identifiant partagé a produit 114 examens pour 82
+     * patients sans qu'aucun écran ne le signale pendant trois semaines.
+     */
+    dataQuality: {
+      getHref: () => '/administration/qualite',
+    },
+
+    /**
+     * Valeurs concurrentes qu'un nettoyage n'a pas pu départager. Seul un
+     * médecin tranche entre +0,500 et −0,750 de sphère — hypermétropie contre
+     * myopie.
+     */
+    arbitrations: {
+      getHref: () => '/administration/arbitrages',
+    },
+
+    /**
+     * Registre des règles de saisie et de leur source clinique. Né du 17/09/2026 :
+     * 102 enregistrements refusés par une règle que personne ne savait rattacher
+     * à une validation médicale.
+     */
+    inputRules: {
+      getHref: () => '/administration/regles-de-saisie',
+    },
+  },
+
+  // Relecture : examens à relire du médecin, signalements de qualité.
+  aRelire: {
+    getHref: (motif?: string) =>
+      motif ? `/a-relire?motif=${encodeURIComponent(motif)}` : '/a-relire',
+  },
+  signalements: {
+    getHref: () => '/signalements',
+  },
+
   // Events (public + staff)
   events: {
     publicList: {
-      getHref: () => '/evenements',
+      getHref: () => '/public/evenements',
     },
     publicDetail: {
-      getHref: (slug: string) => `/evenements/${slug}`,
+      getHref: (slug: string) => `/public/evenements/${slug}`,
     },
     staff: {
       list: { getHref: () => '/gestion/evenements' },
@@ -204,13 +282,14 @@ export const paths = {
   // Rendez-vous public + staff agenda
   rdv: {
     publicBooking: {
-      getHref: () => '/rendez-vous',
+      getHref: () => '/public/rendez-vous',
     },
     publicCancel: {
-      getHref: (token: string) => `/rendez-vous/annuler/${token}`,
+      getHref: (token: string) => `/public/rendez-vous/annuler/${token}`,
     },
     publicRescheduleConfirm: {
-      getHref: (token: string) => `/rendez-vous/replanifier/confirmer/${token}`,
+      getHref: (token: string) =>
+        `/public/rendez-vous/replanifier/confirmer/${token}`,
     },
     staff: {
       agenda: { getHref: () => '/gestion/rendez-vous' },
@@ -263,6 +342,13 @@ export const activePaths = [
   '/parametres',
   '/configuration/prestations',
   '/profil',
+  '/administration',
+  '/administration/securite',
+  '/administration/permissions',
+  '/administration/propositions-ia',
+  '/administration/journal-lectures',
+  '/a-relire',
+  '/signalements',
   '/unauthorized',
   '/maintenance',
 ] as const;

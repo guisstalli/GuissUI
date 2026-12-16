@@ -15,6 +15,36 @@ export const ROLES = {
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
 
+/**
+ * Préfixes de l'espace réservé au rôle ADMIN.
+ *
+ * ADMIN est un rôle TECHNIQUE : comptes, permissions et supervision, sans accès
+ * aux dossiers patients. Il est donc absent de INTERNAL_APP_ROLES ci-dessous —
+ * mais l'administration reste son domaine. Sans cette liste, les deux gardes
+ * (middleware et InternalAppGuard) le renvoyaient vers /unauthorized sur TOUTES
+ * les routes, y compris les cinq pages d'administration bâties pour lui.
+ */
+export const ADMIN_AREA_PREFIXES = [
+  '/administration',
+  '/admin',
+  '/parametres',
+  // « Signaler à… » est ouvert à l'ADMIN (capacité quality.signal) : il lit et
+  // émet des signalements sans toucher à aucun dossier.
+  '/signalements',
+] as const;
+
+/**
+ * Le chemin appartient-il à l'espace d'administration ?
+ *
+ * Compare sur une frontière de segment : `/administration-secret` ne doit pas
+ * passer parce qu'il commence par `/administration`.
+ */
+export function isAdminAreaPath(pathname: string): boolean {
+  return ADMIN_AREA_PREFIXES.some(
+    (prefixe) => pathname === prefixe || pathname.startsWith(`${prefixe}/`),
+  );
+}
+
 /** Rôles autorisés pour l'application interne (tout sauf ADMIN) */
 export const INTERNAL_APP_ROLES: Role[] = [
   ROLES.STAFF,
@@ -102,7 +132,19 @@ export const PERMISSIONS = {
   'sites:view': 'Voir les sites',
   'sites:create': 'Créer un site',
   'sites:edit': 'Modifier un site',
-  'sites:delete': 'Supprimer un site',
+  // Paramètres de la plateforme (rappels, facturation, clinique, médicaments).
+  // Calqué sur le backend : lecture large, écriture réservée à IsAnyAdmin.
+  // Sans ce découpage, l'écran était gaté sur `sites:view` — un STAFF ou un
+  // DOCTEUR pouvait modifier le formulaire des rappels et n'obtenait qu'un 403
+  // à l'enregistrement.
+  'settings:view': 'Consulter les paramètres de la plateforme',
+  'settings:manage': 'Modifier les paramètres de la plateforme',
+
+  // L'endpoint DELETE ne supprime pas : il désactive. Le libellé le dit.
+  'sites:delete': 'Désactiver un site',
+  // Irréversible, et le backend la réserve à IsAnyAdmin (ADMIN/SUPERUSER).
+  // ADMIN n'accédant pas à l'application interne, seul SUPERUSER la voit ici.
+  'sites:hard-delete': 'Supprimer définitivement un site',
 
   // Conducteurs
   'drivers:view': 'Voir les conducteurs',
@@ -119,6 +161,8 @@ export const PERMISSIONS = {
 
   // Admin
   'admin:users': 'Gérer les utilisateurs',
+  'admin:agent-channels':
+    "Gérer les canaux de l'assistant IA (WhatsApp, email)",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -129,7 +173,7 @@ export type Permission = keyof typeof PERMISSIONS;
 
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // ADMIN n'a pas accès à l'application interne — géré via interface admin dédiée
-  ADMIN: ['admin:users'],
+  ADMIN: ['admin:users', 'admin:agent-channels'],
 
   // SUPERUSER : toutes les permissions sans restriction (pour tests)
   SUPERUSER: [
@@ -171,10 +215,14 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'drivers:view',
     'billing:view',
     'sites:view',
+    'settings:view',
+    'settings:manage',
     'sites:create',
     'sites:edit',
     'sites:delete',
+    'sites:hard-delete',
     'admin:users',
+    'admin:agent-channels',
     'drivers:create',
     'drivers:edit',
     'drivers:delete',
@@ -225,6 +273,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'drivers:view',
     'billing:view',
     'sites:view',
+    'settings:view',
     'sites:create',
     'sites:edit',
     'sites:delete',
@@ -274,6 +323,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'drivers:view',
     'billing:view',
     'sites:view',
+    'settings:view',
     'ai-reports:view',
     'ai-reports:generate',
     'ai-reports:approve',
@@ -307,6 +357,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'drivers:restore',
     'drivers:view-deleted',
     'drivers:bulk-import',
+    'drivers:view',
   ],
 
   // TECHNICIEN : données techniques uniquement

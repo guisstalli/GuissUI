@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+import { DICTEE_CHAMPS } from '@/lib/dictee/champs';
+
+/** Marque de relecture d'une dictée (D19), commune aux corps d'enregistrement d'examen. */
+const DicteeRelecturePayloadShape = {
+  dictee_non_relue: z.array(z.enum(DICTEE_CHAMPS)).optional(),
+  dictee_relue: z.array(z.enum(DICTEE_CHAMPS)).optional(),
+};
+
 // =============================================================================
 // COMMON ENUMS - TECHNICAL
 // =============================================================================
@@ -126,7 +134,13 @@ export const PBO_VALUES = [
 export const PboEnum = z.enum(PBO_VALUES);
 
 /** Ptosis types */
-export const PTOSIS_TYPES = ['leger', 'moyen', 'SEVERE'] as const;
+export const PTOSIS_TYPES = ['leger', 'modere', 'severe'] as const;
+export const PTOSIS_TYPE_LABELS: Record<(typeof PTOSIS_TYPES)[number], string> =
+  {
+    leger: 'Léger',
+    modere: 'Modéré',
+    severe: 'Sévère',
+  };
 export const PtosisTypeEnum = z.enum(PTOSIS_TYPES);
 
 /** Segment status - Aligné avec SegmentChoices Python */
@@ -294,18 +308,48 @@ export const SectionEnum = z.enum([
 // TECHNICAL DATA SCHEMAS
 // =============================================================================
 
+/** Stades de basse vision : ce que « 0 » veut dire (même liste sans et avec lunettes). */
+export const STADES_BASSE_VISION = [
+  'cld',
+  'vblm',
+  'pl_plus',
+  'pl_moins',
+] as const;
+export const StadeBasseVisionEnum = z.enum(STADES_BASSE_VISION);
+
+export const STADE_BASSE_VISION_LABELS: Record<
+  (typeof STADES_BASSE_VISION)[number],
+  string
+> = {
+  cld: 'Compte les doigts',
+  vblm: 'Voit bouger la main',
+  pl_plus: 'Perçoit la lumière',
+  pl_moins: 'Ne perçoit pas la lumière',
+};
+
+/** Parinaud (P1,5 à P14), saisi par œil comme l'acuité. */
+const parinaudSchema = z.coerce.number().min(1.5).max(14).optional().nullable();
+
 /** Acuité Visuelle - Values between 0.000 and 10.000 - All fields optional */
 export const VisualAcuitySchema = z
   .object({
     id: z.number().optional(),
+    /** Ancien champ unique : lu pour les dossiers anciens, jamais réécrit (il suit parinaud_odg côté API). */
     parinaud: z.coerce.number().optional().nullable(),
+    parinaud_od: parinaudSchema,
+    parinaud_og: parinaudSchema,
+    parinaud_odg: parinaudSchema,
     correction: z.boolean().default(false).optional(),
     avsc_od: z.coerce.number().min(0).max(10).optional().nullable(),
     avsc_og: z.coerce.number().min(0).max(10).optional().nullable(),
     avsc_odg: z.coerce.number().min(0).max(10).optional().nullable(),
+    avsc_od_stade: StadeBasseVisionEnum.optional().nullable(),
+    avsc_og_stade: StadeBasseVisionEnum.optional().nullable(),
     avac_od: z.coerce.number().min(0).max(10).optional().nullable(),
     avac_og: z.coerce.number().min(0).max(10).optional().nullable(),
     avac_odg: z.coerce.number().min(0).max(10).optional().nullable(),
+    avac_od_stade: StadeBasseVisionEnum.optional().nullable(),
+    avac_og_stade: StadeBasseVisionEnum.optional().nullable(),
     avac_od_prescrite: z.coerce.number().min(0).max(10).optional().nullable(),
     avac_og_prescrite: z.coerce.number().min(0).max(10).optional().nullable(),
     avac_odg_prescrite: z.coerce.number().min(0).max(10).optional().nullable(),
@@ -313,6 +357,21 @@ export const VisualAcuitySchema = z
     modified: z.string().datetime().optional(),
   })
   .superRefine((data, ctx) => {
+    // Une acuité de 0 n'est pas une mesure : elle exige son stade de basse vision.
+    for (const prefixe of ['avsc', 'avac'] as const) {
+      for (const oeil of ['od', 'og'] as const) {
+        if (
+          data[`${prefixe}_${oeil}`] === 0 &&
+          !data[`${prefixe}_${oeil}_stade`]
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Une acuité de 0 exige le stade',
+            path: [`${prefixe}_${oeil}_stade`],
+          });
+        }
+      }
+    }
     if (data.correction) {
       const requiredFields = [
         'avac_od_prescrite',
@@ -332,19 +391,19 @@ export const VisualAcuitySchema = z
     }
   });
 
-/** Réfraction - Sphere (-20 to +15), Cylinder (-8 to +8), Axis (0-180) */
+/** Réfraction - Sphere (-30 to +30), Cylinder (-10 to +10), Axis (0-180) */
 export const RefractionSchema = z
   .object({
     id: z.number().optional(),
     correction: z.boolean().default(false).optional(),
     // Per eye OD
-    od_sphere: z.coerce.number().min(-20).max(15).optional().nullable(),
-    od_cylinder: z.coerce.number().min(-8).max(8).optional().nullable(),
+    od_sphere: z.coerce.number().min(-30).max(30).optional().nullable(),
+    od_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(),
     od_axis: z.coerce.number().min(0).max(180).optional().nullable(),
     od_visual_acuity: z.coerce.number().min(0).max(10).optional().nullable(),
     // Per eye OG
-    og_sphere: z.coerce.number().min(-20).max(15).optional().nullable(),
-    og_cylinder: z.coerce.number().min(-8).max(8).optional().nullable(),
+    og_sphere: z.coerce.number().min(-30).max(30).optional().nullable(),
+    og_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(),
     og_axis: z.coerce.number().min(0).max(180).optional().nullable(),
     og_visual_acuity: z.coerce.number().min(0).max(10).optional().nullable(),
     // Binoculaire
@@ -352,14 +411,14 @@ export const RefractionSchema = z
     // Champs avec correction
     od_sphere_avec_correction: z.coerce
       .number()
-      .min(-20)
-      .max(15)
+      .min(-30)
+      .max(30)
       .optional()
       .nullable(),
     od_cylinder_avec_correction: z.coerce
       .number()
-      .min(-8)
-      .max(8)
+      .min(-10)
+      .max(10)
       .optional()
       .nullable(),
     od_axis_avec_correction: z.coerce
@@ -370,14 +429,14 @@ export const RefractionSchema = z
       .nullable(),
     og_sphere_avec_correction: z.coerce
       .number()
-      .min(-20)
-      .max(15)
+      .min(-30)
+      .max(30)
       .optional()
       .nullable(),
     og_cylinder_avec_correction: z.coerce
       .number()
-      .min(-8)
-      .max(8)
+      .min(-10)
+      .max(10)
       .optional()
       .nullable(),
     og_axis_avec_correction: z.coerce
@@ -405,26 +464,38 @@ export const RefractionSchema = z
       .optional()
       .nullable(),
     // Retinoscopy Standard OD - Focale H, Focale V, Axe H
-    retino_od_sphere: z.coerce.number().min(-20).max(15).optional().nullable(), // Focale Horizontale
-    retino_od_cylinder: z.coerce.number().min(-8).max(8).optional().nullable(), // Focale Verticale
+    retino_od_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
+    retino_od_cylinder: z.coerce
+      .number()
+      .min(-10)
+      .max(10)
+      .optional()
+      .nullable(), // Focale Verticale
     retino_od_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Standard OG - Focale H, Focale V, Axe H
-    retino_og_sphere: z.coerce.number().min(-20).max(15).optional().nullable(), // Focale Horizontale
-    retino_og_cylinder: z.coerce.number().min(-8).max(8).optional().nullable(), // Focale Verticale
+    retino_og_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
+    retino_og_cylinder: z.coerce
+      .number()
+      .min(-10)
+      .max(10)
+      .optional()
+      .nullable(), // Focale Verticale
     retino_og_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Cycloplegic OD - Focale H, Focale V, Axe H
-    cyclo_od_sphere: z.coerce.number().min(-20).max(15).optional().nullable(), // Focale Horizontale
-    cyclo_od_cylinder: z.coerce.number().min(-8).max(8).optional().nullable(), // Focale Verticale
+    cyclo_od_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
+    cyclo_od_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(), // Focale Verticale
     cyclo_od_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Cycloplegic OG - Focale H, Focale V, Axe H
-    cyclo_og_sphere: z.coerce.number().min(-20).max(15).optional().nullable(), // Focale Horizontale
-    cyclo_og_cylinder: z.coerce.number().min(-8).max(8).optional().nullable(), // Focale Verticale
+    cyclo_og_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
+    cyclo_og_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(), // Focale Verticale
     cyclo_og_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Addition (vision de près)
     addition_od: z.coerce.number().min(0).max(5).optional().nullable(),
     addition_og: z.coerce.number().min(0).max(5).optional().nullable(),
     // Pupillary Distance
     dp: z.coerce.number().min(40).max(80).optional().nullable(),
+    /** Réfraction sous cycloplégie : oui / non / non renseigné (null), sans défaut, non bloquant. */
+    cycloplegie: z.boolean().optional().nullable(),
     created: z.string().datetime().optional(),
     modified: z.string().datetime().optional(),
   })
@@ -454,11 +525,11 @@ export const RefractionSchema = z
     }
   });
 
-/** Tension Oculaire - mmHg (0-50) */
+/** Tension Oculaire - mmHg (0-100) */
 export const OcularTensionSchema = z.object({
   id: z.number().optional(),
-  od: z.coerce.number().min(0).max(50).optional().nullable(),
-  og: z.coerce.number().min(0).max(50).optional().nullable(),
+  od: z.coerce.number().min(0).max(100).optional().nullable(),
+  og: z.coerce.number().min(0).max(100).optional().nullable(),
   ttt_hypotonisant: z.boolean().default(false).optional(),
   ttt_hypotonisant_value: z.array(TttHypotonisantEnum).optional().nullable(),
   created: z.string().datetime().optional(),
@@ -480,16 +551,21 @@ export const PachymetrySchema = z.object({
     .max(800, 'Valeur hors plage plausible (300-800 µm)')
     .optional()
     .nullable(),
+  // TO = Tension Oculaire, en mmHg — PAS une épaisseur. Les colonnes gardent
+  // leur nom historique `cto_od`/`cto_og` : les renommer imposerait une
+  // migration pour un gain cosmétique, l'interface affiche « TO OD / TO OG ».
+  // Les bornes 300-800 µm héritées de `od`/`og` rendaient le champ inutilisable
+  // pour ce qu'il mesure.
   cto_od: z.coerce
     .number()
-    .min(300, 'Valeur hors plage plausible (300-800 µm)')
-    .max(800, 'Valeur hors plage plausible (300-800 µm)')
+    .min(0, 'Tension oculaire hors plage (0-100 mmHg)')
+    .max(100, 'Tension oculaire hors plage (0-100 mmHg)')
     .optional()
     .nullable(),
   cto_og: z.coerce
     .number()
-    .min(300, 'Valeur hors plage plausible (300-800 µm)')
-    .max(800, 'Valeur hors plage plausible (300-800 µm)')
+    .min(0, 'Tension oculaire hors plage (0-100 mmHg)')
+    .max(100, 'Tension oculaire hors plage (0-100 mmHg)')
     .optional()
     .nullable(),
   created: z.string().datetime().optional(),
@@ -508,6 +584,9 @@ export const VisionBinoculaireSchema = z
     // Pupillary Reflex
     pupillary_reflex: ReflexEnum.optional().nullable(),
     pupillary_reflex_laterality: LateralityEnum.optional().nullable(),
+    // Précision d'un reflet anormal : exigée par le serveur, absente du
+    // formulaire jusqu'au 17/09/2026 (tout reflet anormal échouait).
+    pupillary_reflex_detail: z.string().max(255).optional().nullable(),
     // Cover Test VL (Vision Loin)
     cover_test_vl_type: CoverTestTypeEnum.optional().nullable(),
     cover_test_vl_direction: CoverTestDirectionEnum.optional().nullable(),
@@ -541,6 +620,18 @@ export const VisionBinoculaireSchema = z
     {
       message: 'Latéralité requise si réflexe anormal',
       path: ['pupillary_reflex_laterality'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.pupillary_reflex && data.pupillary_reflex !== 'rouge') {
+        return !!data.pupillary_reflex_detail?.trim();
+      }
+      return true;
+    },
+    {
+      message: "Précisez l'anomalie du reflet pupillaire",
+      path: ['pupillary_reflex_detail'],
     },
   )
   .refine(
@@ -738,18 +829,57 @@ export const ExamenAdditionelTypeEnum = z.enum([
   'select',
 ]);
 
-export const ExamenAdditionelSchema = z.object({
-  titre: z.string().min(1, 'Le titre est requis'),
-  type_valeur: ExamenAdditionelTypeEnum,
-  value: z.union([z.string(), z.number(), z.boolean()]),
-  options: z.array(z.string()).optional(),
-});
+export const ExamenAdditionelSchema = z
+  .object({
+    titre: z.string().min(1, 'Le titre est requis'),
+    type_valeur: ExamenAdditionelTypeEnum,
+    value: z.union([z.string(), z.number(), z.boolean()]),
+    options: z.array(z.string()).optional(),
+  })
+  // Le serveur valide la cohérence type/valeur (apps/depistage/schemas.py).
+  // Sans ces règles, un examen numérique laissé vide ou un choix sans options
+  // partait quand même et revenait en erreur, sans champ désigné.
+  .superRefine((data, ctx) => {
+    if (data.type_valeur === 'number' && typeof data.value !== 'number') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['value'],
+        message: 'Une valeur numérique est requise',
+      });
+    }
+    if (data.type_valeur === 'boolean' && typeof data.value !== 'boolean') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['value'],
+        message: 'Répondez Oui ou Non',
+      });
+    }
+    if (data.type_valeur === 'select') {
+      if (!data.options || data.options.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['options'],
+          message: 'Renseignez au moins une option',
+        });
+      } else if (!data.options.includes(String(data.value))) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['value'],
+          message: 'Choisissez une des options renseignées',
+        });
+      }
+    }
+  });
 
 export type ExamenAdditionel = z.infer<typeof ExamenAdditionelSchema>;
 
 export const PerimetrySchema = z.object({
   id: z.number().optional(),
-  pbo: z.array(PboEnum).min(1, 'Veuillez sélectionner au moins un élément'),
+  // Aucune case cochée par défaut, et le vide est valide : le modèle backend
+  // déclare `ArrayField(blank=True, default=list)`. Le `.min(1)` qui figurait
+  // ici rendait le front PLUS strict que la base et bloquait l'enregistrement
+  // d'un examen complémentaire dont la périmétrie n'a pas été réalisée.
+  pbo: z.array(PboEnum),
   limite_superieure: z.coerce.number().min(0).max(90).optional().nullable(),
   limite_inferieure: z.coerce.number().min(0).max(90).optional().nullable(),
   limite_temporale_droit: z.coerce
@@ -825,6 +955,26 @@ export const BiomicroscopyAnteriorSchema = z
       path: ['iris_autres'],
     },
   )
+  // Le serveur exige les deux dès que la transparence est anormale
+  // (SegmentAnterieur.clean). Le formulaire affichait les champs sans les
+  // exiger : laissés vides, l'enregistrement repartait en 400.
+  .superRefine((data, ctx) => {
+    if (data.transparence !== 'ANORMALE') return;
+    if (!data.type_anomalie_value) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['type_anomalie_value'],
+        message: "Type d'anomalie requis si la transparence est anormale",
+      });
+    }
+    if (!data.quantite_anomalie) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['quantite_anomalie'],
+        message: 'Quantité requise si la transparence est anormale',
+      });
+    }
+  })
   .refine(
     (data) => {
       if (data.type_anomalie_value === 'AUTRE') {
@@ -955,6 +1105,10 @@ export const ExamenAdultSchema = z.object({
   numero_examen: z.string(),
   patient: z.number(),
   patient_name: z.string(),
+  // Identifiant du site : deja renvoye par l'API, il n'etait simplement pas
+  // declare ici. Sans lui, la correction du site ne peut pas pre-selectionner
+  // la valeur courante.
+  site: z.number().nullable().optional(),
   site_libelle: z.string().nullable().optional(),
   is_completed: z.boolean(),
   created: z.string().datetime(),
@@ -965,6 +1119,13 @@ export const ExamenAdultSchema = z.object({
 export const ExamenAdultCreateSchema = z.object({
   patient_id: z.number(),
   site_id: z.number().optional(),
+  /** Examen auquel celui-ci fait suite. Le backend vérifie qu'il appartient
+   *  au même patient. */
+  examen_precedent_id: z.number().optional(),
+  /** Raison d'un second examen le même jour — reprise après dilatation,
+   *  contrôle de fin de séance. Renseigné, il lève le refus du serveur, sort
+   *  l'examen du compte des doublons et l'exclut du nettoyage automatique. */
+  motif_reprise: z.string().optional(),
 });
 
 /** Patient nested schema */
@@ -999,6 +1160,7 @@ export const ExamenAdultDetailSchema = z.object({
 export const ExamenAdultProgressiveSchema = z.object({
   section: SectionEnum,
   data: z.record(z.unknown()),
+  ...DicteeRelecturePayloadShape,
 });
 
 /** Finalisation examen */
@@ -1006,6 +1168,9 @@ export const ExamenAdultCompleteSchema = z.object({
   technical_data: z.record(z.unknown()).optional(),
   clinical_data: z.record(z.unknown()).optional(),
   mark_completed: z.boolean().default(true),
+  /** Motif par mesure exigée non réalisée (code de mesure → motif). */
+  mesures_non_faites: z.record(z.string()).optional(),
+  ...DicteeRelecturePayloadShape,
 });
 
 /** Réponse paginée examens adulte */
@@ -1026,6 +1191,10 @@ export const ExamenChildSchema = z.object({
   numero_examen: z.string(),
   patient: z.number(),
   patient_name: z.string(),
+  // Identifiant du site : deja renvoye par l'API, il n'etait simplement pas
+  // declare ici. Sans lui, la correction du site ne peut pas pre-selectionner
+  // la valeur courante.
+  site: z.number().nullable().optional(),
   site_libelle: z.string().nullable().optional(),
   is_completed: z.boolean(),
   reflet_pupillaire: ClinicalCheckEnum.optional().nullable(),
@@ -1049,6 +1218,10 @@ export const ExamenChildCreateSchema = z
     fo_detail: z.string().max(255).optional().nullable(),
     technical_data: TechnicalExamSchema.optional(),
     clinical_data: ClinicalExamSchema.optional(),
+    /** Raison d'un second examen le même jour. Renseigné, il lève le refus du
+     *  serveur et sort l'examen du compte des doublons (campagne du
+     *  17/09/2026 : 189 examens pour 139 enfants). */
+    motif_reprise: z.string().optional(),
   })
   .refine(
     (data) => {

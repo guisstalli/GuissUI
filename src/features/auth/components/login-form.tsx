@@ -15,7 +15,7 @@ import { cn } from '@/utils/cn';
 import { LoginSchema, type LoginInput } from '../types/schemas';
 
 const inputCx =
-  'h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-cyan-400/60 dark:focus:bg-white/[0.06] dark:focus:ring-cyan-400/30';
+  'h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-cyan-400/60 dark:focus:bg-white/[0.06] dark:focus:ring-cyan-400/30';
 
 export function LoginForm() {
   const router = useRouter();
@@ -28,7 +28,7 @@ export function LoginForm() {
     onSuccess: () => {
       const safePath = returnTo?.startsWith('/')
         ? returnTo
-        : paths.home.getHref();
+        : paths.dashboard.getHref();
       router.push(safePath);
     },
   });
@@ -92,7 +92,7 @@ export function LoginForm() {
           </label>
           <Link
             href={paths.auth.forgotPassword.getHref()}
-            className="text-xs text-cyan-600 transition-colors hover:text-cyan-500 dark:text-cyan-400 dark:hover:text-cyan-300"
+            className="text-xs text-primary transition-colors hover:text-primary-hover dark:text-cyan-400 dark:hover:text-cyan-300"
           >
             Mot de passe oublié ?
           </Link>
@@ -151,7 +151,7 @@ export function LoginForm() {
       <Button
         type="submit"
         disabled={isSubmitting}
-        className="h-11 w-full rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-sm font-semibold text-white shadow-[0_0_24px_rgba(34,211,238,0.35)] transition-all hover:from-cyan-400 hover:to-blue-500 hover:shadow-[0_0_32px_rgba(34,211,238,0.55)]"
+        className="h-11 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary-hover hover:shadow-md"
       >
         {isSubmitting ? 'Connexion…' : 'Se connecter'}
       </Button>

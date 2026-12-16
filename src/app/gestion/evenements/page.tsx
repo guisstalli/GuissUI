@@ -3,16 +3,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Calendar,
-  CheckCircle,
   Clock,
   ExternalLink,
   MapPin,
-  MoreHorizontal,
-  Play,
   Plus,
-  Trash2,
   Users,
-  XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -20,6 +15,8 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { AppShell as Shell } from '@/app/_shell';
+import { EventActions } from '@/app/gestion/evenements/event-actions-menu';
+import { EventFormFields } from '@/app/gestion/evenements/event-form-fields';
 import { Badge } from '@/components/ui/badge/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,44 +27,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown/dropdown';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form/form';
-import { Switch } from '@/components/ui/form/switch';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Form } from '@/components/ui/form/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCreateEvent } from '@/features/events/api/create-event';
-import {
-  useCancelEvent,
-  useCloseEvent,
-  useDeleteEvent,
-  useStartEvent,
-} from '@/features/events/api/event-actions';
 import { useStaffEvents } from '@/features/events/api/get-staff-events';
 import {
   EventCreateInputSchema,
   type EventCreateInput,
   type EventStaff,
 } from '@/features/events/types/schemas';
+import { estSurPlusieursJours } from '@/features/events/utils/format-periode';
 import { cn } from '@/lib/utils';
 
 function statutBadge(s: string) {
@@ -109,68 +78,6 @@ function formatDate(d: string) {
   });
 }
 
-function EventActions({ event }: { event: EventStaff }) {
-  const { mutate: start } = useStartEvent(event.id);
-  const { mutate: close } = useCloseEvent(event.id);
-  const { mutate: cancel } = useCancelEvent(event.id);
-  const { mutate: del } = useDeleteEvent(event.id);
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-8">
-          <MoreHorizontal className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem asChild>
-          <Link href={`/evenements/${event.slug}`} target="_blank">
-            <ExternalLink className="mr-2 size-4" />
-            Page publique
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={`/gestion/evenements/${event.id}/inscriptions`}>
-            <Users className="mr-2 size-4" />
-            Inscriptions
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {event.statut === 'planifie' && (
-          <DropdownMenuItem
-            onClick={() => start()}
-            className="text-emerald-700"
-          >
-            <Play className="mr-2 size-4" />
-            Démarrer
-          </DropdownMenuItem>
-        )}
-        {event.statut === 'en_cours' && (
-          <DropdownMenuItem onClick={() => close()} className="text-slate-700">
-            <CheckCircle className="mr-2 size-4" />
-            Clôturer
-          </DropdownMenuItem>
-        )}
-        {event.statut !== 'annule' && event.statut !== 'termine' && (
-          <DropdownMenuItem onClick={() => cancel({})} className="text-red-600">
-            <XCircle className="mr-2 size-4" />
-            Annuler
-          </DropdownMenuItem>
-        )}
-        {event.statut === 'planifie' && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => del()} className="text-red-600">
-              <Trash2 className="mr-2 size-4" />
-              Supprimer
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 function CreateEventDialog() {
   const [open, setOpen] = useState(false);
   const form = useForm<EventCreateInput>({
@@ -178,6 +85,7 @@ function CreateEventDialog() {
     defaultValues: {
       titre: '',
       date_event: '',
+      date_fin: '',
       heure_debut: '',
       heure_fin: '',
       lieu: '',
@@ -211,169 +119,15 @@ function CreateEventDialog() {
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit((v) => create(v))}
+            onSubmit={form.handleSubmit((v) =>
+              // Une chaîne vide n'est pas une date : le serializer attend une
+              // date ou `null`, et `''` serait rejeté. Le champ non rempli
+              // signifie « une seule journée ».
+              create({ ...v, date_fin: v.date_fin || null }),
+            )}
             className="space-y-4"
           >
-            <FormField
-              control={form.control}
-              name="titre"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Titre</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Dépistage Dakar 2026" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-3 gap-3">
-              <FormField
-                control={form.control}
-                name="date_event"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="heure_debut"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Début</FormLabel>
-                    <FormControl>
-                      <Input type="time" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="heure_fin"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Fin</FormLabel>
-                    <FormControl>
-                      <Input type="time" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <FormField
-              control={form.control}
-              name="lieu"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Lieu</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Centre de Santé Grand-Yoff, Dakar"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <FormField
-                control={form.control}
-                name="type_examen"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type d&apos;examen</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="adulte">Adultes</SelectItem>
-                        <SelectItem value="enfant">Enfants</SelectItem>
-                        <SelectItem value="les_deux">
-                          Adultes & Enfants
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="capacite_max"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Capacité max</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        placeholder="100"
-                        {...field}
-                        value={field.value ?? ''}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value ? Number(e.target.value) : null,
-                          )
-                        }
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description (optionnel)</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Informations supplémentaires..."
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="pour_conducteurs"
-              render={({ field }) => (
-                <FormItem className="flex items-center justify-between rounded-lg border border-border p-3">
-                  <div>
-                    <FormLabel className="text-sm font-medium">
-                      Événement pour conducteurs
-                    </FormLabel>
-                    <p className="text-xs text-muted-foreground">
-                      Collecte des données de permis lors de l&apos;inscription
-                    </p>
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={field.value ?? false}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
+            <EventFormFields form={form} />
             <div className="flex justify-end gap-3 pt-2">
               <Button
                 type="button"
@@ -432,7 +186,7 @@ export default function GestionEvenementsPage() {
           </div>
           <div className="flex items-center gap-3">
             <Button variant="outline" size="sm" asChild>
-              <Link href="/evenements" target="_blank">
+              <Link href="/public/evenements" target="_blank">
                 <ExternalLink className="mr-2 size-4" />
                 Page publique
               </Link>
@@ -503,6 +257,10 @@ export default function GestionEvenementsPage() {
                     <span className="flex items-center gap-1">
                       <Calendar className="size-3.5" />
                       {formatDate(event.date_event)}
+                      {estSurPlusieursJours(
+                        event.date_event,
+                        event.date_fin,
+                      ) && <> → {formatDate(event.date_fin!)}</>}
                     </span>
                     <span className="flex items-center gap-1">
                       <Clock className="size-3.5" />

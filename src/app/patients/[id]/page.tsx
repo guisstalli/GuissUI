@@ -11,6 +11,7 @@ import {
   ClipboardList,
   ExternalLink,
   Loader2,
+  MessageSquare,
   Plus,
   User,
 } from 'lucide-react';
@@ -21,6 +22,9 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { AppShell as Shell } from '@/app/_shell';
+import { CreateExamDialog } from '@/app/create-exam-dialog';
+import { BoutonSupprimerExamen } from '@/app/delete-exam-dialog';
+import { BoutonModifierSite } from '@/app/edit-exam-site-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -48,14 +52,16 @@ import {
 import { PhoneInput } from '@/components/ui/form/phone-input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 //import { PatientAnalyticsContext } from '@/features/analytics/components/patient-analytics-context';
-import { useCreateAdultExam } from '@/features/exams/api/adult/mutations';
-import { useCreateChildExam } from '@/features/exams/api/child/mutations';
+import { CommentThread } from '@/features/exams/components/comment-thread';
 import { usePatient } from '@/features/patients/api/get-patient';
 import { usePatientExams } from '@/features/patients/api/get-patient-exams';
 import { usePatchPatient } from '@/features/patients/api/update-patient';
+import {
+  BoutonCorrigerNaissance,
+  BoutonRetirerStatutConducteur,
+} from '@/features/patients/components/dialogue-correction-dossier';
 import { MedicalHistoryForm } from '@/features/patients/components/medical-history-form';
 import { SEX_LABELS } from '@/features/patients/types/schemas';
-import { SiteSelector } from '@/features/sites/components/site-selector';
 import { usePersistentTabState } from '@/hooks/use-persistent-tab-state';
 import { optionalPhoneSchema } from '@/utils/phone';
 
@@ -92,7 +98,12 @@ export default function PatientDetailPage() {
   });
 
   // Récupérer les examens du patient
-  const { data: patientExams, isLoading: isLoadingExams } = usePatientExams({
+  const {
+    data: patientExams,
+    isLoading: isLoadingExams,
+    isError: isExamsError,
+    refetch: refetchExams,
+  } = usePatientExams({
     patientId,
     enabled: !!patientId,
   });
@@ -129,53 +140,13 @@ export default function PatientDetailPage() {
 
   // Modal State for Exam Creation + Site Selection
   const [isExamModalOpen, setIsExamModalOpen] = useState(false);
-  const [selectedSiteId, setSelectedSiteId] = useState<number | null>(null);
+  // Examen dont on consulte le fil de commentaires depuis la liste.
+  const [commentedExam, setCommentedExam] = useState<{
+    id: number;
+    numero: string;
+  } | null>(null);
 
-  // Mutations pour créer un examen - sélection automatique basée sur patient.is_adult
-  const createAdultExamMutation = useCreateAdultExam({
-    mutationConfig: {
-      onSuccess: (data) => {
-        const examId = data.id;
-        setIsExamModalOpen(false);
-        requestAnimationFrame(() => router.push(`/exams/adult/${examId}`));
-      },
-    },
-  });
-
-  const createChildExamMutation = useCreateChildExam({
-    mutationConfig: {
-      onSuccess: (data) => {
-        const examId = data.id;
-        setIsExamModalOpen(false);
-        requestAnimationFrame(() => router.push(`/exams/child/${examId}`));
-      },
-    },
-  });
-
-  const isCreatingExam =
-    createAdultExamMutation.isPending || createChildExamMutation.isPending;
-
-  // Sélection automatique du type d'examen avec inclusion du site
-  const handleConfirmCreateExam = () => {
-    if (!patient || !selectedSiteId) return;
-
-    if (patient.is_adult) {
-      createAdultExamMutation.mutate({
-        patient_id: patientId,
-        site_id: selectedSiteId,
-      });
-    } else {
-      createChildExamMutation.mutate({
-        patient_id: patientId,
-        site_id: selectedSiteId,
-      });
-    }
-  };
-
-  const handleOpenExamModal = () => {
-    setIsExamModalOpen(true);
-    setSelectedSiteId(null);
-  };
+  const handleOpenExamModal = () => setIsExamModalOpen(true);
 
   if (isLoading) {
     return (
@@ -242,15 +213,22 @@ export default function PatientDetailPage() {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">
               {patient.is_adult ? 'Adulte' : 'Enfant'}
             </Badge>
-            <Button
-              onClick={handleOpenExamModal}
-              disabled={isCreatingExam}
-              size="sm"
-            >
+            {/* Corrections de fiche — nées de l'import du 26/06/2026, qui a
+                repris six conducteurs dont la date de naissance en fait des
+                enfants de 0 à 7 ans, sans qu'aucun écran ne permette de les
+                réparer. */}
+            <BoutonCorrigerNaissance
+              patientId={patient.id}
+              dateActuelle={patient.date_de_naissance}
+            />
+            {patient.has_driver && (
+              <BoutonRetirerStatutConducteur patientId={patient.id} />
+            )}
+            <Button onClick={handleOpenExamModal} size="sm">
               <Plus className="mr-1.5 size-4" aria-hidden="true" />
               Nouvel examen
             </Button>
@@ -376,12 +354,30 @@ export default function PatientDetailPage() {
             <div className="flex h-32 items-center justify-center">
               <Loader2 className="size-6 animate-spin text-muted-foreground" />
             </div>
+          ) : isExamsError && !patientExams ? (
+            // Un échec n'est pas « aucun examen » : on risquerait un doublon.
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-lg border border-danger bg-danger-subtle px-4 py-3 text-sm text-danger"
+            >
+              <span>
+                Impossible de charger les examens de ce patient. Cela ne
+                signifie pas qu&apos;il n&apos;en a pas.
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => refetchExams()}
+              >
+                Réessayer
+              </Button>
+            </div>
           ) : (
             <div className="space-y-6">
               {/* Examens Adulte */}
               {patientExams?.adult && patientExams.adult.length > 0 && (
                 <div className="space-y-3">
-                  <div className="overflow-hidden rounded-lg border border-border">
+                  <div className="overflow-x-auto rounded-lg border border-border">
                     <table className="w-full">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
@@ -440,12 +436,41 @@ export default function PatientDetailPage() {
                               })}
                             </td>
                             <td className="px-4 py-3 text-right">
+                              {/* Commenter sans quitter le dossier : depuis
+                                  cette liste, on relit plusieurs examens de
+                                  suite et l'aller-retour coûte cher. */}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  setCommentedExam({
+                                    id: exam.id,
+                                    numero: exam.numero_examen,
+                                  })
+                                }
+                              >
+                                <MessageSquare className="mr-1.5 size-4" />
+                                Commenter
+                              </Button>
                               <Button variant="ghost" size="sm" asChild>
                                 <Link href={`/exams/adult/${exam.id}`}>
                                   <ExternalLink className="mr-1.5 size-4" />
                                   Voir
                                 </Link>
                               </Button>
+                              <BoutonModifierSite
+                                examenId={exam.id}
+                                numeroExamen={exam.numero_examen}
+                                estAdulte={true}
+                                siteActuelId={exam.site}
+                                siteActuelLibelle={exam.site_libelle}
+                              />
+                              <BoutonSupprimerExamen
+                                examenId={exam.id}
+                                numeroExamen={exam.numero_examen}
+                                patientNom={patient.full_name}
+                                estAdulte={true}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -458,7 +483,7 @@ export default function PatientDetailPage() {
               {/* Examens Enfant */}
               {patientExams?.child && patientExams.child.length > 0 && (
                 <div className="space-y-3">
-                  <div className="overflow-hidden rounded-lg border border-border">
+                  <div className="overflow-x-auto rounded-lg border border-border">
                     <table className="w-full">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
@@ -522,6 +547,19 @@ export default function PatientDetailPage() {
                                   Voir
                                 </Link>
                               </Button>
+                              <BoutonModifierSite
+                                examenId={exam.id}
+                                numeroExamen={exam.numero_examen}
+                                estAdulte={false}
+                                siteActuelId={exam.site}
+                                siteActuelLibelle={exam.site_libelle}
+                              />
+                              <BoutonSupprimerExamen
+                                examenId={exam.id}
+                                numeroExamen={exam.numero_examen}
+                                patientNom={patient.full_name}
+                                estAdulte={false}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -543,7 +581,6 @@ export default function PatientDetailPage() {
                       className="mt-4"
                       size="sm"
                       onClick={handleOpenExamModal}
-                      disabled={isCreatingExam}
                     >
                       <Plus className="mr-1.5 size-4" />
                       Créer un examen
@@ -554,6 +591,24 @@ export default function PatientDetailPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Fil de commentaires d'un examen, ouvert depuis la liste */}
+      <Dialog
+        open={commentedExam !== null}
+        onOpenChange={(open) => !open && setCommentedExam(null)}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-screen-sm">
+          <DialogHeader>
+            <DialogTitle>Commentaires</DialogTitle>
+            <DialogDescription>
+              Examen {commentedExam?.numero}
+            </DialogDescription>
+          </DialogHeader>
+          {commentedExam && (
+            <CommentThread examenType="adult" examenId={commentedExam.id} />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Patient Dialog */}
       <Dialog
@@ -691,59 +746,21 @@ export default function PatientDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Exam Creation Dialog */}
-      <Dialog
+      {/* Modale partagee avec la fiche conducteur — voir create-exam-dialog. */}
+      <CreateExamDialog
         open={isExamModalOpen}
-        onOpenChange={(open) => !open && setIsExamModalOpen(false)}
-      >
-        <DialogContent
-          className="sm:max-w-[425px]"
-          onPointerDownOutside={(e) => e.preventDefault()}
-          onInteractOutside={(e) => e.preventDefault()}
-        >
-          <DialogHeader>
-            <DialogTitle>Créer un nouvel examen</DialogTitle>
-            <DialogDescription>
-              Veuillez sélectionner le site de dépistage avant de poursuivre
-              vers l&apos;examen pour le patient {patient.full_name}.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <span className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                Site de dépistage
-              </span>
-              <SiteSelector
-                value={selectedSiteId}
-                onChange={(id: number | null) => setSelectedSiteId(id)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsExamModalOpen(false)}>
-              Annuler
-            </Button>
-            <Button
-              onClick={handleConfirmCreateExam}
-              disabled={
-                !selectedSiteId ||
-                createAdultExamMutation.isPending ||
-                createChildExamMutation.isPending
-              }
-            >
-              {createAdultExamMutation.isPending ||
-              createChildExamMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                  Création...
-                </>
-              ) : (
-                'Créer'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={setIsExamModalOpen}
+        patientId={patientId}
+        patientFullName={patient.full_name}
+        isAdult={patient.is_adult}
+        onCreated={(exam) =>
+          router.push(
+            patient.is_adult
+              ? `/exams/adult/${exam.id}`
+              : `/exams/child/${exam.id}`,
+          )
+        }
+      />
     </Shell>
   );
 }

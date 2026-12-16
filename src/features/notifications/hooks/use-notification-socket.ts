@@ -1,11 +1,15 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef } from 'react';
 
 import { useNotifications as useToastStore } from '@/components/ui/notifications';
 import { env } from '@/config/env';
+import {
+  useReportProgressStore,
+  type ReportProgress,
+} from '@/stores/report-progress-store';
 
 import type { AppNotification } from '../types/schemas';
 
@@ -74,6 +78,46 @@ function showBrowserNotification(notif: AppNotification) {
 }
 
 /**
+ * Rafraîchit la liste des inscriptions d'un événement à la volée.
+ *
+ * La notification temps réel arrivait bien, mais rien n'était invalidé : le
+ * tableau ne bougeait qu'après un rechargement complet de la page.
+ *
+ * L'invalidation reste CHIRURGICALE : la liste et les compteurs de
+ * l'événement concerné, jamais `['events']` en bloc (détail et liste de tous
+ * les événements refaits à chaque inscription).
+ */
+export function invaliderInscriptions(
+  queryClient: QueryClient,
+  payload: AppNotification,
+): void {
+  // Le backend émettait ces notifications en catégorie « system » : on se fie
+  // aussi à la présence d'une inscription dans les métadonnées, ce qui couvre
+  // les notifications déjà en base et un backend pas encore redéployé.
+  const concerneInscription =
+    payload.category === 'inscription' ||
+    typeof payload.metadata?.inscription_id === 'number';
+  if (!concerneInscription) return;
+
+  const eventId = payload.metadata?.event_id;
+  if (typeof eventId === 'number') {
+    queryClient.invalidateQueries({
+      queryKey: ['events', eventId, 'inscriptions'],
+    });
+    // Les compteurs « Inscrits / Présents » sont sur la même page : sans eux,
+    // la ligne apparaissait mais le compteur restait à l'ancienne valeur.
+    queryClient.invalidateQueries({ queryKey: ['events', eventId, 'stats'] });
+    return;
+  }
+
+  // L'événement n'est pas identifié : on ne touche QUE les listes
+  // d'inscriptions, quel que soit l'événement — jamais les détails ni les stats.
+  queryClient.invalidateQueries({
+    predicate: (query) => query.queryKey[2] === 'inscriptions',
+  });
+}
+
+/**
  * Opens a single WebSocket connection to the Django Channels notifications
  * consumer for the authenticated user. On message:
  *   - invalidates the notifications + unread-count queries (badge & list)
@@ -116,18 +160,40 @@ export function useNotificationSocket() {
       };
 
       socket.onmessage = (event) => {
-        let payload: AppNotification | null = null;
+        let brut: unknown = null;
         try {
-          payload = JSON.parse(event.data) as AppNotification;
+          brut = JSON.parse(event.data);
         } catch {
           return;
         }
-        if (!payload) return;
+        if (!brut || typeof brut !== 'object') return;
+
+        // La socket transporte désormais deux natures de messages. Sans ce
+        // routage, chaque étape de génération produirait une bulle de
+        // notification VIDE — `title` et `message` étant absents du payload de
+        // progression.
+        if ((brut as { type?: string }).type === 'report_progress') {
+          const progression = brut as ReportProgress;
+          useReportProgressStore.getState().publier(progression);
+          // Génération terminée (ou échouée) : rafraîchir pour récupérer le
+          // contenu et les fichiers. C'est ce qui remplace le sondage à 3 s.
+          if (progression.status !== 'running') {
+            queryClient.invalidateQueries({
+              queryKey: ['ai-reports', 'detail', progression.report_id],
+            });
+            queryClient.invalidateQueries({ queryKey: ['ai-reports', 'list'] });
+          }
+          return;
+        }
+
+        const payload = brut as AppNotification;
 
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
         queryClient.invalidateQueries({
           queryKey: ['notifications', 'unread-count'],
         });
+
+        invaliderInscriptions(queryClient, payload);
 
         useToastStore.getState().addNotification({
           type: 'info',

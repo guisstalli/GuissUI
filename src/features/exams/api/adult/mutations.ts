@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { useDicteeRelecturePayload } from '@/components/ui/dictation/use-dictee-relecture-payload';
 import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
+import { avecRelecture } from '@/lib/dictee/champs';
 import { MutationConfig } from '@/lib/react-query';
 
 import type { ExamenAdultDetailApi } from '../../types/api-schemas';
@@ -14,6 +16,7 @@ import type {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
 } from '../../utils/form-to-api-mappers';
+import { extraireMesuresManquantes } from '../../utils/mesures-non-faites';
 
 import {
   getAdultExamsQueryOptions,
@@ -34,6 +37,10 @@ export const createAdultExam = (
   return api.post<ExamenAdultDetailApi>(
     '/depistage/examens/adultes/create/',
     data,
+    // Le 409 « examen déjà ouvert aujourd'hui » est un résultat métier : la
+    // fenêtre de création le traduit en bandeau de reprise. Le toast
+    // automatique du client API s'y ajoutait et faisait croire à une panne.
+    { silentStatusCodes: [409] },
   );
 };
 
@@ -65,11 +72,17 @@ export const useCreateAdultExam = ({
       });
       onSuccess?.(data, ...args);
     },
-    onError: () => {
+    onError: (error) => {
+      // Un écran sans bandeau de reprise garde le message du serveur, qui dit
+      // quoi faire, plutôt qu'un « impossible » générique.
+      const conflit = (error as { status?: number }).status === 409;
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: "Impossible de créer l'examen.",
+        message:
+          conflit && error.message
+            ? error.message
+            : "Impossible de créer l'examen.",
       });
     },
     ...restConfig,
@@ -166,13 +179,15 @@ type UseAddClinicalDataOptions = {
 export const useAddClinicalData = ({
   mutationConfig = {},
 }: UseAddClinicalDataOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: addClinicalData,
+    mutationFn: ({ id, data }) =>
+      addClinicalData({ id, data: avecRelecture(data, relecture) }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getAdultExamQueryOptions(variables.id).queryKey,
@@ -227,13 +242,15 @@ type UseUpdateSectionOptions = {
 export const useUpdateSection = ({
   mutationConfig = {},
 }: UseUpdateSectionOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: updateSection,
+    mutationFn: ({ id, data }) =>
+      updateSection({ id, data: avecRelecture(data, relecture) }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getAdultExamQueryOptions(variables.id).queryKey,
@@ -285,13 +302,18 @@ type UseCompleteAdultExamOptions = {
 export const useCompleteAdultExam = ({
   mutationConfig = {},
 }: UseCompleteAdultExamOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: completeAdultExam,
+    mutationFn: ({ id, data }) =>
+      completeAdultExam({
+        id,
+        data: avecRelecture(data ?? { mark_completed: true }, relecture),
+      }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getAdultExamQueryOptions(variables.id).queryKey,
@@ -309,7 +331,9 @@ export const useCompleteAdultExam = ({
       });
       onSuccess?.(data, variables, ...args);
     },
-    onError: () => {
+    onError: (error) => {
+      // Mesures exigées sans motif : le dialogue de motifs prend le relais.
+      if (extraireMesuresManquantes(error)) return;
       addNotification({
         type: 'error',
         title: 'Erreur',

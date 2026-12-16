@@ -1,7 +1,7 @@
 import { MapPin } from 'lucide-react';
 import Link from 'next/link';
 
-import { GuissIcon } from '@/components/ui/logo/guiss-logo';
+import { UniversiteLogo } from '@/components/ui/logo/universite-logo';
 
 export function PublicFooter() {
   const year = new Date().getFullYear();
@@ -13,7 +13,7 @@ export function PublicFooter() {
           {/* Brand */}
           <div>
             <div className="mb-5 flex items-center gap-3">
-              <GuissIcon className="size-11 shrink-0" />
+              <UniversiteLogo className="size-11 shrink-0" size={44} />
               <div className="flex flex-col leading-none">
                 <span className="text-base font-extrabold tracking-wider text-slate-900">
                   GUISS
@@ -24,7 +24,7 @@ export function PublicFooter() {
               </div>
             </div>
             <p className="mb-5 max-w-xs text-sm leading-relaxed text-slate-600">
-              Service de dépistage ophtalmologique du le centre vision Madoune
+              Service de dépistage ophtalmologique du centre vision Madoune
               Robert Ndiaye - UFR Santé Université Iba Der Thiam de Thies.
               <br />
               Des consultations accessibles à tous, gratuitement.
@@ -67,16 +67,9 @@ export function PublicFooter() {
             </h3>
             <p className="mb-4 text-sm leading-relaxed text-slate-600">
               Initiative portée par le service de dépistage ophtalmologique du
-              le centre vision Madoune Robert Ndiaye - UFR Santé Université Iba
-              Der Thiam de Thies dans le cadre du programme national de santé
+              centre de vision Madoune Robert Ndiaye - UFR Santé Université Iba
+              Der Thiam de Thies dans le cadre de leur programme de santé
               visuelle.
-            </p>
-            <p className="text-sm text-slate-500">
-              Consultations{' '}
-              <span className="font-semibold text-emerald-600">
-                100% gratuites
-              </span>{' '}
-              · Sans compte requis
             </p>
           </div>
         </div>
@@ -89,13 +82,13 @@ export function PublicFooter() {
           </p>
           <div className="flex gap-5">
             <Link
-              href="/evenements"
+              href="/public/evenements"
               className="transition-colors hover:text-slate-900"
             >
               Événements
             </Link>
             <Link
-              href="/rendez-vous"
+              href="/public/rendez-vous"
               className="transition-colors hover:text-slate-900"
             >
               Rendez-vous
