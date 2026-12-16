@@ -155,8 +155,8 @@ const refraction: AnalyticsRefraction = {
     eqs_mean_hypermetropes: 1.42,
     anisometropia_count: 235,
     anisometropia_evaluable: 2265,
-    astigmatism_count: 1816,
-    astigmatism_evaluable: 5001,
+    astigmatism_eyes_n: 1816,
+    astigmatism_eyes_evaluable: 5001,
     sample_size: 4771,
   },
   severity: {
