@@ -37,7 +37,7 @@ export const Effectif = ({
     <span className={cn('text-xs text-muted-foreground', className)}>
       ({texte})
       {total < SMALL_SAMPLE_THRESHOLD && (
-        <span className="ml-1 font-medium text-amber-600 dark:text-amber-400">
+        <span className="ml-1 font-medium text-amber-700 dark:text-amber-400">
           effectif faible
         </span>
       )}
