@@ -26,6 +26,8 @@ import {
   STADES_BASSE_VISION,
 } from '../../types/schemas';
 
+import { AcuityAlerts } from './acuity-alerts';
+
 const PARINAUD_VALUES = [
   '1.5',
   '2',
@@ -281,6 +283,8 @@ export function VisualAcuityForm({ namePrefix = '' }: VisualAcuityFormProps) {
         fieldPrefix="avsc"
       />
       <AcuiteGroup title="Avec Lunettes" prefix={prefix} fieldPrefix="avac" />
+
+      <AcuityAlerts prefix={prefix} />
 
       {/* CHAMPS AVEC CORRECTION CONDITIONNELS */}
       {correction && (
