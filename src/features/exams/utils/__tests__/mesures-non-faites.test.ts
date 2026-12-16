@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  estBiomicroscopieParOeil,
   extraireMesuresManquantes,
   MESURES_LABELS,
   MOTIF_DOSSIER_PAPIER,
+  MOTIFS_BIOMICROSCOPIE,
 } from '../mesures-non-faites';
 
 describe('extraireMesuresManquantes', () => {
@@ -38,7 +40,21 @@ describe('extraireMesuresManquantes', () => {
     expect(MOTIF_DOSSIER_PAPIER).toBe('Non disponible sur le dossier papier');
   });
 
-  it('nomme les dix mesures du protocole', () => {
-    expect(Object.keys(MESURES_LABELS)).toHaveLength(10);
+  it('nomme les dix mesures du protocole et les deux yeux de la biomicroscopie', () => {
+    const codes = Object.keys(MESURES_LABELS);
+    expect(codes).toHaveLength(12);
+    expect(codes).toEqual(
+      expect.arrayContaining(['biomicroscopie_od', 'biomicroscopie_og']),
+    );
+  });
+
+  it('PRE-1 : trois motifs pour un œil non fait, dont le libellé stable du papier', () => {
+    expect(MOTIFS_BIOMICROSCOPIE.map((m) => m.libelle)).toEqual([
+      'Non examinable',
+      'Prothèse',
+      MOTIF_DOSSIER_PAPIER,
+    ]);
+    expect(estBiomicroscopieParOeil('biomicroscopie_od')).toBe(true);
+    expect(estBiomicroscopieParOeil('biomicroscopie')).toBe(false);
   });
 });

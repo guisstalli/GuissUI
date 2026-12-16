@@ -17,6 +17,11 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePersistentLocalTabState } from '@/hooks/use-persistent-tab-state';
 
+import {
+  RETINOSCOPIE_SPHERE_MAX,
+  RETINOSCOPIE_SPHERE_MIN,
+} from '../../utils/retinoscopie-bornes';
+
 interface RefractionFormProps {
   namePrefix?: string;
   /**
@@ -346,8 +351,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-30"
-                    max="30"
+                    min={RETINOSCOPIE_SPHERE_MIN}
+                    max={RETINOSCOPIE_SPHERE_MAX}
                     placeholder="Focale H"
                     {...field}
                     value={field.value ?? ''}
@@ -430,8 +435,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-30"
-                    max="30"
+                    min={RETINOSCOPIE_SPHERE_MIN}
+                    max={RETINOSCOPIE_SPHERE_MAX}
                     placeholder="Focale H"
                     {...field}
                     value={field.value ?? ''}

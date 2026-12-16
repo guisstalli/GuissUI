@@ -84,7 +84,10 @@ import {
   mapPerimetryApiToForm,
   mapConclusionApiToForm,
 } from '@/features/exams/utils/api-to-form-mappers';
-import { hasFilledConclusion } from '@/features/exams/utils/conclusion-status';
+import {
+  conclusionEstAValider,
+  hasFilledConclusion,
+} from '@/features/exams/utils/conclusion-status';
 import { setSectionValues } from '@/features/exams/utils/form-hydration';
 import {
   mapTechnicalFormToApi,
@@ -699,6 +702,9 @@ function AdultExamPageInner() {
         // Attachments
         clinicalExamId={clinicalExamId}
         dicteeNonRelue={examData?.dictee_non_relue}
+        conclusionAValider={conclusionEstAValider(
+          examData?.clinical_examen?.conclusion,
+        )}
         onUploaded={handleAttachmentUploaded}
       />
       {mesuresManquantes && (
@@ -747,6 +753,8 @@ interface AdultExamContentProps {
   clinicalExamId?: number;
   /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
   dicteeNonRelue?: readonly string[];
+  /** PRE-8 : conclusion préparée par la saisie, en attente d'un médecin. */
+  conclusionAValider?: boolean;
   onUploaded?: () => void;
 }
 
@@ -779,6 +787,7 @@ function AdultExamContent(props: AdultExamContentProps) {
     isUncompleting,
     clinicalExamId,
     dicteeNonRelue,
+    conclusionAValider,
     onUploaded,
   } = props;
 
@@ -888,6 +897,7 @@ function AdultExamContent(props: AdultExamContentProps) {
                     isDownloadingConclusion={isDownloadingConclusion}
                     downloadReport={downloadReport}
                     downloadConclusion={downloadConclusion}
+                    conclusionAValider={conclusionAValider}
                     canGenerateOrdonnance={canGenerateOrdonnance}
                     medicamentOrdonnance={medicamentOrdonnance}
                     optiqueOrdonnance={optiqueOrdonnance}
@@ -1019,6 +1029,7 @@ function AdultExamContent(props: AdultExamContentProps) {
                         handleSaveSection={handleSaveSection}
                         isSaving={isSaving}
                         isDriver={patient.hasDriver}
+                        conclusionAValider={conclusionAValider}
                       />
                     )}
                   </FormProvider>

@@ -166,6 +166,52 @@ describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
     ).toBe(false);
   });
 
+  describe('bornes de la sphère de rétinoscopie (PRE-3)', () => {
+    const champs = [
+      'retino_od_sphere',
+      'retino_og_sphere',
+      'cyclo_od_sphere',
+      'cyclo_og_sphere',
+    ] as const;
+
+    it.each(champs)('%s accepte -20 et +15', (champ) => {
+      for (const valeur of [-20, 15]) {
+        expect(
+          RefractionSchema.safeParse({ correction: false, [champ]: valeur })
+            .success,
+        ).toBe(true);
+      }
+    });
+
+    it.each(champs)('%s refuse -20,25 et +15,25 avec un message', (champ) => {
+      for (const valeur of [-20.25, 15.25, -30, 30]) {
+        const r = RefractionSchema.safeParse({
+          correction: false,
+          [champ]: valeur,
+        });
+        expect(r.success).toBe(false);
+        if (!r.success) {
+          expect(r.error.issues[0]?.message).toMatch(/entre -20 et \+15/);
+        }
+      }
+    });
+
+    it('la sphère prescrite reste bornée à ±30 D', () => {
+      expect(
+        RefractionSchema.safeParse({ correction: false, od_sphere: -30 })
+          .success,
+      ).toBe(true);
+      expect(
+        RefractionSchema.safeParse({ correction: false, od_sphere: 30 })
+          .success,
+      ).toBe(true);
+      expect(
+        RefractionSchema.safeParse({ correction: false, od_sphere: 30.25 })
+          .success,
+      ).toBe(false);
+    });
+  });
+
   it.each([true, false, null])('accepte cycloplegie = %s', (valeur) => {
     expect(
       RefractionSchema.safeParse({ correction: false, cycloplegie: valeur })
@@ -902,6 +948,39 @@ describe('PlaintesSchema', () => {
     });
   });
 
+  describe('ptosis_type obligatoire (PRE-2)', () => {
+    it('échoue si ptosis=true sans type', () => {
+      const r = PlaintesSchema.safeParse({
+        ...baseValid,
+        ptosis: true,
+        ptosis_eye: 'og',
+        ptosis_type: null,
+      });
+      expect(r.success).toBe(false);
+      if (!r.success) {
+        expect(r.error.issues.map((e) => e.path.join('.'))).toContain(
+          'ptosis_type',
+        );
+      }
+    });
+
+    it.each(['leger', 'modere', 'severe'])('passe avec le type %s', (type) => {
+      const r = PlaintesSchema.safeParse({
+        ...baseValid,
+        ptosis: true,
+        ptosis_eye: 'og',
+        ptosis_type: type,
+      });
+      expect(r.success).toBe(true);
+    });
+
+    it('passe sans type quand il n y a pas de ptosis', () => {
+      expect(
+        PlaintesSchema.safeParse({ ...baseValid, ptosis: false }).success,
+      ).toBe(true);
+    });
+  });
+
   describe('ptosis_eye conditionnel', () => {
     it('échoue si ptosis=true et ptosis_eye absent', () => {
       // Arrange
@@ -920,7 +999,12 @@ describe('PlaintesSchema', () => {
 
     it('passe si ptosis=true et ptosis_eye renseigné', () => {
       // Arrange
-      const data = { ...baseValid, ptosis: true, ptosis_eye: 'og' };
+      const data = {
+        ...baseValid,
+        ptosis: true,
+        ptosis_eye: 'og',
+        ptosis_type: 'leger',
+      };
 
       // Act
       const result = PlaintesSchema.safeParse(data);

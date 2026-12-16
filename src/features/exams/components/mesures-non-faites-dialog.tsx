@@ -16,8 +16,10 @@ import { Input } from '@/components/ui/form/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/form/radio-group';
 
 import {
+  estBiomicroscopieParOeil,
   MESURES_LABELS,
   MOTIF_DOSSIER_PAPIER,
+  MOTIFS_BIOMICROSCOPIE,
   type MesuresNonFaites,
 } from '../utils/mesures-non-faites';
 
@@ -29,10 +31,14 @@ interface MesuresNonFaitesDialogProps {
   onCancel: () => void;
 }
 
-type Choix = { type: 'papier' } | { type: 'autre'; texte: string };
+type Choix =
+  | { type: 'papier' }
+  | { type: 'autre'; texte: string }
+  | { type: 'liste'; libelle: string };
 
 function motifDe(choix: Choix | undefined): string {
   if (!choix) return '';
+  if (choix.type === 'liste') return choix.libelle;
   return choix.type === 'papier' ? MOTIF_DOSSIER_PAPIER : choix.texte.trim();
 }
 
@@ -68,6 +74,43 @@ export function MesuresNonFaitesDialog({
           {mesures.map((mesure) => {
             const libelle = MESURES_LABELS[mesure] ?? mesure;
             const courant = choix[mesure];
+            if (estBiomicroscopieParOeil(mesure)) {
+              return (
+                <fieldset
+                  key={mesure}
+                  className="space-y-2 rounded-md border border-border p-3"
+                >
+                  <legend className="px-1 text-sm font-medium">
+                    {libelle}
+                  </legend>
+                  <RadioGroup
+                    aria-label={`Motif — ${libelle}`}
+                    value={courant?.type === 'liste' ? courant.libelle : ''}
+                    onValueChange={(valeur) =>
+                      setChoix((prev) => ({
+                        ...prev,
+                        [mesure]: { type: 'liste', libelle: valeur },
+                      }))
+                    }
+                  >
+                    {MOTIFS_BIOMICROSCOPIE.map((motif) => (
+                      <div key={motif.code} className="flex items-center gap-2">
+                        <RadioGroupItem
+                          value={motif.libelle}
+                          id={`${mesure}-${motif.code}`}
+                        />
+                        <label
+                          htmlFor={`${mesure}-${motif.code}`}
+                          className="text-sm"
+                        >
+                          {motif.libelle}
+                        </label>
+                      </div>
+                    ))}
+                  </RadioGroup>
+                </fieldset>
+              );
+            }
             return (
               <fieldset
                 key={mesure}

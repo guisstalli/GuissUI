@@ -73,7 +73,10 @@ import {
   mapVisualAcuityApiToForm,
   mapVisionBinoculaireApiToForm,
 } from '@/features/exams/utils/api-to-form-mappers';
-import { hasFilledConclusion } from '@/features/exams/utils/conclusion-status';
+import {
+  conclusionEstAValider,
+  hasFilledConclusion,
+} from '@/features/exams/utils/conclusion-status';
 import { setSectionValues } from '@/features/exams/utils/form-hydration';
 import {
   mapBiomicroscopyAnteriorFormToApi,
@@ -807,6 +810,9 @@ function ChildExamPageInner() {
         isSaving={isSaving}
         clinicalExamId={clinicalExamId}
         dicteeNonRelue={examData?.dictee_non_relue}
+        conclusionAValider={conclusionEstAValider(
+          examData?.clinical_examen?.conclusion,
+        )}
         simplifiedClinicalExam={simplifiedClinicalExam}
         onToggleSimplifiedClinicalExam={handleToggleSimplifiedClinicalExam}
         isComplete={isComplete}
@@ -864,6 +870,8 @@ interface ChildExamContentProps {
   clinicalExamId?: number;
   /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
   dicteeNonRelue?: readonly string[];
+  /** PRE-8 : conclusion préparée par la saisie, en attente d'un médecin. */
+  conclusionAValider?: boolean;
   simplifiedClinicalExam: boolean;
   onToggleSimplifiedClinicalExam: (enabled: boolean) => void;
   isComplete: boolean;
@@ -899,6 +907,7 @@ function ChildExamContent(props: ChildExamContentProps) {
     isSaving,
     clinicalExamId,
     dicteeNonRelue,
+    conclusionAValider,
     simplifiedClinicalExam,
     onToggleSimplifiedClinicalExam,
     isComplete,
@@ -1030,6 +1039,7 @@ function ChildExamContent(props: ChildExamContentProps) {
                     downloadReport={downloadReport}
                     isDownloadingConclusion={isDownloadingConclusion}
                     downloadConclusion={downloadConclusion}
+                    conclusionAValider={conclusionAValider}
                     canGenerateOrdonnance={canGenerateOrdonnance}
                     medicamentOrdonnance={medicamentOrdonnance}
                     optiqueOrdonnance={optiqueOrdonnance}
@@ -1141,6 +1151,7 @@ function ChildExamContent(props: ChildExamContentProps) {
                         examId={examId}
                         isSaving={isSaving}
                         onRequestSave={() => setShowSaveDialog(true)}
+                        conclusionAValider={conclusionAValider}
                       />
                     )}
                   </fieldset>

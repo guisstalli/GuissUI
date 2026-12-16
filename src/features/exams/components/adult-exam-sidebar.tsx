@@ -50,6 +50,8 @@ interface AdultExamSidebarProps {
   isDownloadingConclusion: boolean;
   downloadReport: (id: number) => void;
   downloadConclusion: (id: number) => void;
+  /** PRE-8 : conclusion préparée, non validée : aucun certificat ne sort. */
+  conclusionAValider?: boolean;
   // Ordonnances
   canGenerateOrdonnance: boolean;
   medicamentOrdonnance?: AdultExamSidebarOrdonnance | null;
@@ -82,6 +84,7 @@ export function AdultExamSidebar({
   isDownloadingConclusion,
   downloadReport,
   downloadConclusion,
+  conclusionAValider = false,
   canGenerateOrdonnance,
   medicamentOrdonnance,
   optiqueOrdonnance,
@@ -233,7 +236,12 @@ export function AdultExamSidebar({
             variant="outline"
             size="sm"
             className="w-full"
-            disabled={isDownloadingConclusion}
+            disabled={isDownloadingConclusion || conclusionAValider}
+            title={
+              conclusionAValider
+                ? 'Disponible après validation par un médecin'
+                : undefined
+            }
             onClick={() => downloadConclusion(Number(examId))}
           >
             {isDownloadingConclusion ? (
@@ -259,11 +267,13 @@ export function AdultExamSidebar({
             {/* Meme mecanique de lien, document different : le
                 praticien partage souvent la seule conclusion, sans le
                 detail des mesures. */}
-            <ShareRecordDialog
-              examType="adulte"
-              examId={Number(examId)}
-              document="conclusion"
-            />
+            {!conclusionAValider && (
+              <ShareRecordDialog
+                examType="adulte"
+                examId={Number(examId)}
+                document="conclusion"
+              />
+            )}
           </div>
         </Can>
       )}

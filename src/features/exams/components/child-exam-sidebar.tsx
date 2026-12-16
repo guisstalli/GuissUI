@@ -67,6 +67,8 @@ interface ChildExamSidebarProps {
   downloadReport: (id: number) => void;
   isDownloadingConclusion: boolean;
   downloadConclusion: (id: number) => void;
+  /** PRE-8 : conclusion préparée, non validée : aucun certificat ne sort. */
+  conclusionAValider?: boolean;
   canGenerateOrdonnance: boolean;
   medicamentOrdonnance?: OrdonnanceListItem;
   optiqueOrdonnance?: OrdonnanceListItem;
@@ -98,6 +100,7 @@ export function ChildExamSidebar({
   downloadReport,
   isDownloadingConclusion,
   downloadConclusion,
+  conclusionAValider = false,
   canGenerateOrdonnance,
   medicamentOrdonnance,
   optiqueOrdonnance,
@@ -253,7 +256,12 @@ export function ChildExamSidebar({
             variant="outline"
             size="sm"
             className="w-full"
-            disabled={isDownloadingConclusion}
+            disabled={isDownloadingConclusion || conclusionAValider}
+            title={
+              conclusionAValider
+                ? 'Disponible après validation par un médecin'
+                : undefined
+            }
             onClick={() => downloadConclusion(Number(examId))}
           >
             {isDownloadingConclusion ? (
@@ -279,11 +287,13 @@ export function ChildExamSidebar({
             {/* Meme mecanique de lien, document different : le
                 praticien partage souvent la seule conclusion, sans le
                 detail des mesures. */}
-            <ShareRecordDialog
-              examType="enfant"
-              examId={Number(examId)}
-              document="conclusion"
-            />
+            {!conclusionAValider && (
+              <ShareRecordDialog
+                examType="enfant"
+                examId={Number(examId)}
+                document="conclusion"
+              />
+            )}
           </div>
         </Can>
       )}

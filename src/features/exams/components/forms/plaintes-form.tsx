@@ -177,7 +177,9 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
               <FormItem className="ml-4">
                 <FormLabel>
                   {name === 'ptosis' ? (
-                    'Type de ptosis (facultatif)'
+                    <>
+                      Type de ptosis <span className="text-destructive">*</span>
+                    </>
                   ) : (
                     <>
                       Type <span className="text-destructive">*</span>
@@ -210,15 +212,6 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
                     ))}
                   </SelectContent>
                 </Select>
-                {name === 'ptosis' && field.value && (
-                  <button
-                    type="button"
-                    className="text-xs text-muted-foreground underline"
-                    onClick={() => field.onChange(null)}
-                  >
-                    Effacer le type
-                  </button>
-                )}
                 <FormMessage />
               </FormItem>
             )}

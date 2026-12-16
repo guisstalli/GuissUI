@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 import { DICTEE_CHAMPS } from '@/lib/dictee/champs';
 
+import {
+  MESSAGE_BORNES_RETINOSCOPIE,
+  RETINOSCOPIE_SPHERE_MAX,
+  RETINOSCOPIE_SPHERE_MIN,
+} from '../utils/retinoscopie-bornes';
+
 /** Marque de relecture d'une dictée (D19), commune aux corps d'enregistrement d'examen. */
 const DicteeRelecturePayloadShape = {
   dictee_non_relue: z.array(z.enum(DICTEE_CHAMPS)).optional(),
@@ -464,7 +470,12 @@ export const RefractionSchema = z
       .optional()
       .nullable(),
     // Retinoscopy Standard OD - Focale H, Focale V, Axe H
-    retino_od_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
+    retino_od_sphere: z.coerce
+      .number()
+      .min(RETINOSCOPIE_SPHERE_MIN, MESSAGE_BORNES_RETINOSCOPIE)
+      .max(RETINOSCOPIE_SPHERE_MAX, MESSAGE_BORNES_RETINOSCOPIE)
+      .optional()
+      .nullable(), // Focale Horizontale
     retino_od_cylinder: z.coerce
       .number()
       .min(-10)
@@ -473,7 +484,12 @@ export const RefractionSchema = z
       .nullable(), // Focale Verticale
     retino_od_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Standard OG - Focale H, Focale V, Axe H
-    retino_og_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
+    retino_og_sphere: z.coerce
+      .number()
+      .min(RETINOSCOPIE_SPHERE_MIN, MESSAGE_BORNES_RETINOSCOPIE)
+      .max(RETINOSCOPIE_SPHERE_MAX, MESSAGE_BORNES_RETINOSCOPIE)
+      .optional()
+      .nullable(), // Focale Horizontale
     retino_og_cylinder: z.coerce
       .number()
       .min(-10)
@@ -482,11 +498,21 @@ export const RefractionSchema = z
       .nullable(), // Focale Verticale
     retino_og_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Cycloplegic OD - Focale H, Focale V, Axe H
-    cyclo_od_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
+    cyclo_od_sphere: z.coerce
+      .number()
+      .min(RETINOSCOPIE_SPHERE_MIN, MESSAGE_BORNES_RETINOSCOPIE)
+      .max(RETINOSCOPIE_SPHERE_MAX, MESSAGE_BORNES_RETINOSCOPIE)
+      .optional()
+      .nullable(), // Focale Horizontale
     cyclo_od_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(), // Focale Verticale
     cyclo_od_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Retinoscopy Cycloplegic OG - Focale H, Focale V, Axe H
-    cyclo_og_sphere: z.coerce.number().min(-30).max(30).optional().nullable(), // Focale Horizontale
+    cyclo_og_sphere: z.coerce
+      .number()
+      .min(RETINOSCOPIE_SPHERE_MIN, MESSAGE_BORNES_RETINOSCOPIE)
+      .max(RETINOSCOPIE_SPHERE_MAX, MESSAGE_BORNES_RETINOSCOPIE)
+      .optional()
+      .nullable(), // Focale Horizontale
     cyclo_og_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(), // Focale Verticale
     cyclo_og_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Addition (vision de près)
@@ -796,6 +822,19 @@ export const PlaintesSchema = z
     {
       message: "Veuillez préciser l'œil concerné",
       path: ['ptosis_eye'],
+    },
+  )
+  .refine(
+    (data) => {
+      // PRE-2 : le degré (léger / modéré / sévère) est exigé avec tout ptosis.
+      if (data.ptosis) {
+        return !!data.ptosis_type;
+      }
+      return true;
+    },
+    {
+      message: 'Veuillez préciser le type de ptosis (léger, modéré ou sévère)',
+      path: ['ptosis_type'],
     },
   );
 

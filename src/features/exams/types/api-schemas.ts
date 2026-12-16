@@ -229,6 +229,13 @@ export const ConclusionApiSchema = z.object({
   traitement: z.string().nullable().optional(),
   observation: z.string().nullable().optional(),
   diagnostic_cim_11: z.array(z.string()).nullable().optional(),
+  /**
+   * PRE-8 : une conclusion écrite par l'agent de saisie est « préparée » :
+   * `a_valider` tant qu'aucun médecin ne l'a validée, `validee` ensuite. Champ
+   * posé par le serveur ; absent = rien à valider (conclusion d'un médecin ou
+   * antérieure à cette règle, que l'API classe alors « à viser »).
+   */
+  statut_validation: z.enum(['a_valider', 'validee']).nullable().optional(),
   created: z.string().optional(),
   modified: z.string().optional(),
 });
