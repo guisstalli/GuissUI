@@ -28,6 +28,8 @@ describe('ConclusionValidationBandeau', () => {
         /La conclusion ou une mesure a été modifiée depuis votre validation/,
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/^Une mesure a été modifiée/)).toBeNull();
+    expect(
+      screen.queryByText(/^Une mesure a été modifiée/),
+    ).not.toBeInTheDocument();
   });
 });
