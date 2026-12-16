@@ -5,12 +5,17 @@ type MoyenneLogmarProps = {
   zeros?: number;
   /** Moyenne des dixièmes, affichée si l'API ne renvoie pas encore le LogMAR. */
   repli?: number | null;
+  /** « œil » (défaut) ou « examen » quand l'acuité est comptée au meilleur œil. */
+  unit?: 'œil' | 'examen';
 };
+
+const PLURIEL = { œil: 'yeux', examen: 'examens' } as const;
 
 /**
  * Moyenne d'acuité en LogMAR, ramenée en dixièmes (C17) : la moyenne des
- * dixièmes écrase les basses acuités. Une acuité de 0 y vaut 1,9 par
- * convention ; leur nombre est affiché à côté.
+ * dixièmes écrase les basses acuités. Une acuité de 0 y prend la valeur
+ * des paramètres cliniques (administrable, modifiable) ; leur nombre est affiché
+ * à côté, sans valeur codée en dur ici.
  */
 export const MoyenneLogmar = ({
   titre,
@@ -18,6 +23,7 @@ export const MoyenneLogmar = ({
   logmar,
   zeros,
   repli,
+  unit = 'œil',
 }: MoyenneLogmarProps) => {
   const valeur =
     decimal != null
@@ -36,7 +42,7 @@ export const MoyenneLogmar = ({
         <p className="text-xs text-muted-foreground">
           LogMAR moyen {logmar.toFixed(2)}
           {zeros
-            ? ` · ${zeros} ${zeros > 1 ? 'yeux' : 'œil'} à 0 (compté 1,9)`
+            ? ` · ${zeros} ${zeros > 1 ? PLURIEL[unit] : unit} à 0 (traité selon les paramètres cliniques)`
             : ''}
         </p>
       )}
