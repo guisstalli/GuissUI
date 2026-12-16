@@ -1,6 +1,6 @@
 'use client';
 
-import { RefreshCw, Scale } from 'lucide-react';
+import { Flag, RefreshCw, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -13,6 +13,7 @@ import { useQualite } from '@/features/qualite/api/get-qualite';
 import { CarteAnomalie } from '@/features/qualite/components/carte-anomalie';
 import { CourbeTendance } from '@/features/qualite/components/courbe-tendance';
 import { HistoriqueNettoyages } from '@/features/qualite/components/historique-nettoyages';
+import { PanneauLieux } from '@/features/qualite/components/panneau-lieux';
 import { PanneauNettoyage } from '@/features/qualite/components/panneau-nettoyage';
 import { TableauDoublons } from '@/features/qualite/components/tableau-doublons';
 import {
@@ -20,6 +21,7 @@ import {
   type FiltresQualite,
   type RegleQualite,
 } from '@/features/qualite/types/types';
+import { DialogueSignaler } from '@/features/signalements/components/dialogue-signaler';
 import {
   CAPABILITY,
   hasCapability,
@@ -74,6 +76,13 @@ export default function QualiteDonneesPage() {
   // proposer une action que le serveur refusera n'aide personne.
   const { data: capacites } = useMyCapabilities();
   const peutArbitrer = hasCapability(capacites, CAPABILITY.QUALITY_ARBITRATE);
+  // Même règle que le serveur (CanCleanData) : l'agent de saisie consulte la
+  // qualité mais ne supprime pas d'examens.
+  const peutNettoyer = hasCapability(capacites, CAPABILITY.QUALITY_CLEAN);
+  // « Signaler à… » : prévenir un profil d'un examen à corriger. Le serveur
+  // limite l'agent de saisie à ses propres examens.
+  const peutSignaler = hasCapability(capacites, CAPABILITY.QUALITY_SIGNAL);
+  const [signalementOuvert, setSignalementOuvert] = useState(false);
   const { data, isLoading, isError, refetch, isFetching } = useQualite(filtres);
 
   const critiques =
@@ -149,6 +158,23 @@ export default function QualiteDonneesPage() {
                 </Link>
               </Button>
             )}
+            {peutSignaler && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSignalementOuvert(true)}
+                >
+                  <Flag className="mr-1.5 size-3.5" />
+                  Signaler à…
+                </Button>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href={paths.signalements.getHref()}>
+                    Mes signalements
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -191,11 +217,27 @@ export default function QualiteDonneesPage() {
           </div>
         )}
 
+        {peutSignaler && (
+          <DialogueSignaler
+            open={signalementOuvert}
+            onOpenChange={setSignalementOuvert}
+            constats={(data ?? []).map((r) => ({
+              code: r.code,
+              libelle: r.libelle,
+            }))}
+          />
+        )}
+
         <CourbeTendance dateDebut={dateDebut} dateFin={dateFin} />
 
         {/* Voir une anomalie sans pouvoir agir dessus obligeait à ouvrir un
             terminal sur le serveur. */}
-        <PanneauNettoyage />
+        {peutNettoyer && <PanneauNettoyage />}
+
+        {/* Le lieu manquait sur le patient : on voyait l'anomalie « Patient
+            rattaché à aucun lieu » sans pouvoir la corriger autrement qu'en
+            base. */}
+        {peutNettoyer && <PanneauLieux />}
 
         <div className="space-y-3 pt-2">
           <div>
@@ -205,7 +247,7 @@ export default function QualiteDonneesPage() {
               de quoi la défaire.
             </p>
           </div>
-          <HistoriqueNettoyages />
+          <HistoriqueNettoyages peutRestaurer={peutNettoyer} />
         </div>
 
         <div className="space-y-3 pt-2">

@@ -8,7 +8,25 @@ import {
 import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
 
-import type { NettoyageRun, PlanNettoyage } from '../types/types';
+import type {
+  NettoyageRun,
+  OperationNettoyage,
+  PlanNettoyage,
+} from '../types/types';
+
+/** Journée + nature de l'opération : l'écran pilote désormais les deux. */
+export type DemandeNettoyage = {
+  jour: string;
+  operation: OperationNettoyage;
+};
+
+/**
+ * Refus métier du nettoyage (journée vide, archive introuvable, déjà restauré).
+ * Chaque hook affiche son propre toast avec le message du serveur : le toast
+ * automatique du client API s'y ajoutait (« Non trouvé » + « Restauration
+ * impossible » pour la même erreur, staging 17/09/2026).
+ */
+const REFUS_METIER = { silentStatusCodes: [400, 404, 409] };
 
 /**
  * Simulation : n'écrit rien, annonce ce qui serait supprimé.
@@ -16,8 +34,15 @@ import type { NettoyageRun, PlanNettoyage } from '../types/types';
  * C'est ce que l'écran affiche avant de demander confirmation. Confirmer une
  * suppression sans en connaître la portée n'est pas une confirmation.
  */
-export const simulerNettoyage = (jour: string): Promise<PlanNettoyage> =>
-  api.post<PlanNettoyage>('/analytics/qualite/nettoyage/simulation/', { jour });
+export const simulerNettoyage = ({
+  jour,
+  operation,
+}: DemandeNettoyage): Promise<PlanNettoyage> =>
+  api.post<PlanNettoyage>(
+    '/analytics/qualite/nettoyage/simulation/',
+    { jour, operation },
+    REFUS_METIER,
+  );
 
 export const useSimulerNettoyage = () => {
   const { addNotification } = useNotifications();
@@ -34,8 +59,15 @@ export const useSimulerNettoyage = () => {
   });
 };
 
-export const appliquerNettoyage = (jour: string): Promise<NettoyageRun> =>
-  api.post<NettoyageRun>('/analytics/qualite/nettoyage/', { jour });
+export const appliquerNettoyage = ({
+  jour,
+  operation,
+}: DemandeNettoyage): Promise<NettoyageRun> =>
+  api.post<NettoyageRun>(
+    '/analytics/qualite/nettoyage/',
+    { jour, operation },
+    REFUS_METIER,
+  );
 
 export const useAppliquerNettoyage = ({
   onSuccess,
@@ -51,9 +83,12 @@ export const useAppliquerNettoyage = ({
         type: 'success',
         title: 'Nettoyage effectué',
         message:
-          `${run.fusions} champ(s) fusionné(s), ${run.supprimes} examen(s) ` +
-          `archivé(s), ${run.arbitrages_crees} valeur(s) à arbitrer. ` +
-          'L’opération reste restaurable.',
+          run.operation === 'coquilles_enfant'
+            ? `${run.supprimes} examen(s) enfant vide(s) archivé(s) puis ` +
+              'supprimé(s). L’opération reste restaurable.'
+            : `${run.fusions} champ(s) fusionné(s), ${run.supprimes} examen(s) ` +
+              `archivé(s), ${run.arbitrages_crees} valeur(s) à arbitrer. ` +
+              'L’opération reste restaurable.',
       });
       onSuccess?.();
     },
@@ -84,6 +119,7 @@ export const restaurerNettoyage = (runId: number): Promise<NettoyageRun> =>
   api.post<NettoyageRun>(
     `/analytics/qualite/nettoyage/${runId}/restaurer/`,
     {},
+    REFUS_METIER,
   );
 
 export const useRestaurerNettoyage = () => {

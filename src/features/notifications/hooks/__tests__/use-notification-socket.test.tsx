@@ -47,7 +47,9 @@ describe('invaliderInscriptions', () => {
     expect(estPerimee(client, ['events', 1, 'inscriptions'])).toBe(true);
   });
 
-  it('épargne les statistiques et le détail du même événement', () => {
+  it("rafraîchit aussi les compteurs de l'événement, mais épargne son détail et la liste", () => {
+    // Les compteurs « Inscrits / Présents » sont affichés au-dessus de la
+    // liste : la ligne apparaissait en direct, le compteur restait figé.
     const client = new QueryClient();
     amorcer(client, ['events', 1, 'inscriptions']);
     amorcer(client, ['events', 1, 'stats']);
@@ -57,7 +59,7 @@ describe('invaliderInscriptions', () => {
     invaliderInscriptions(client, notification());
 
     expect(estPerimee(client, ['events', 1, 'inscriptions'])).toBe(true);
-    expect(estPerimee(client, ['events', 1, 'stats'])).toBe(false);
+    expect(estPerimee(client, ['events', 1, 'stats'])).toBe(true);
     expect(estPerimee(client, ['events', 1])).toBe(false);
     expect(estPerimee(client, ['events'])).toBe(false);
   });
@@ -71,6 +73,36 @@ describe('invaliderInscriptions', () => {
 
     expect(estPerimee(client, ['events', 1, 'inscriptions'])).toBe(true);
     expect(estPerimee(client, ['events', 2, 'inscriptions'])).toBe(false);
+  });
+
+  it('réagit au payload RÉEL du backend : catégorie « system » portant une inscription', () => {
+    // Le backend a toujours émis category « system » (défaut de
+    // notification_notify_staff) : filtrer sur « inscription » seul laissait
+    // la liste figée, alors que le toast s'affichait bien.
+    const client = new QueryClient();
+    amorcer(client, ['events', 1, 'inscriptions']);
+
+    invaliderInscriptions(
+      client,
+      notification({
+        category: 'system',
+        metadata: { inscription_id: 7, event_id: 1, event_slug: 'mairie' },
+      }),
+    );
+
+    expect(estPerimee(client, ['events', 1, 'inscriptions'])).toBe(true);
+  });
+
+  it('ignore une notification système sans rapport avec une inscription', () => {
+    const client = new QueryClient();
+    amorcer(client, ['events', 1, 'inscriptions']);
+
+    invaliderInscriptions(
+      client,
+      notification({ category: 'system', metadata: { event_id: 1 } }),
+    );
+
+    expect(estPerimee(client, ['events', 1, 'inscriptions'])).toBe(false);
   });
 
   it('ignore une notification qui ne concerne pas une inscription', () => {

@@ -83,21 +83,30 @@ function showBrowserNotification(notif: AppNotification) {
  * La notification temps réel arrivait bien, mais rien n'était invalidé : le
  * tableau ne bougeait qu'après un rechargement complet de la page.
  *
- * L'invalidation reste CHIRURGICALE : invalider `['events']` purgerait aussi le
- * détail de l'événement, ses statistiques et la liste des événements — trois
- * requêtes inutiles à chaque inscription.
+ * L'invalidation reste CHIRURGICALE : la liste et les compteurs de
+ * l'événement concerné, jamais `['events']` en bloc (détail et liste de tous
+ * les événements refaits à chaque inscription).
  */
 export function invaliderInscriptions(
   queryClient: QueryClient,
   payload: AppNotification,
 ): void {
-  if (payload.category !== 'inscription') return;
+  // Le backend émettait ces notifications en catégorie « system » : on se fie
+  // aussi à la présence d'une inscription dans les métadonnées, ce qui couvre
+  // les notifications déjà en base et un backend pas encore redéployé.
+  const concerneInscription =
+    payload.category === 'inscription' ||
+    typeof payload.metadata?.inscription_id === 'number';
+  if (!concerneInscription) return;
 
   const eventId = payload.metadata?.event_id;
   if (typeof eventId === 'number') {
     queryClient.invalidateQueries({
       queryKey: ['events', eventId, 'inscriptions'],
     });
+    // Les compteurs « Inscrits / Présents » sont sur la même page : sans eux,
+    // la ligne apparaissait mais le compteur restait à l'ancienne valeur.
+    queryClient.invalidateQueries({ queryKey: ['events', eventId, 'stats'] });
     return;
   }
 

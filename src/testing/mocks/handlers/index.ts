@@ -11,6 +11,7 @@ import { appointmentsHandlers } from './appointments';
 import { authHandlers } from './auth';
 import { billingHandlers } from './billing';
 import { dashboardHandlers } from './dashboard';
+import { dicteeHandlers } from './dictee';
 import { notificationsHandlers } from './notifications';
 import { usersHandlers } from './users';
 
@@ -24,6 +25,7 @@ export const handlers = [
   ...authHandlers,
   ...billingHandlers,
   ...dashboardHandlers,
+  ...dicteeHandlers,
   ...notificationsHandlers,
   ...usersHandlers,
   http.get(`${env.API_URL}/healthcheck`, async () => {

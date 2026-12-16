@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 
 import { ConclusionForm } from '@/features/exams/components/forms/conclusion-form';
 import { setSectionValues } from '@/features/exams/utils/form-hydration';
+import { QueryWrapper } from '@/testing/query-wrapper';
 import { rtlRender, screen } from '@/testing/test-utils';
 
 /**
@@ -46,9 +47,11 @@ function Hote({ valeurs }: { valeurs: string[] }) {
   }, [form, valeurs]);
 
   return (
-    <FormProvider {...form}>
-      <ConclusionForm namePrefix="conclusion" isDriver />
-    </FormProvider>
+    <QueryWrapper>
+      <FormProvider {...form}>
+        <ConclusionForm namePrefix="conclusion" isDriver />
+      </FormProvider>
+    </QueryWrapper>
   );
 }
 
