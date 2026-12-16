@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { optionalPhoneSchema } from '@/utils/phone';
 
+import { DriverAccidentsSchema } from './accidents';
+
 export const REGIONS = [
   'Dakar',
   'Thies',
@@ -51,7 +53,7 @@ export const DriverPatientSchema = z.object({
   is_adult: z.boolean(),
 });
 
-export const DriverSchema = z.object({
+export const DriverSchema = DriverAccidentsSchema.extend({
   id: z.number(),
   patient: DriverPatientSchema,
   numero_permis: z.string(),

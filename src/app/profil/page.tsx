@@ -15,6 +15,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs/tabs';
+import { ThemeSelect } from '@/components/ui/theme-select/theme-select';
 import { useGetMe } from '@/features/users/api/get-me';
 import { ChangeEmailForm } from '@/features/users/components/change-email-form';
 import { ChangePasswordForm } from '@/features/users/components/change-password-form';
@@ -80,6 +81,19 @@ export default function ProfilPage() {
               </CardHeader>
               <CardContent>
                 <ProfileInfoForm user={user} />
+              </CardContent>
+            </Card>
+
+            <Card className="mt-4">
+              <CardHeader>
+                <CardTitle>Apparence</CardTitle>
+                <CardDescription>
+                  Thème de l&apos;application sur cet appareil : suit le
+                  système, ou reste clair ou sombre
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ThemeSelect />
               </CardContent>
             </Card>
           </TabsContent>

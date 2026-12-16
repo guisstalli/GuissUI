@@ -33,6 +33,12 @@ vi.mock('@/components/ui/can', () => ({
 
 import { DataChatBubble } from '../data-chat-bubble';
 
+/** Réponse SSE du chat en streaming : un seul événement `done`. */
+const flux = (payload: Record<string, unknown>) =>
+  new HttpResponse(`event: done\ndata: ${JSON.stringify(payload)}\n\n`, {
+    headers: { 'Content-Type': 'text/event-stream' },
+  });
+
 const FILTRES = {
   date_start: '2026-01-01',
   date_end: '2026-06-30',
@@ -90,18 +96,21 @@ describe('Bulle de discussion des données', () => {
     const user = userEvent.setup();
     const envoyes: unknown[] = [];
     server.use(
-      http.post(`${env.API_URL}/ai-reports/chat/`, async ({ request }) => {
-        envoyes.push(await request.json());
-        return HttpResponse.json({
-          answer_markdown: 'Réponse.',
-          tools_used: ['get_overview'],
-          conversation_id: 42,
-          message_id: 7,
-          trajectory: [],
-          artifacts: [],
-          sources_display: [],
-        });
-      }),
+      http.post(
+        `${env.API_URL}/ai-reports/chat/stream/`,
+        async ({ request }) => {
+          envoyes.push(await request.json());
+          return flux({
+            answer_markdown: 'Réponse.',
+            tools_used: ['get_overview'],
+            conversation_id: 42,
+            message_id: 7,
+            trajectory: [],
+            artifacts: [],
+            sources_display: [],
+          });
+        },
+      ),
     );
     monter();
 
@@ -146,18 +155,21 @@ describe('Bulle de discussion des données', () => {
     const user = userEvent.setup();
     const envoyes: unknown[] = [];
     server.use(
-      http.post(`${env.API_URL}/ai-reports/chat/`, async ({ request }) => {
-        envoyes.push(await request.json());
-        return HttpResponse.json({
-          answer_markdown: 'Réponse.',
-          tools_used: [],
-          conversation_id: 42,
-          message_id: 8,
-          trajectory: [],
-          artifacts: [],
-          sources_display: [],
-        });
-      }),
+      http.post(
+        `${env.API_URL}/ai-reports/chat/stream/`,
+        async ({ request }) => {
+          envoyes.push(await request.json());
+          return flux({
+            answer_markdown: 'Réponse.',
+            tools_used: [],
+            conversation_id: 42,
+            message_id: 8,
+            trajectory: [],
+            artifacts: [],
+            sources_display: [],
+          });
+        },
+      ),
     );
     monter({ ...FILTRES, patient_ids: [11, 12, 13] });
 

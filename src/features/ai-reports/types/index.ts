@@ -173,6 +173,8 @@ export const CHAT_ATTACHMENT_ACCEPT =
 export const conversationListItemSchema = z.object({
   id: z.number(),
   title: z.string(),
+  /** Épinglée en tête du carnet (absent des anciens payloads). */
+  pinned: z.boolean().default(false),
   created_at: z.string(),
   updated_at: z.string(),
   message_count: z.number(),

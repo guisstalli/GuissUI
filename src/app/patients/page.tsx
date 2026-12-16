@@ -136,19 +136,28 @@ export default function PatientsPage() {
     params: queryParams,
   });
 
-  const { data: totalPatientsData } = usePatients({
+  const { data: totalPatientsData, isPending: totalEnCours } = usePatients({
     params: { is_driver: false, limit: 1, offset: 0 },
   });
-  const { data: adultPatientsData } = usePatients({
+  const { data: adultPatientsData, isPending: adultesEnCours } = usePatients({
     params: { is_driver: false, is_adult: true, limit: 1, offset: 0 },
   });
-  const { data: childPatientsData } = usePatients({
+  const { data: childPatientsData, isPending: enfantsEnCours } = usePatients({
     params: { is_driver: false, is_adult: false, limit: 1, offset: 0 },
   });
 
-  const totalPatients = totalPatientsData?.count ?? 0;
-  const adultPatients = adultPatientsData?.count ?? 0;
-  const childPatients = childPatientsData?.count ?? 0;
+  // Pas de « ?? 0 » : un échec de chargement n'est pas un effectif nul. La
+  // carte affiche alors « — » (indisponible).
+  const totalPatients = totalPatientsData?.count;
+  const adultPatients = adultPatientsData?.count;
+  const childPatients = childPatientsData?.count;
+  // Pendant le chargement : « … » (pas « indisponible », qui serait annoncé à tort).
+  const valeur = (effectif: number | undefined, enCours: boolean) =>
+    effectif ?? (enCours ? '…' : undefined);
+  const partDuTotal = (effectif: number | undefined) =>
+    effectif === undefined || !totalPatients
+      ? '—'
+      : `${Math.round((effectif / totalPatients) * 100)}% du total`;
 
   const deletePatientMutation = useDeletePatient({
     mutationConfig: {
@@ -273,32 +282,28 @@ export default function PatientsPage() {
       }
     >
       {/* KPI Cards */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div
+        role="group"
+        aria-label="Effectifs des patients"
+        className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3"
+      >
         <KpiCard
           title="Total patients"
-          value={totalPatients}
+          value={valeur(totalPatients, totalEnCours)}
           subtitle="hors conducteurs"
           icon={Users}
         />
         <KpiCard
           title="Adultes"
-          value={adultPatients}
-          subtitle={
-            totalPatients > 0
-              ? `${Math.round((adultPatients / totalPatients) * 100)}% du total`
-              : '—'
-          }
+          value={valeur(adultPatients, adultesEnCours)}
+          subtitle={partDuTotal(adultPatients)}
           icon={User}
           className="border-blue-200 dark:border-blue-900/40"
         />
         <KpiCard
           title="Enfants"
-          value={childPatients}
-          subtitle={
-            totalPatients > 0
-              ? `${Math.round((childPatients / totalPatients) * 100)}% du total`
-              : '—'
-          }
+          value={valeur(childPatients, enfantsEnCours)}
+          subtitle={partDuTotal(childPatients)}
           icon={Baby}
           className="border-purple-200 dark:border-purple-900/40"
         />

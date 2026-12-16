@@ -14,6 +14,7 @@ import { ThinkingIndicator } from './thinking-indicator';
 type ChatMessageListProps = {
   messages: ChatMessageType[];
   isThinking: boolean;
+  conversationId?: number;
 };
 
 const EXAMPLE_QUESTIONS = [
@@ -28,6 +29,7 @@ const BOTTOM_THRESHOLD_PX = 80;
 export function ChatMessageList({
   messages,
   isThinking,
+  conversationId,
 }: ChatMessageListProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -88,7 +90,11 @@ export function ChatMessageList({
       >
         <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4">
           {messages.map((message) => (
-            <ChatMessage key={message.id} message={message} />
+            <ChatMessage
+              key={message.id}
+              message={message}
+              conversationId={conversationId}
+            />
           ))}
           {isThinking && <ThinkingIndicator />}
           <div ref={bottomRef} />

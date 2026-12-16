@@ -26,10 +26,10 @@
   --popover-foreground: #0f172a;
 
   /* Primary - Sky (Medical) */
-  --primary: #0ea5e9;
-  /* sky-500 */
-  --primary-hover: #0284c7;
-  /* sky-600 */
+  --primary: #0369a1;
+  /* sky-700 */
+  --primary-hover: #075985;
+  /* sky-800 */
   --primary-subtle: #e0f2fe;
   /* sky-100 */
   --primary-foreground: #ffffff;
@@ -90,12 +90,12 @@
   --border-strong: #cbd5e1;
   /* slate-300 */
   --input: #e2e8f0;
-  --ring: #0ea5e9;
-  /* sky-500 */
+  --ring: #0369a1;
+  /* sky-700 */
 
   /* Charts */
-  --chart-1: #0ea5e9;
-  --chart-2: #0284c7;
+  --chart-1: #0369a1;
+  --chart-2: #0ea5e9;
   --chart-3: #16a34a;
   --chart-4: #d97706;
   --chart-5: #64748b;
@@ -105,15 +105,15 @@
   /* Sidebar */
   --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
-  --sidebar-primary: #0ea5e9;
+  --sidebar-primary: #0369a1;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f1f5f9;
   --sidebar-accent-foreground: #334155;
   --sidebar-border: #e2e8f0;
-  --sidebar-ring: #0ea5e9;
+  --sidebar-ring: #0369a1;
 }
 
-.dark {
+.dark:not(.soleil) {
   /* ===== GUISS MEDICAL DESIGN TOKENS - DARK MODE ===== */
 
   /* Background & Surface */
@@ -217,60 +217,50 @@
   --sidebar-ring: #38bdf8;
 }
 
-.dark {
-  /* ===== ADMIN DESIGN TOKENS - DARK MODE ===== */
+/* Mode « plein soleil » (tablette en campagne), habillé en charte v13 :
+   fond blanc, texte noir, gris de texte plus foncé, filets marqués, bouton
+   primaire bleu foncé (5,9:1 avec du blanc), cibles de 44 px.
+   Activé par la classe .soleil sur <html> (voir stores/soleil-store.ts).
+   Prioritaire sur le thème sombre : les jetons sombres sont déclarés sous
+   `.dark:not(.soleil)`, donc ignorés dès que la classe soleil est posée, et la
+   variante Tailwind `dark:` suit la même règle (voir tailwind.config.cjs).
+   `color-scheme` est posé en !important car next-themes l'écrit en ligne. */
+html.soleil {
+  color-scheme: light !important;
+  --background: #ffffff;
+  --foreground: #000000;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --muted: #f1f5f9;
+  --muted-foreground: #334155;
+  --secondary: #f1f5f9;
+  --accent: #f1f5f9;
+  --text-primary: #000000;
+  --text-secondary: #0f172a;
+  --text-muted: #334155;
+  --border: #94a3b8;
+  --border-strong: #475569;
+  --input: #475569;
+  --primary: #0369a1;
+  --primary-hover: #075985;
+  --primary-foreground: #ffffff;
+  --ring: #000000;
+}
 
-  --background: oklch(0.129 0.042 264);
-  /* Slate 900 */
-  --foreground: oklch(0.985 0.002 247);
-  /* Slate 50 */
+.soleil button,
+.soleil [role='tab'],
+.soleil input:not([type='checkbox']):not([type='radio']),
+.soleil select,
+.soleil [data-slot='select-trigger'] {
+  min-height: 44px;
+}
 
-  --card: oklch(0.208 0.042 265);
-  /* Slate 800 */
-  --card-foreground: oklch(0.985 0.002 247);
-
-  --popover: oklch(0.208 0.042 265);
-  --popover-foreground: oklch(0.985 0.002 247);
-
-  --primary: oklch(0.704 0.015 256);
-  /* Slate 400 */
-  --primary-foreground: oklch(0.129 0.042 264);
-
-  --secondary: oklch(0.279 0.041 260);
-  /* Slate 700 */
-  --secondary-foreground: oklch(0.869 0.022 252);
-
-  --muted: oklch(0.279 0.041 260);
-  --muted-foreground: oklch(0.704 0.015 256);
-  /* Slate 400 */
-
-  --accent: oklch(0.279 0.041 260);
-  --accent-foreground: oklch(0.929 0.013 255);
-
-  --destructive: oklch(0.577 0.245 27);
-  --destructive-foreground: oklch(1 0 0);
-
-  --border: oklch(0.279 0.041 260);
-  /* Slate 700 */
-  --input: oklch(0.279 0.041 260);
-  --ring: oklch(0.704 0.015 256);
-
-  /* Charts - dark mode */
-  --chart-1: oklch(0.704 0.015 256);
-  --chart-2: oklch(0.554 0.022 257);
-  --chart-3: oklch(0.446 0.043 257);
-  --chart-4: oklch(0.334 0.039 257);
-  --chart-5: oklch(0.279 0.041 260);
-
-  /* Sidebar */
-  --sidebar: oklch(0.208 0.042 265);
-  --sidebar-foreground: oklch(0.985 0.002 247);
-  --sidebar-primary: oklch(0.704 0.015 256);
-  --sidebar-primary-foreground: oklch(0.129 0.042 264);
-  --sidebar-accent: oklch(0.279 0.041 260);
-  --sidebar-accent-foreground: oklch(0.929 0.013 255);
-  --sidebar-border: oklch(0.279 0.041 260);
-  --sidebar-ring: oklch(0.704 0.015 256);
+.soleil button {
+  font-weight: 700;
 }
 
 @theme inline {

@@ -10,12 +10,14 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import { Header } from '@/components/layouts/header';
 import { AppSidebar } from '@/components/layouts/sidebar';
 import { Button } from '@/components/ui/button';
+import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
+import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-context';
 import { useNotifications } from '@/components/ui/notifications';
 import {
   ResizableHandle,
@@ -45,6 +47,7 @@ import { ChildExamConclusionPanel } from '@/features/exams/components/child-exam
 import { ChildExamDialogs } from '@/features/exams/components/child-exam-dialogs';
 import { ChildExamSidebar } from '@/features/exams/components/child-exam-sidebar';
 import { ChildExamTechnicalPanel } from '@/features/exams/components/child-exam-technical-panel';
+import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import {
   OrdonnanceFormDialog,
   type PrescriptionData,
@@ -83,8 +86,13 @@ import {
   mapRefractionFormToApi,
   mapVisualAcuityFormToApi,
 } from '@/features/exams/utils/form-to-api-mappers';
+import {
+  extraireMesuresManquantes,
+  type MesuresNonFaites,
+} from '@/features/exams/utils/mesures-non-faites';
 import { validerSection } from '@/features/exams/utils/valider-section';
 import { BanniereAntecedents } from '@/features/patients/components/banniere-antecedents';
+import { ActionsSignalementExamen } from '@/features/signalements/components/actions-signalement-examen';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   usePersistentLocalTabState,
@@ -138,6 +146,14 @@ const COMPLEMENTARY_SUBS = [
 ];
 
 export default function ChildExamPage() {
+  return (
+    <DicteeReviewProvider>
+      <ChildExamPageInner />
+    </DicteeReviewProvider>
+  );
+}
+
+function ChildExamPageInner() {
   const params = useParams();
   const router = useRouter();
   const examId = params.id as string;
@@ -242,19 +258,53 @@ export default function ChildExamPage() {
   const [showFinalizeDialog, setShowFinalizeDialog] = useState(false);
   const isComplete = examData?.is_completed ?? false;
 
+  // Mesures exigées par le protocole et absentes, en attente d'un motif.
+  const [mesuresManquantes, setMesuresManquantes] = useState<string[] | null>(
+    null,
+  );
+
   const { mutate: finalizeExam, isPending: isCompleting } =
     useCompleteChildExam({
       mutationConfig: {
-        onSuccess: () => setShowFinalizeDialog(false),
+        onSuccess: () => {
+          setShowFinalizeDialog(false);
+          setMesuresManquantes(null);
+        },
       },
     });
+
+  /** Mesures exigées sans motif : on ouvre le dialogue de motifs (sans écraser le traitement d'erreur du hook). */
+  const ouvrirMotifsSiExiges = useMemo(
+    () => ({
+      onError: (erreur: unknown) => {
+        const manquantes = extraireMesuresManquantes(erreur);
+        if (manquantes) {
+          setShowFinalizeDialog(false);
+          setMesuresManquantes(manquantes);
+        }
+      },
+    }),
+    [],
+  );
 
   const { mutate: uncompleteExam, isPending: isUncompleting } =
     useUncompleteChildExam();
 
   const handleFinalizeExam = useCallback(() => {
-    if (numericExamId > 0) finalizeExam({ id: numericExamId });
-  }, [finalizeExam, numericExamId]);
+    if (numericExamId > 0)
+      finalizeExam({ id: numericExamId }, ouvrirMotifsSiExiges);
+  }, [finalizeExam, numericExamId, ouvrirMotifsSiExiges]);
+
+  const handleFinalizeWithMotifs = useCallback(
+    (motifs: MesuresNonFaites) => {
+      if (numericExamId > 0)
+        finalizeExam(
+          { id: numericExamId, mesuresNonFaites: motifs },
+          ouvrirMotifsSiExiges,
+        );
+    },
+    [finalizeExam, numericExamId, ouvrirMotifsSiExiges],
+  );
 
   const handleUncompleteExam = useCallback(() => {
     if (numericExamId > 0) uncompleteExam({ id: numericExamId });
@@ -309,13 +359,20 @@ export default function ChildExamPage() {
     defaultValues: {
       visualAcuity: {
         parinaud: null,
+        parinaud_od: null,
+        parinaud_og: null,
+        parinaud_odg: null,
         correction: false,
         avsc_od: null,
         avsc_og: null,
         avsc_odg: null,
+        avsc_od_stade: null,
+        avsc_og_stade: null,
         avac_od: null,
         avac_og: null,
         avac_odg: null,
+        avac_od_stade: null,
+        avac_og_stade: null,
         avac_od_prescrite: null,
         avac_og_prescrite: null,
         avac_odg_prescrite: null,
@@ -342,6 +399,7 @@ export default function ChildExamPage() {
         cyclo_og_cylinder: null,
         cyclo_og_axis: null,
         dp: null,
+        cycloplegie: null,
         correction: false,
         od_sphere_avec_correction: null,
         od_cylinder_avec_correction: null,
@@ -748,6 +806,7 @@ export default function ChildExamPage() {
         handleSaveConclusion={handleSaveConclusion}
         isSaving={isSaving}
         clinicalExamId={clinicalExamId}
+        dicteeNonRelue={examData?.dictee_non_relue}
         simplifiedClinicalExam={simplifiedClinicalExam}
         onToggleSimplifiedClinicalExam={handleToggleSimplifiedClinicalExam}
         isComplete={isComplete}
@@ -758,6 +817,14 @@ export default function ChildExamPage() {
         handleFinalizeExam={handleFinalizeExam}
         handleUncompleteExam={handleUncompleteExam}
       />
+      {mesuresManquantes && (
+        <MesuresNonFaitesDialog
+          mesures={mesuresManquantes}
+          isPending={isCompleting}
+          onConfirm={handleFinalizeWithMotifs}
+          onCancel={() => setMesuresManquantes(null)}
+        />
+      )}
     </SidebarProvider>
   );
 }
@@ -795,6 +862,8 @@ interface ChildExamContentProps {
   handleSaveConclusion: () => void;
   isSaving: boolean;
   clinicalExamId?: number;
+  /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
+  dicteeNonRelue?: readonly string[];
   simplifiedClinicalExam: boolean;
   onToggleSimplifiedClinicalExam: (enabled: boolean) => void;
   isComplete: boolean;
@@ -829,6 +898,7 @@ function ChildExamContent(props: ChildExamContentProps) {
     handleSaveConclusion,
     isSaving,
     clinicalExamId,
+    dicteeNonRelue,
     simplifiedClinicalExam,
     onToggleSimplifiedClinicalExam,
     isComplete,
@@ -892,7 +962,14 @@ function ChildExamContent(props: ChildExamContentProps) {
         <Header
           title="Examen Enfant"
           patientName={`${patient.lastName}, ${patient.firstName}`}
+          actions={
+            <ActionsSignalementExamen
+              typeExamen="enfant"
+              examenId={numericExamId}
+            />
+          }
         />
+        <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
         <div className="flex flex-1 overflow-hidden">
           <OrdonnanceFormDialog
