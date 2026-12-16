@@ -64,3 +64,76 @@ describe('InternalAppGuard — racine du domaine vitrine', () => {
     expect(screen.getByText(/Redirection vers la connexion/)).toBeVisible();
   });
 });
+
+/**
+ * P27 ter : l'agent de saisie n'a plus ni rendez-vous, ni facturation, ni
+ * événements, ni assistant IA. Le menu les masque ; la garde ferme aussi
+ * l'adresse tapée à la main.
+ */
+describe('InternalAppGuard — agent de saisie', () => {
+  function connecte(role: string) {
+    mockSession.mockReturnValue({
+      data: { user: { id: '1', email: 'a@guiss.sn', name: 'A', role } },
+      status: 'authenticated',
+    } as never);
+  }
+
+  it.each([
+    '/facturation',
+    '/gestion/rendez-vous',
+    '/gestion/evenements',
+    '/assistant-ia',
+  ])('refuse %s à DATA_ENTRY et le renvoie vers /unauthorized', (chemin) => {
+    mockReplace.mockClear();
+    mockPathname.mockReturnValue(chemin);
+    connecte('DATA_ENTRY');
+
+    render(
+      <InternalAppGuard>
+        <p>Contenu fermé</p>
+      </InternalAppGuard>,
+    );
+
+    expect(screen.queryByText('Contenu fermé')).not.toBeInTheDocument();
+    expect(mockReplace).toHaveBeenCalledWith('/unauthorized');
+  });
+
+  it('laisse DATA_ENTRY sur les patients et sur ses examens', () => {
+    mockPathname.mockReturnValue('/patients');
+    connecte('DATA_ENTRY');
+
+    render(
+      <InternalAppGuard>
+        <p>Liste des patients</p>
+      </InternalAppGuard>,
+    );
+
+    expect(screen.getByText('Liste des patients')).toBeVisible();
+  });
+
+  it("laisse l'accueil sur la facturation", () => {
+    mockPathname.mockReturnValue('/facturation');
+    connecte('STAFF');
+
+    render(
+      <InternalAppGuard>
+        <p>Facturation</p>
+      </InternalAppGuard>,
+    );
+
+    expect(screen.getByText('Facturation')).toBeVisible();
+  });
+
+  it("laisse l'ADMIN lire l'agenda", () => {
+    mockPathname.mockReturnValue('/gestion/rendez-vous');
+    connecte('ADMIN');
+
+    render(
+      <InternalAppGuard>
+        <p>Agenda</p>
+      </InternalAppGuard>,
+    );
+
+    expect(screen.getByText('Agenda')).toBeVisible();
+  });
+});

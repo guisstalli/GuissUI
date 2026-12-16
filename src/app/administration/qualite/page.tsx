@@ -22,6 +22,8 @@ import {
   type RegleQualite,
 } from '@/features/qualite/types/types';
 import { DialogueSignaler } from '@/features/signalements/components/dialogue-signaler';
+import { useUser } from '@/lib/auth';
+import { isDataEntry } from '@/lib/authorization';
 import {
   CAPABILITY,
   hasCapability,
@@ -82,6 +84,11 @@ export default function QualiteDonneesPage() {
   // « Signaler à… » : prévenir un profil d'un examen à corriger. Le serveur
   // limite l'agent de saisie à ses propres examens.
   const peutSignaler = hasCapability(capacites, CAPABILITY.QUALITY_SIGNAL);
+  // P27 ter (décision 36) : l'agent de saisie ne voit que ses examens, l'historique
+  // des nettoyages et ses doublons ; ni les règles « dossiers » (patients et
+  // conducteurs, hors de son périmètre) ni les détecteurs entre sites.
+  const { user } = useUser();
+  const saisie = isDataEntry(user);
   const [signalementOuvert, setSignalementOuvert] = useState(false);
   const { data, isLoading, isError, refetch, isFetching } = useQualite(filtres);
 
@@ -209,11 +216,13 @@ export default function QualiteDonneesPage() {
               description="Anomalies de la période sélectionnée."
               regles={data?.filter((r) => r.famille === 'examens') ?? []}
             />
-            <SectionRegles
-              titre="Cohérence des dossiers"
-              description="Patients et conducteurs — indépendant de la période."
-              regles={data?.filter((r) => r.famille === 'dossiers') ?? []}
-            />
+            {!saisie && (
+              <SectionRegles
+                titre="Cohérence des dossiers"
+                description="Patients et conducteurs — indépendant de la période."
+                regles={data?.filter((r) => r.famille === 'dossiers') ?? []}
+              />
+            )}
           </div>
         )}
 
