@@ -123,38 +123,42 @@ export default function DashboardPage() {
         </div>
 
         {/* Pending RDV alert */}
-        {!isLoading && data && (data.rendez_vous.pending_count ?? 0) > 0 && (
-          <DismissibleAlert
-            storageKey="dashboard.alert.rdv_pending"
-            signature={alertSignature(data.rendez_vous.pending_count)}
-            href="/gestion/rendez-vous?tab=liste&statut=en_attente"
-            className="border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-400/20 dark:bg-amber-400/[0.06] dark:text-amber-300 dark:hover:bg-amber-400/[0.10]"
-            icon={
-              <AlertCircle className="size-4 shrink-0 text-amber-500 dark:text-amber-400" />
-            }
-          >
-            {data.rendez_vous.pending_count} réservation
-            {data.rendez_vous.pending_count > 1 ? 's' : ''} en attente de
-            confirmation
-          </DismissibleAlert>
-        )}
+        {!isLoading &&
+          data?.rendez_vous &&
+          (data.rendez_vous.pending_count ?? 0) > 0 && (
+            <DismissibleAlert
+              storageKey="dashboard.alert.rdv_pending"
+              signature={alertSignature(data.rendez_vous.pending_count)}
+              href="/gestion/rendez-vous?tab=liste&statut=en_attente"
+              className="border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-400/20 dark:bg-amber-400/[0.06] dark:text-amber-300 dark:hover:bg-amber-400/[0.10]"
+              icon={
+                <AlertCircle className="size-4 shrink-0 text-amber-500 dark:text-amber-400" />
+              }
+            >
+              {data.rendez_vous.pending_count} réservation
+              {data.rendez_vous.pending_count > 1 ? 's' : ''} en attente de
+              confirmation
+            </DismissibleAlert>
+          )}
 
         {/* Pending event inscriptions alert */}
-        {!isLoading && data && (data.evenements.pending_count ?? 0) > 0 && (
-          <DismissibleAlert
-            storageKey="dashboard.alert.events_pending"
-            signature={alertSignature(data.evenements.pending_count)}
-            href="/gestion/evenements?statut=en_cours"
-            className="border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 dark:border-violet-400/20 dark:bg-violet-400/[0.06] dark:text-violet-300 dark:hover:bg-violet-400/[0.10]"
-            icon={
-              <AlertCircle className="size-4 shrink-0 text-violet-500 dark:text-violet-400" />
-            }
-          >
-            {data.evenements.pending_count} inscription
-            {data.evenements.pending_count > 1 ? 's' : ''} à un événement en
-            attente de check-in
-          </DismissibleAlert>
-        )}
+        {!isLoading &&
+          data?.evenements &&
+          (data.evenements.pending_count ?? 0) > 0 && (
+            <DismissibleAlert
+              storageKey="dashboard.alert.events_pending"
+              signature={alertSignature(data.evenements.pending_count)}
+              href="/gestion/evenements?statut=en_cours"
+              className="border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 dark:border-violet-400/20 dark:bg-violet-400/[0.06] dark:text-violet-300 dark:hover:bg-violet-400/[0.10]"
+              icon={
+                <AlertCircle className="size-4 shrink-0 text-violet-500 dark:text-violet-400" />
+              }
+            >
+              {data.evenements.pending_count} inscription
+              {data.evenements.pending_count > 1 ? 's' : ''} à un événement en
+              attente de check-in
+            </DismissibleAlert>
+          )}
 
         {isLoading ? (
           <DashboardSkeleton />
@@ -190,42 +194,50 @@ export default function DashboardPage() {
                 icon={Truck}
                 trend={data.conducteurs.today_new}
               />
-              <KpiCard
-                title="Rendez-vous aujourd'hui"
-                value={data.rendez_vous.today.total}
-                subtitle="total planifiés"
-                icon={CalendarCheck}
-              >
-                {data.rendez_vous.today.by_statut &&
-                  Object.keys(data.rendez_vous.today.by_statut).length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t pt-2">
-                      {RDV_STATUT_BADGES.filter(
-                        ({ key }) =>
-                          (data.rendez_vous.today.by_statut[key] ?? 0) > 0,
-                      ).map(({ key, dotClass, textClass, label }) => (
-                        <span
-                          key={key}
-                          className={`flex items-center gap-1 text-xs ${textClass}`}
-                        >
+              {/* P27 ter : absent de la réponse pour l'agent de saisie, donc pas de carte (et pas de zéro). */}
+              {data.rendez_vous && (
+                <KpiCard
+                  title="Rendez-vous aujourd'hui"
+                  value={data.rendez_vous.today.total}
+                  subtitle="total planifiés"
+                  icon={CalendarCheck}
+                >
+                  {data.rendez_vous.today.by_statut &&
+                    Object.keys(data.rendez_vous.today.by_statut).length >
+                      0 && (
+                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t pt-2">
+                        {RDV_STATUT_BADGES.filter(
+                          ({ key }) =>
+                            (data.rendez_vous?.today.by_statut[key] ?? 0) > 0,
+                        ).map(({ key, dotClass, textClass, label }) => (
                           <span
-                            className={`inline-block size-1.5 rounded-full ${dotClass}`}
-                          />
-                          {data.rendez_vous.today.by_statut[key]} {label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-              </KpiCard>
+                            key={key}
+                            className={`flex items-center gap-1 text-xs ${textClass}`}
+                          >
+                            <span
+                              className={`inline-block size-1.5 rounded-full ${dotClass}`}
+                            />
+                            {data.rendez_vous?.today.by_statut[key]} {label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                </KpiCard>
+              )}
             </div>
 
             {/* Charts Row */}
             <div className="grid gap-4 lg:grid-cols-2">
               <ExamsChart data={data.examens.last_7_days} />
-              <UpcomingAppointments appointments={data.rendez_vous.prochains} />
+              {data.rendez_vous && (
+                <UpcomingAppointments
+                  appointments={data.rendez_vous.prochains}
+                />
+              )}
             </div>
 
             {/* Events Section */}
-            {data.evenements.en_cours.length > 0 && (
+            {data.evenements && data.evenements.en_cours.length > 0 && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-foreground">
@@ -246,7 +258,7 @@ export default function DashboardPage() {
             )}
 
             {/* Planned events in next 7 days */}
-            {data.evenements.planifies_7j.length > 0 && (
+            {data.evenements && data.evenements.planifies_7j.length > 0 && (
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold text-foreground">
                   Événements planifiés (7 prochains jours)
