@@ -73,4 +73,34 @@ describe('KpiCard', () => {
     // Absolute magnitude should be 12, not -12
     expect(screen.getByText('12')).toBeInTheDocument();
   });
+
+  test("affiche « — » et le dit aux lecteurs d'écran quand la valeur est absente", () => {
+    rtlRender(<KpiCard title="Adultes" value={undefined} />);
+
+    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getByText('indisponible')).toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+  });
+
+  test('un zéro réel reste un zéro', () => {
+    rtlRender(<KpiCard title="Examens" value={0} />);
+
+    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.queryByText('indisponible')).not.toBeInTheDocument();
+  });
+
+  test('devient un lien quand une adresse est fournie', () => {
+    rtlRender(<KpiCard title="Patients" value={340} href="/patients" />);
+
+    expect(screen.getByRole('link', { name: /Patients/ })).toHaveAttribute(
+      'href',
+      '/patients',
+    );
+  });
+
+  test("n'est pas un lien sans adresse", () => {
+    rtlRender(<KpiCard title="Patients" value={340} />);
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
 });

@@ -69,6 +69,7 @@ export function DismissibleAlert({
 
   return (
     <div
+      role="status"
       className={cn(
         'flex items-center gap-2 rounded-xl border px-4 py-3 text-sm transition-colors',
         className,

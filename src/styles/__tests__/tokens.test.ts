@@ -60,13 +60,25 @@ describe('jetons de la charte v13', () => {
   test.each(['success', 'warning', 'danger', 'info'])(
     'le thème sombre définit --%s',
     (nom) => {
-      expect(jetons(bloc('.dark'))[nom]).toBeDefined();
+      expect(jetons(bloc('.dark:not(.soleil)'))[nom]).toBeDefined();
     },
   );
 });
 
+describe('thème sombre en charte v13', () => {
+  test('un seul bloc sombre : aucun jeton oklch hérité ne vient écraser la charte', () => {
+    expect(css.match(/\n\.dark:not\(\.soleil\) \{/g)).toHaveLength(1);
+    expect(css).not.toContain('ADMIN DESIGN TOKENS - DARK MODE');
+    const sombre = jetons(bloc('.dark:not(.soleil)'));
+    expect(sombre['primary']).toBe('#38bdf8');
+    expect(Object.values(sombre).some((v) => v.startsWith('oklch'))).toBe(
+      false,
+    );
+  });
+});
+
 describe('mode plein soleil en charte v13', () => {
-  const soleil = jetons(bloc('.soleil'));
+  const soleil = jetons(bloc('html.soleil'));
 
   test('fond blanc, texte noir', () => {
     expect(soleil['background']).toBe('#ffffff');
@@ -85,9 +97,20 @@ describe('mode plein soleil en charte v13', () => {
     ).toBeGreaterThanOrEqual(4.5);
   });
 
-  test('est déclaré après les thèmes pour l emporter en sombre', () => {
-    expect(css.lastIndexOf('\n.dark {')).toBeLessThan(
-      css.indexOf('\n.soleil {'),
+  test('les jetons sombres sont ignorés dès que le plein soleil est actif', () => {
+    expect(css).not.toMatch(/\n\.dark \{/);
+    expect(css.match(/\n\.dark:not\(\.soleil\) \{/g)).not.toBeNull();
+  });
+
+  test('impose le schéma clair, que next-themes écrit en ligne', () => {
+    expect(bloc('html.soleil')).toContain('color-scheme: light !important');
+  });
+
+  test('la variante dark: de Tailwind suit la même priorité', () => {
+    const config = readFileSync(
+      join(__dirname, '../../../tailwind.config.cjs'),
+      'utf8',
     );
+    expect(config).toContain('.dark:not(.soleil)');
   });
 });
