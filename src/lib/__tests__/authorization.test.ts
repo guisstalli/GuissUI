@@ -12,6 +12,8 @@ import {
   isSuperuser,
   getRoleLabel,
   isAdminAreaPath,
+  isPathBlockedForRole,
+  SAISIE_BLOCKED_PREFIXES,
 } from '../authorization';
 
 // =============================================================================
@@ -50,7 +52,7 @@ describe('INTERNAL_APP_ROLES', () => {
 // verrouillent le périmètre exact du portail.
 
 describe('isAdminAreaPath', () => {
-  it.each(['/administration', '/admin', '/parametres'])(
+  it.each(['/administration', '/admin', '/parametres', '/signalements'])(
     'autorise la racine %s',
     (chemin) => {
       expect(isAdminAreaPath(chemin)).toBe(true);
@@ -61,17 +63,22 @@ describe('isAdminAreaPath', () => {
     '/administration/journal',
     '/administration/permissions',
     '/administration/securite',
+    '/administration/journal-lectures',
     '/admin/utilisateurs',
   ])('autorise la sous-page %s', (chemin) => {
     expect(isAdminAreaPath(chemin)).toBe(true);
   });
 
-  it.each(['/patients', '/examens', '/conducteurs', '/rapports-ia', '/'])(
-    'refuse l ecran clinique %s',
-    (chemin) => {
-      expect(isAdminAreaPath(chemin)).toBe(false);
-    },
-  );
+  it.each([
+    '/patients',
+    '/examens',
+    '/conducteurs',
+    '/rapports-ia',
+    '/a-relire',
+    '/',
+  ])('refuse l ecran clinique %s', (chemin) => {
+    expect(isAdminAreaPath(chemin)).toBe(false);
+  });
 
   it('compare sur une frontiere de segment, pas un simple prefixe', () => {
     // Sans cette garde, /administration-secret passerait parce qu'il commence
@@ -202,5 +209,85 @@ describe('authorization helpers with null user', () => {
 
   it('canAccessInternalApp returns false for null user', () => {
     expect(canAccessInternalApp(null)).toBe(false);
+  });
+});
+
+// =============================================================================
+// P27 + P27 ter (décision 36, 16/12) : périmètre de l'agent de saisie
+// =============================================================================
+
+describe('agent de saisie : pages fermées', () => {
+  it.each([
+    '/gestion/rendez-vous',
+    '/gestion/rendez-vous/config',
+    '/gestion/evenements',
+    '/gestion/evenements/12/inscriptions',
+    '/facturation',
+    '/facturation/7',
+    '/configuration/prestations',
+    '/assistant-ia',
+    '/assistant-ia/42',
+    '/rapports-ia',
+    '/rapports-ia/3',
+  ])('ferme %s à DATA_ENTRY', (chemin) => {
+    expect(isPathBlockedForRole(ROLES.DATA_ENTRY, chemin)).toBe(true);
+  });
+
+  it.each([
+    '/',
+    '/patients',
+    '/exams',
+    '/conducteurs',
+    '/administration/qualite',
+    '/signalements',
+    '/sites',
+  ])('laisse %s ouvert à DATA_ENTRY', (chemin) => {
+    expect(isPathBlockedForRole(ROLES.DATA_ENTRY, chemin)).toBe(false);
+  });
+
+  it('compare sur une frontière de segment', () => {
+    expect(isPathBlockedForRole(ROLES.DATA_ENTRY, '/facturation-secrete')).toBe(
+      false,
+    );
+  });
+
+  it('ne ferme rien aux autres rôles', () => {
+    for (const role of [ROLES.STAFF, ROLES.DOCTEUR, ROLES.SUPERUSER]) {
+      for (const prefixe of SAISIE_BLOCKED_PREFIXES) {
+        expect(isPathBlockedForRole(role, prefixe)).toBe(false);
+      }
+    }
+  });
+
+  it("n'a, côté menu, ni rendez-vous, ni facturation, ni assistant IA", () => {
+    const saisie = makeUser(ROLES.DATA_ENTRY);
+
+    for (const permission of [
+      'appointments:view',
+      'billing:view',
+      'ai-reports:view',
+      'ai-reports:generate',
+      'sites:view',
+    ] as const) {
+      expect(hasPermission(saisie, permission)).toBe(false);
+    }
+  });
+});
+
+describe('ADMIN : rendez-vous en lecture (P6)', () => {
+  const admin = makeUser(ROLES.ADMIN);
+
+  it('voit les rendez-vous mais ne les gère ni ne les facture', () => {
+    expect(hasPermission(admin, 'appointments:view')).toBe(true);
+    expect(hasPermission(admin, 'appointments:edit')).toBe(false);
+    expect(hasPermission(admin, 'appointments:cancel')).toBe(false);
+    expect(hasPermission(admin, 'billing:view')).toBe(false);
+  });
+
+  it("accède à l'agenda et à ses réglages, pas aux événements ni à la facturation", () => {
+    expect(isAdminAreaPath('/gestion/rendez-vous')).toBe(true);
+    expect(isAdminAreaPath('/gestion/rendez-vous/config')).toBe(true);
+    expect(isAdminAreaPath('/gestion/evenements')).toBe(false);
+    expect(isAdminAreaPath('/facturation')).toBe(false);
   });
 });

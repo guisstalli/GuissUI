@@ -21,6 +21,8 @@ import {
   ScrollText,
   Settings,
   FileClock,
+  Eye,
+  Flag,
   ShieldAlert,
   Lightbulb,
   ShieldCheck,
@@ -200,6 +202,27 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
+    label: 'Relecture',
+    items: [
+      {
+        // Liste nominative : le serveur exige analytics.read ET patients.read.
+        title: 'À relire',
+        url: paths.aRelire.getHref(),
+        icon: ClipboardCheck,
+        permission: 'analytics:view',
+        capability: CAPABILITY.PATIENTS_READ,
+      },
+      {
+        // Ouvert à tous : chacun ne voit que ce qui lui est adressé ou qu'il
+        // a émis. L'ADMIN y accède (chemin du portail d'administration).
+        title: 'Signalements',
+        url: paths.signalements.getHref(),
+        icon: Flag,
+        permission: null,
+      },
+    ],
+  },
+  {
     label: 'Conducteurs',
     items: [
       {
@@ -319,6 +342,13 @@ const adminItems: AdminNavItem[] = [
     url: paths.administration.changeLog.getHref(),
     icon: FileClock,
     capability: CAPABILITY.SECURITY_AUDIT_VIEW,
+  },
+  {
+    // Troisième journal : qui a OUVERT quel dossier, examen ou conducteur.
+    title: 'Journal des lectures',
+    url: paths.administration.readLog.getHref(),
+    icon: Eye,
+    capability: CAPABILITY.LOGS_READS_VIEW,
   },
   {
     // Détecte le jour même ce qui, en août 2026, n'a été vu qu'après trois

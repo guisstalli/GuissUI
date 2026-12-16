@@ -22,7 +22,7 @@ export const ClinicalParametersSchema = z.object({
   adult_min_age: z.number().int().min(1).max(30),
   driver_min_age: z.number().int().min(1).max(30),
   rupture_window_exams: z.number().int().min(1),
-  rupture_threshold_points: z.number().min(0).max(100),
+  rupture_threshold_points: z.number().int().min(0).max(100),
 });
 
 export type ClinicalParametersInput = z.infer<typeof ClinicalParametersSchema>;

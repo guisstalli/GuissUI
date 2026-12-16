@@ -2,6 +2,14 @@ import { getSession } from 'next-auth/react';
 
 import { env } from '@/config/env';
 
+/** Échec HTTP d'un téléchargement : le statut permet un message adapté. */
+export class DownloadError extends Error {
+  constructor(public readonly status: number) {
+    super(`Échec du téléchargement (${status})`);
+    this.name = 'DownloadError';
+  }
+}
+
 export async function downloadPdf(
   apiPath: string,
   filename: string,
@@ -24,7 +32,7 @@ export async function downloadPdf(
   });
 
   if (!response.ok) {
-    throw new Error(`Échec du téléchargement (${response.status})`);
+    throw new DownloadError(response.status);
   }
 
   const blob = await response.blob();
@@ -32,6 +40,9 @@ export async function downloadPdf(
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
   anchor.download = filename;
+  // Ancre dans le DOM et libération différée : Firefox/Safari annulent sinon le téléchargement.
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(objectUrl);
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }

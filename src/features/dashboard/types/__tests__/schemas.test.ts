@@ -52,7 +52,7 @@ describe('dashboardSchema', () => {
     if (result.success) {
       expect(result.data.examens.today.total).toBe(17);
       expect(result.data.patients.total).toBe(340);
-      expect(result.data.rendez_vous.prochains).toHaveLength(1);
+      expect(result.data.rendez_vous?.prochains).toHaveLength(1);
     }
   });
 
@@ -159,6 +159,17 @@ describe('dashboardSchema', () => {
         today: { total: 5, by_statut: { CUSTOM_STATUS: 5 } },
       },
     };
+
+    // Act
+    const result = dashboardSchema.safeParse(payload);
+
+    // Assert
+    expect(result.success).toBe(true);
+  });
+
+  test('accepts a response WITHOUT rendez_vous and evenements (agent de saisie, P27 ter)', () => {
+    // Arrange : absents, pas à zéro
+    const { rendez_vous: _rdv, evenements: _evt, ...payload } = validDashboard;
 
     // Act
     const result = dashboardSchema.safeParse(payload);

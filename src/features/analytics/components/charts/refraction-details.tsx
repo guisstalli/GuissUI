@@ -61,12 +61,12 @@ export const RefractionDetails = ({ data }: RefractionDetailsProps) => {
           />
         </div>
       )}
-      {kpis.astigmatism_evaluable != null && (
+      {kpis.astigmatism_eyes_evaluable != null && (
         <div>
           Astigmatisme (cylindre ≥ 1 D) :{' '}
           <Effectif
-            count={kpis.astigmatism_count}
-            total={kpis.astigmatism_evaluable}
+            count={kpis.astigmatism_eyes_n}
+            total={kpis.astigmatism_eyes_evaluable}
             unit="œil"
             unitPlural="yeux"
           />

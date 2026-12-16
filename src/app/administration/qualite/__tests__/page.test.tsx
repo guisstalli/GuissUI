@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { env } from '@/config/env';
 import { server } from '@/testing/mocks/server';
@@ -13,6 +13,36 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/administration/qualite',
   useSearchParams: () => new URLSearchParams(),
 }));
+
+// Rôle courant du test : `useUser` s'appuie sur la session.
+let roleCourant: string | null = null;
+
+vi.mock('next-auth/react', async () => {
+  const actual =
+    await vi.importActual<typeof import('next-auth/react')>('next-auth/react');
+  return {
+    ...actual,
+    useSession: () =>
+      roleCourant
+        ? {
+            data: {
+              user: {
+                id: '1',
+                email: 'a@guiss.sn',
+                name: 'A',
+                role: roleCourant,
+              },
+            },
+            status: 'authenticated',
+          }
+        : { data: null, status: 'unauthenticated' },
+    getSession: vi.fn().mockResolvedValue(null),
+  };
+});
+
+beforeEach(() => {
+  roleCourant = null;
+});
 
 vi.mock('@/app/_shell', () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -122,4 +152,25 @@ test('sépare la saisie des examens de la cohérence des dossiers', async () => 
   expect(
     screen.getByText(/héritée\(s\) de l’ancienne plateforme/),
   ).toBeVisible();
+});
+
+/**
+ * P27 ter (décision 36) : l'agent de saisie garde ses examens, ses doublons et
+ * l'historique des nettoyages ; il ne voit ni les règles « dossiers » ni, côté
+ * serveur, les détecteurs qui comparent les sites.
+ */
+test("masque la cohérence des dossiers pour l'agent de saisie, qui garde l'historique des nettoyages", async () => {
+  roleCourant = 'DATA_ENTRY';
+  afficher(SYNTHESE.filter((r) => r.famille === 'examens'));
+
+  expect(await screen.findByText('Saisie des examens')).toBeVisible();
+  expect(screen.queryByText('Cohérence des dossiers')).not.toBeInTheDocument();
+  expect(screen.getByText('Nettoyages effectués')).toBeVisible();
+});
+
+test('montre la cohérence des dossiers aux autres profils', async () => {
+  roleCourant = 'DOCTEUR';
+  afficher();
+
+  expect(await screen.findByText('Cohérence des dossiers')).toBeVisible();
 });

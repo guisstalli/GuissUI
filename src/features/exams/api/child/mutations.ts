@@ -1,11 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { useDicteeRelecturePayload } from '@/components/ui/dictation/use-dictee-relecture-payload';
 import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
+import {
+  avecRelecture,
+  type DicteeRelecturePayload,
+} from '@/lib/dictee/champs';
 import { MutationConfig } from '@/lib/react-query';
 
 import type { ExamenChildDetailApi } from '../../types/api-schemas';
 import type { ExamenChildCreate } from '../../types/types';
+import { extraireMesuresManquantes } from '../../utils/mesures-non-faites';
 
 import {
   getChildExamsQueryOptions,
@@ -252,13 +258,15 @@ type UseUpdateClinicalDataOptions = {
 export const useUpdateClinicalData = ({
   mutationConfig = {},
 }: UseUpdateClinicalDataOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: updateClinicalData,
+    mutationFn: ({ id, data }) =>
+      updateClinicalData({ id, data: avecRelecture(data, relecture) }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getChildExamQueryOptions(variables.id).queryKey,
@@ -297,12 +305,23 @@ export const useUpdateClinicalData = ({
 
 export const completeChildExam = ({
   id,
+  relecture = {},
+  mesuresNonFaites,
 }: {
   id: number;
+  relecture?: DicteeRelecturePayload;
+  /** Motif par mesure exigée non réalisée (protocole de finalisation). */
+  mesuresNonFaites?: Record<string, string>;
 }): Promise<ExamenChildDetailApi> => {
   return api.post<ExamenChildDetailApi>(
     `/depistage/examens/enfants/${id}/complete/`,
-    { mark_completed: true },
+    avecRelecture(
+      {
+        mark_completed: true,
+        ...(mesuresNonFaites && { mesures_non_faites: mesuresNonFaites }),
+      },
+      relecture,
+    ),
   );
 };
 
@@ -313,13 +332,15 @@ type UseCompleteChildExamOptions = {
 export const useCompleteChildExam = ({
   mutationConfig = {},
 }: UseCompleteChildExamOptions = {}) => {
+  const relecture = useDicteeRelecturePayload();
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: completeChildExam,
+    mutationFn: ({ id, mesuresNonFaites }) =>
+      completeChildExam({ id, relecture, mesuresNonFaites }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getChildExamQueryOptions(variables.id).queryKey,
@@ -337,7 +358,9 @@ export const useCompleteChildExam = ({
       });
       onSuccess?.(data, variables, ...args);
     },
-    onError: () => {
+    onError: (error) => {
+      // Mesures exigées sans motif : le dialogue de motifs prend le relais.
+      if (extraireMesuresManquantes(error)) return;
       addNotification({
         type: 'error',
         title: 'Erreur',
