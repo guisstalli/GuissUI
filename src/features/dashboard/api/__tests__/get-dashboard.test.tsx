@@ -42,7 +42,7 @@ describe('useDashboard', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.examens.today.total).toBe(17);
     expect(result.current.data?.patients.total).toBe(340);
-    expect(result.current.data?.rendez_vous.prochains).toHaveLength(2);
+    expect(result.current.data?.rendez_vous?.prochains).toHaveLength(2);
   });
 
   test('starts in a loading state', () => {
