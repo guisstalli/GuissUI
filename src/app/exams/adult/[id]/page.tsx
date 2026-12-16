@@ -19,6 +19,9 @@ import { Header } from '@/components/layouts/header';
 import { AppSidebar } from '@/components/layouts/sidebar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
+import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-context';
+import { useNotifications } from '@/components/ui/notifications';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -54,6 +57,7 @@ import {
   type SectionStatus,
 } from '@/features/exams/components/adult-exam-types';
 import { CommentThread } from '@/features/exams/components/comment-thread';
+import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import {
   OrdonnanceFormDialog,
   type PrescriptionData,
@@ -81,10 +85,18 @@ import {
   mapConclusionApiToForm,
 } from '@/features/exams/utils/api-to-form-mappers';
 import { hasFilledConclusion } from '@/features/exams/utils/conclusion-status';
+import { setSectionValues } from '@/features/exams/utils/form-hydration';
 import {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
 } from '@/features/exams/utils/form-to-api-mappers';
+import {
+  extraireMesuresManquantes,
+  type MesuresNonFaites,
+} from '@/features/exams/utils/mesures-non-faites';
+import { validerSection } from '@/features/exams/utils/valider-section';
+import { BanniereAntecedents } from '@/features/patients/components/banniere-antecedents';
+import { ActionsSignalementExamen } from '@/features/signalements/components/actions-signalement-examen';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   usePersistentLocalTabState,
@@ -112,10 +124,21 @@ const BASE_SECTIONS = [
 
 // Valeurs autorisées (validation URL/localStorage — voir usePersistentTabState).
 const SECTIONS_ALLOWED = ['technical', 'clinical', 'conclusion', 'experience'];
-const TECHNICAL_SUBS = ['acuity', 'refraction', 'tension', 'pachymetry'];
+// `pachymetry` retiré : l'onglet est fusionné dans `tension`. Le laisser
+// autorisé ferait sélectionner un onglet inexistant depuis une URL ou un
+// localStorage d'avant la fusion — panneau vide, sans message.
+const TECHNICAL_SUBS = ['acuity', 'refraction', 'tension'];
 const CLINICAL_SUBS = ['plaintes', 'biomicroscopy', 'perimetry', 'attachments'];
 
 export default function AdultExamPage() {
+  return (
+    <DicteeReviewProvider>
+      <AdultExamPageInner />
+    </DicteeReviewProvider>
+  );
+}
+
+function AdultExamPageInner() {
   const params = useParams();
   const router = useRouter();
   const examId = params.id as string;
@@ -253,13 +276,20 @@ export default function AdultExamPage() {
     defaultValues: {
       visualAcuity: {
         parinaud: null,
+        parinaud_od: null,
+        parinaud_og: null,
+        parinaud_odg: null,
         correction: false,
         avsc_od: null,
         avsc_og: null,
         avsc_odg: null,
+        avsc_od_stade: null,
+        avsc_og_stade: null,
         avac_od: null,
         avac_og: null,
         avac_odg: null,
+        avac_od_stade: null,
+        avac_og_stade: null,
         avac_od_prescrite: null,
         avac_og_prescrite: null,
         avac_odg_prescrite: null,
@@ -286,6 +316,7 @@ export default function AdultExamPage() {
         cyclo_og_cylinder: null,
         cyclo_og_axis: null,
         dp: null,
+        cycloplegie: null,
       },
       ocularTension: { od: null, og: null },
       pachymetry: { od: null, og: null, cto_od: null, cto_og: null },
@@ -367,10 +398,14 @@ export default function AdultExamPage() {
         const ocularTension = mapOcularTensionApiToForm(tech.ocular_tension);
         const pachymetry = mapPachymetryApiToForm(tech.pachymetry);
 
-        if (visualAcuity) form.setValue('visualAcuity', visualAcuity);
-        if (refraction) form.setValue('refraction', refraction);
-        if (ocularTension) form.setValue('ocularTension', ocularTension);
-        if (pachymetry) form.setValue('pachymetry', pachymetry);
+        if (visualAcuity)
+          setSectionValues(form as never, 'visualAcuity', visualAcuity);
+        if (refraction)
+          setSectionValues(form as never, 'refraction', refraction);
+        if (ocularTension)
+          setSectionValues(form as never, 'ocularTension', ocularTension);
+        if (pachymetry)
+          setSectionValues(form as never, 'pachymetry', pachymetry);
       }
 
       // Charger les données cliniques
@@ -380,8 +415,8 @@ export default function AdultExamPage() {
         const perimetry = mapPerimetryApiToForm(clin.perimetry);
         const conclusion = mapConclusionApiToForm(clin.conclusion);
 
-        if (plaintes) form.setValue('plaintes', plaintes);
-        if (perimetry) form.setValue('perimetry', perimetry);
+        if (plaintes) setSectionValues(form as never, 'plaintes', plaintes);
+        if (perimetry) setSectionValues(form as never, 'perimetry', perimetry);
 
         if (clin.od) {
           const odAnterior = mapBiomicroscopyAnteriorApiToForm(
@@ -390,8 +425,10 @@ export default function AdultExamPage() {
           const odPosterior = mapBiomicroscopyPosteriorApiToForm(
             clin.od.bp_sg_posterieur,
           );
-          if (odAnterior) form.setValue('od.bp_sg_anterieur', odAnterior);
-          if (odPosterior) form.setValue('od.bp_sg_posterieur', odPosterior);
+          if (odAnterior)
+            setSectionValues(form as never, 'od.bp_sg_anterieur', odAnterior);
+          if (odPosterior)
+            setSectionValues(form as never, 'od.bp_sg_posterieur', odPosterior);
         }
         if (clin.og) {
           const ogAnterior = mapBiomicroscopyAnteriorApiToForm(
@@ -400,10 +437,13 @@ export default function AdultExamPage() {
           const ogPosterior = mapBiomicroscopyPosteriorApiToForm(
             clin.og.bp_sg_posterieur,
           );
-          if (ogAnterior) form.setValue('og.bp_sg_anterieur', ogAnterior);
-          if (ogPosterior) form.setValue('og.bp_sg_posterieur', ogPosterior);
+          if (ogAnterior)
+            setSectionValues(form as never, 'og.bp_sg_anterieur', ogAnterior);
+          if (ogPosterior)
+            setSectionValues(form as never, 'og.bp_sg_posterieur', ogPosterior);
         }
-        if (conclusion) form.setValue('conclusion', conclusion);
+        if (conclusion)
+          setSectionValues(form as never, 'conclusion', conclusion);
       }
     }
   }, [examData, attachmentsData, form, hasAnalyticsContext]);
@@ -412,7 +452,27 @@ export default function AdultExamPage() {
   // Handlers
   // =====================================================================
 
-  const handleSaveTechnical = useCallback(() => {
+  const { addNotification } = useNotifications();
+
+  /** Dit QUEL champ corriger, au lieu d'un refus du serveur sans contexte. */
+  const signalerSaisie = useCallback(
+    (message: string) => {
+      addNotification({ type: 'error', title: 'Saisie à corriger', message });
+    },
+    [addNotification],
+  );
+
+  const handleSaveTechnical = useCallback(async () => {
+    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
+    // sans valider (constate en prod sur l'examen enfant, 17/09/2026).
+    if (
+      !(await validerSection(
+        form,
+        ['visualAcuity', 'refraction', 'ocularTension', 'pachymetry'],
+        signalerSaisie,
+      ))
+    )
+      return;
     const formData = {
       visualAcuity: form.getValues('visualAcuity'),
       refraction: form.getValues('refraction'),
@@ -442,9 +502,17 @@ export default function AdultExamPage() {
         },
       },
     );
-  }, [addTechnical, form, numericExamId]);
+  }, [addTechnical, form, numericExamId, signalerSaisie]);
 
-  const handleSaveClinical = useCallback(() => {
+  const handleSaveClinical = useCallback(async () => {
+    if (
+      !(await validerSection(
+        form,
+        ['plaintes', 'perimetry', 'od', 'og', 'conclusion'],
+        signalerSaisie,
+      ))
+    )
+      return;
     const data = {
       plaintes: form.getValues('plaintes'),
       perimetry: form.getValues('perimetry'),
@@ -475,7 +543,7 @@ export default function AdultExamPage() {
         },
       },
     );
-  }, [addClinical, form, numericExamId]);
+  }, [addClinical, form, numericExamId, signalerSaisie]);
 
   const handleSaveSection = useCallback(
     (section: Section) => {
@@ -493,30 +561,48 @@ export default function AdultExamPage() {
     [handleSaveTechnical, handleSaveClinical, examData?.is_completed],
   );
 
-  const handleFinalizeExam = useCallback(() => {
-    setShowSaveDialog(false);
-    completeExam(
-      {
-        id: numericExamId,
-      },
-      {
-        onSuccess: () => {
-          if (patient.hasDriver && patient.driverId) {
-            router.push(`/conducteurs/${patient.driverId}`);
-          } else {
-            router.push(`/patients/${patient.id}`);
-          }
+  // Mesures exigées par le protocole et absentes, en attente d'un motif.
+  const [mesuresManquantes, setMesuresManquantes] = useState<string[] | null>(
+    null,
+  );
+
+  const finaliser = useCallback(
+    (motifs?: MesuresNonFaites) => {
+      setShowSaveDialog(false);
+      completeExam(
+        {
+          id: numericExamId,
+          ...(motifs && {
+            data: { mark_completed: true, mesures_non_faites: motifs },
+          }),
         },
-      },
-    );
-  }, [
-    completeExam,
-    numericExamId,
-    patient.id,
-    patient.hasDriver,
-    patient.driverId,
-    router,
-  ]);
+        {
+          onSuccess: () => {
+            setMesuresManquantes(null);
+            if (patient.hasDriver && patient.driverId) {
+              router.push(`/conducteurs/${patient.driverId}`);
+            } else {
+              router.push(`/patients/${patient.id}`);
+            }
+          },
+          onError: (erreur) => {
+            const manquantes = extraireMesuresManquantes(erreur);
+            if (manquantes) setMesuresManquantes(manquantes);
+          },
+        },
+      );
+    },
+    [
+      completeExam,
+      numericExamId,
+      patient.id,
+      patient.hasDriver,
+      patient.driverId,
+      router,
+    ],
+  );
+
+  const handleFinalizeExam = useCallback(() => finaliser(), [finaliser]);
 
   const handleUncompleteExam = useCallback(() => {
     uncompleteExam({ id: numericExamId });
@@ -612,8 +698,17 @@ export default function AdultExamPage() {
         isUncompleting={isUncompleting}
         // Attachments
         clinicalExamId={clinicalExamId}
+        dicteeNonRelue={examData?.dictee_non_relue}
         onUploaded={handleAttachmentUploaded}
       />
+      {mesuresManquantes && (
+        <MesuresNonFaitesDialog
+          mesures={mesuresManquantes}
+          isPending={isCompleting}
+          onConfirm={finaliser}
+          onCancel={() => setMesuresManquantes(null)}
+        />
+      )}
     </SidebarProvider>
   );
 }
@@ -650,6 +745,8 @@ interface AdultExamContentProps {
   isUncompleting: boolean;
   // Attachments
   clinicalExamId?: number;
+  /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
+  dicteeNonRelue?: readonly string[];
   onUploaded?: () => void;
 }
 
@@ -681,6 +778,7 @@ function AdultExamContent(props: AdultExamContentProps) {
     isCompleting,
     isUncompleting,
     clinicalExamId,
+    dicteeNonRelue,
     onUploaded,
   } = props;
 
@@ -722,7 +820,14 @@ function AdultExamContent(props: AdultExamContentProps) {
         <Header
           title="Examen Adulte"
           patientName={`${patient.lastName}, ${patient.firstName}`}
+          actions={
+            <ActionsSignalementExamen
+              typeExamen="adulte"
+              examenId={numericExamId}
+            />
+          }
         />
+        <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
         <div className="flex flex-1 overflow-hidden">
           <OrdonnanceFormDialog
@@ -804,6 +909,13 @@ function AdultExamContent(props: AdultExamContentProps) {
               className="min-w-0"
             >
               <main className="size-full overflow-y-auto p-6">
+                {/* Antécédents jamais demandés : visible à chaque ouverture du
+              dossier, jamais bloquant. L'équipe projet a retenu qu'on n'arrête
+              pas une file de cent personnes sur un champ déclaratif —
+              mais un manque que rien ne montre ne se rattrape jamais. */}
+                <div className="mb-4">
+                  <BanniereAntecedents patientId={Number(patient.id)} />
+                </div>
                 {/* Mobile section nav — hidden on md+ */}
                 <div className="mb-4 flex overflow-x-auto rounded-lg border bg-card md:hidden">
                   {sections.map((section) => (
