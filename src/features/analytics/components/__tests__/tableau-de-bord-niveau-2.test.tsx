@@ -86,16 +86,16 @@ const acuite: AnalyticsVisualAcuity = {
 };
 
 describe('C12, C17, C19 — carte acuité', () => {
-  test('donne yeux et patients', () => {
+  test('donne examens et patients (meilleur œil, C20)', () => {
     rtlRender(<VisualAcuityBarChart data={acuite} />);
-    expect(screen.getByText(/4\s?807 yeux/)).toBeInTheDocument();
+    expect(screen.getByText(/4\s?807 examens/)).toBeInTheDocument();
     expect(screen.getByText(/2\s?415 patients/)).toBeInTheDocument();
   });
 
-  test('affiche la moyenne LogMAR et le nombre d’yeux à 0', () => {
+  test('affiche la moyenne LogMAR et le nombre d’examens à 0', () => {
     rtlRender(<VisualAcuityBarChart data={acuite} />);
     expect(screen.getByText('7.3 / 10')).toBeInTheDocument();
-    expect(screen.getByText(/55 yeux à 0/)).toBeInTheDocument();
+    expect(screen.getByText(/55 examens à 0/)).toBeInTheDocument();
   });
 
   test('cite les 0 laissés hors de la moyenne faute de valeur réglée', () => {
