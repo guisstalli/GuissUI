@@ -16,6 +16,7 @@ import type {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
 } from '../../utils/form-to-api-mappers';
+import { extraireMesuresManquantes } from '../../utils/mesures-non-faites';
 
 import {
   getAdultExamsQueryOptions,
@@ -330,7 +331,9 @@ export const useCompleteAdultExam = ({
       });
       onSuccess?.(data, variables, ...args);
     },
-    onError: () => {
+    onError: (error) => {
+      // Mesures exigées sans motif : le dialogue de motifs prend le relais.
+      if (extraireMesuresManquantes(error)) return;
       addNotification({
         type: 'error',
         title: 'Erreur',

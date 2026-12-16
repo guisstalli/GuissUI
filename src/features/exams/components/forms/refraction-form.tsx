@@ -11,6 +11,7 @@ import {
   FormMessage,
   Input,
   Label,
+  TriState,
 } from '@/components/ui/form';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -30,8 +31,8 @@ interface RefractionFormProps {
  * Shared between Child and Adult exams
  *
  * FIELDS (per eye OD / OG):
- * - Sphere (-20 to +15)
- * - Cylinder (-8 to +8)
+ * - Sphere (-30 to +30)
+ * - Cylinder (-10 to +10)
  * - Axis (0–180)
  * - Visual Acuity
  * - Avec Correction: same fields (conditional on correction toggle)
@@ -107,9 +108,9 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-20"
-                    max="15"
-                    placeholder="-20 à +15"
+                    min="-30"
+                    max="30"
+                    placeholder="-30 à +30"
                     {...field}
                     value={field.value ?? ''}
                     onChange={(e) =>
@@ -133,9 +134,9 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-8"
-                    max="8"
-                    placeholder="-8 à +8"
+                    min="-10"
+                    max="10"
+                    placeholder="-10 à +10"
                     {...field}
                     value={field.value ?? ''}
                     onChange={(e) =>
@@ -220,9 +221,9 @@ export function RefractionForm({
                     <Input
                       type="number"
                       step="0.25"
-                      min="-20"
-                      max="15"
-                      placeholder="-20 à +15"
+                      min="-30"
+                      max="30"
+                      placeholder="-30 à +30"
                       {...field}
                       value={field.value ?? ''}
                       onChange={(e) =>
@@ -246,9 +247,9 @@ export function RefractionForm({
                     <Input
                       type="number"
                       step="0.25"
-                      min="-8"
-                      max="8"
-                      placeholder="-8 à +8"
+                      min="-10"
+                      max="10"
+                      placeholder="-10 à +10"
                       {...field}
                       value={field.value ?? ''}
                       onChange={(e) =>
@@ -345,8 +346,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-20"
-                    max="15"
+                    min="-30"
+                    max="30"
                     placeholder="Focale H"
                     {...field}
                     value={field.value ?? ''}
@@ -371,8 +372,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-8"
-                    max="8"
+                    min="-10"
+                    max="10"
                     placeholder="Focale V"
                     {...field}
                     value={field.value ?? ''}
@@ -429,8 +430,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-20"
-                    max="15"
+                    min="-30"
+                    max="30"
                     placeholder="Focale H"
                     {...field}
                     value={field.value ?? ''}
@@ -455,8 +456,8 @@ export function RefractionForm({
                   <Input
                     type="number"
                     step="0.25"
-                    min="-8"
-                    max="8"
+                    min="-10"
+                    max="10"
                     placeholder="Focale V"
                     {...field}
                     value={field.value ?? ''}
@@ -510,7 +511,7 @@ export function RefractionForm({
               Réfraction
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              Sphère (-20 à +15 D), Cylindre (-8 à +8 D), Axe (0-180°)
+              Sphère (-30 à +30 D), Cylindre (-10 à +10 D), Axe (0-180°)
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -533,6 +534,24 @@ export function RefractionForm({
           </div>
         </div>
       </div>
+
+      {/* Cycloplégie : oui / non / non renseigné, sans défaut */}
+      <FormField
+        control={form.control}
+        name={`${prefix}cycloplegie`}
+        render={({ field }) => (
+          <FormItem className="space-y-2 rounded-md border border-border p-3">
+            <span className="text-sm font-medium">
+              Réfraction faite sous cycloplégie
+            </span>
+            <TriState
+              aria-label="Réfraction faite sous cycloplégie"
+              value={field.value}
+              onChange={field.onChange}
+            />
+          </FormItem>
+        )}
+      />
 
       {/* Main Refraction by Eye */}
       <div className="space-y-4">
