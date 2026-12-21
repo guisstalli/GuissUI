@@ -18,6 +18,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # ================================================================
   # JOB 1 : Qualite du code
@@ -29,7 +32,7 @@ jobs:
     # api-guiss.kamalfils.app, production (main/v*) retombe sur les secrets
     # repo (app.guisstalli.com). L'environnement fusionne ses secrets avec
     # ceux du repo — les jobs continuent de lire `secrets.NEXT_PUBLIC_*`.
-    environment: ${{ (github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')) && 'production' || 'staging' }}
+    environment: ${{ github.event_name == 'pull_request' && 'staging' || ((github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')) && 'production' || 'staging') }}
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 #v4
@@ -70,7 +73,7 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
           NEXT_PUBLIC_URL: ${{ secrets.NEXT_PUBLIC_URL }}
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
+          NEXTAUTH_SECRET: build-placeholder-nextauth-secret-32chars
           NEXT_TELEMETRY_DISABLED: 1
         run: yarn build
 
@@ -85,7 +88,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Même sélection d'environnement que lint-and-typecheck : l'image develop/
     # stage est buildée avec les URLs staging (NEXT_PUBLIC_* bakées au build).
-    environment: ${{ (github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')) && 'production' || 'staging' }}
+    environment: ${{ github.event_name == 'pull_request' && 'staging' || ((github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')) && 'production' || 'staging') }}
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 #v4
