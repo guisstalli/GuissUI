@@ -88,14 +88,35 @@ describe("marque « dicté non relu » à l'enregistrement", () => {
     await waitFor(() => expect(result.current.enfant.isSuccess).toBe(true));
     expect(corps[0]).toEqual({ a: 1 });
 
+    // Relecture explicite (D19 / P1-33) : le champ part dans dictee_relue.
     act(() => result.current.review.mark('enfant.fond_oeil_detail'));
-    act(() => result.current.review.clear('enfant.fond_oeil_detail'));
+    act(() => result.current.review.markReviewed('enfant.fond_oeil_detail'));
     act(() => result.current.enfant.mutate({ id: 7, data: { a: 2 } }));
     await waitFor(() => expect(corps).toHaveLength(2));
     expect(corps[1]).toEqual({
       a: 2,
       dictee_relue: ['enfant.fond_oeil_detail'],
     });
+  });
+
+  it('un retrait sans relecture (clear) ne déclare pas le champ relu', async () => {
+    const corps: unknown[] = [];
+    server.use(
+      http.put(
+        `${API_URL}/depistage/examens/enfants/:id/clinical/`,
+        async ({ request }) => {
+          corps.push(await request.json());
+          return HttpResponse.json(examen);
+        },
+      ),
+    );
+    const { result } = renderHook(useEnsemble, { wrapper });
+
+    act(() => result.current.review.mark('enfant.fond_oeil_detail'));
+    act(() => result.current.review.clear('enfant.fond_oeil_detail'));
+    act(() => result.current.enfant.mutate({ id: 7, data: { a: 3 } }));
+    await waitFor(() => expect(corps).toHaveLength(1));
+    expect(corps[0]).toEqual({ a: 3 });
   });
 });
 

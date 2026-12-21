@@ -15,10 +15,17 @@ function originOf(url) {
   }
 }
 const API_ORIGIN = originOf(process.env.NEXT_PUBLIC_API_URL ?? '');
+const API_WS_ORIGIN = API_ORIGIN ? API_ORIGIN.replace(/^http/, 'ws') : '';
 
 // En dev, MinIO/API tournent en http://localhost : à autoriser hors production.
 const devSources = IS_DEV ? ['http://localhost:*', 'ws://localhost:*'] : [];
-const connectSrc = ["'self'", API_ORIGIN, 'https:', 'wss:', ...devSources]
+const connectSrc = [
+  "'self'",
+  API_ORIGIN,
+  API_WS_ORIGIN,
+  'https://s3.guisstalli.com',
+  ...devSources,
+]
   .filter(Boolean)
   .join(' ');
 // Images S3/MinIO présignées : https en prod, http://localhost en dev.
@@ -32,7 +39,7 @@ const imgSrc = [
 
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  `script-src 'self' 'unsafe-inline'${IS_DEV ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src ${imgSrc}`,
   "font-src 'self' data:",

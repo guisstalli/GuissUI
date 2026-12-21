@@ -28,6 +28,7 @@ export const ADMIN_AREA_PREFIXES = [
   '/administration',
   '/admin',
   '/parametres',
+  '/sites',
   // « Signaler à… » est ouvert à l'ADMIN (capacité quality.signal) : il lit et
   // émet des signalements sans toucher à aucun dossier.
   '/signalements',
@@ -203,8 +204,19 @@ export type Permission = keyof typeof PERMISSIONS;
 // =============================================================================
 
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  // ADMIN n'a pas accès à l'application interne — géré via interface admin dédiée
-  ADMIN: ['admin:users', 'admin:agent-channels', 'appointments:view'],
+  // ADMIN : rôle technique (comptes, paramètres, sites, supervision) — sans accès dossiers patients ni facturation (P6)
+  ADMIN: [
+    'admin:users',
+    'admin:agent-channels',
+    'appointments:view',
+    'settings:view',
+    'settings:manage',
+    'sites:view',
+    'sites:create',
+    'sites:edit',
+    'sites:delete',
+    'sites:hard-delete',
+  ],
 
   // SUPERUSER : toutes les permissions sans restriction (pour tests)
   SUPERUSER: [
@@ -267,30 +279,22 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'ai-reports:deliver',
   ],
 
-  // STAFF : accès complet, gestion admin incluse
+  // STAFF : accueil (patients, RDV, facturation, événements) — pas d'écriture d'examens ni de gestion comptes
   // (analytics volontairement exclu — réservé à DOCTEUR / SUPERUSER)
   STAFF: [
     'patients:view',
     'patients:create',
     'patients:edit',
     'patients:delete',
-    'patients:hard-delete',
     'patients:restore',
     'patients:view-deleted',
     'patients:bulk-import',
     'antecedents:view',
     'antecedents:edit',
     'exams:view',
-    'exams:create',
-    'exams:delete',
     'exams:technical:view',
-    'exams:technical:edit',
     'exams:clinical:view',
-    'exams:clinical:edit',
-    'exams:complete',
     'attachments:view',
-    'attachments:upload',
-    'attachments:delete',
     'consultations:view',
     'consultations:create',
     'consultations:edit',
@@ -305,10 +309,6 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'billing:view',
     'sites:view',
     'settings:view',
-    'sites:create',
-    'sites:edit',
-    'sites:delete',
-    'admin:users',
     // IA : STAFF peut consulter/générer, mais pas approuver ni diffuser
     // (AI_REPORT_ROLES backend : approve/deliver = ADMIN/SUPERUSER/DOCTEUR)
     'ai-reports:view',
@@ -384,7 +384,6 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'drivers:create',
     'drivers:edit',
     'drivers:delete',
-    'drivers:hard-delete',
     'drivers:restore',
     'drivers:view-deleted',
     'drivers:bulk-import',

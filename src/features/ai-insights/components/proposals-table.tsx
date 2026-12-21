@@ -309,6 +309,7 @@ export function ProposalsTable() {
         description="La règle ne sera plus en vigueur. Le motif est facultatif."
         submitLabel="Retirer"
         submitVariant="destructive"
+        required={false}
         isPending={retractMutation.isPending}
         isError={retractMutation.isError}
         errorMessage={

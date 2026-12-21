@@ -16,6 +16,9 @@ type DicteeReviewValue = {
   /** Champs qui ont été dictés puis corrigés ou marqués « Relu » : à clore côté API (`dictee_relue`). */
   dicteeRelue: DicteeChamp[];
   mark: (champ: DicteeChamp) => void;
+  /** Action explicite de relecture ou d'édition manuelle : bascule le champ dans `dicteeRelue`. */
+  markReviewed: (champ: DicteeChamp) => void;
+  /** Retrait pur (ex. démontage du champ sans relecture) : ne marque PAS le champ comme relu (D19 / P1-33). */
   clear: (champ: DicteeChamp) => void;
 };
 
@@ -23,10 +26,16 @@ const NOOP: DicteeReviewValue = {
   dicteeNonRelue: [],
   dicteeRelue: [],
   mark: () => {},
+  markReviewed: () => {},
   clear: () => {},
 };
 
 const DicteeReviewContext = createContext<DicteeReviewValue>(NOOP);
+
+type DicteeReviewState = {
+  nonRelue: DicteeChamp[];
+  relue: DicteeChamp[];
+};
 
 /**
  * Suit les champs dictés non relus d'un formulaire (décision D19 : le texte dicté est surligné jusqu'à relecture, mais
@@ -38,27 +47,51 @@ export function DicteeReviewProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [champs, setChamps] = useState<DicteeChamp[]>([]);
-  const [relues, setRelues] = useState<DicteeChamp[]>([]);
+  const [state, setState] = useState<DicteeReviewState>({
+    nonRelue: [],
+    relue: [],
+  });
 
   const mark = useCallback((champ: DicteeChamp) => {
-    setChamps((prev) => (prev.includes(champ) ? prev : [...prev, champ]));
-    setRelues((prev) =>
-      prev.includes(champ) ? prev.filter((c) => c !== champ) : prev,
-    );
+    setState((prev) => ({
+      nonRelue: prev.nonRelue.includes(champ)
+        ? prev.nonRelue
+        : [...prev.nonRelue, champ],
+      relue: prev.relue.includes(champ)
+        ? prev.relue.filter((c) => c !== champ)
+        : prev.relue,
+    }));
   }, []);
+
+  const markReviewed = useCallback((champ: DicteeChamp) => {
+    setState((prev) => {
+      if (!prev.nonRelue.includes(champ)) return prev;
+      return {
+        nonRelue: prev.nonRelue.filter((c) => c !== champ),
+        relue: prev.relue.includes(champ) ? prev.relue : [...prev.relue, champ],
+      };
+    });
+  }, []);
+
   const clear = useCallback((champ: DicteeChamp) => {
-    setChamps((prev) => {
-      if (!prev.includes(champ)) return prev;
-      // Un champ n'est « relu » que s'il avait été marqué dans cette session de formulaire.
-      setRelues((r) => (r.includes(champ) ? r : [...r, champ]));
-      return prev.filter((c) => c !== champ);
+    setState((prev) => {
+      if (!prev.nonRelue.includes(champ)) return prev;
+      return {
+        nonRelue: prev.nonRelue.filter((c) => c !== champ),
+        relue: prev.relue,
+      };
     });
   }, []);
 
   const value = useMemo(
-    () => ({ dicteeNonRelue: champs, dicteeRelue: relues, mark, clear }),
-    [champs, relues, mark, clear],
+    () => ({
+      dicteeNonRelue: state.nonRelue,
+      dicteeRelue: state.relue,
+      mark,
+      markReviewed,
+      clear,
+    }),
+    [state.nonRelue, state.relue, mark, markReviewed, clear],
   );
   return (
     <DicteeReviewContext.Provider value={value}>

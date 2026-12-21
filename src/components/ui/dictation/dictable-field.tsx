@@ -49,13 +49,13 @@ export function DictableField({
   const { data: config } = useDicteeConfig();
   const actif = Boolean(config?.disponible && config.champs.includes(champ));
   const [toReview, setToReview] = useState<string[] | null>(null);
-  const { mark, clear } = useDicteeReview();
+  const { mark, markReviewed: markContextReviewed, clear } = useDicteeReview();
   const nonRelu = toReview !== null;
 
   const markReviewed = useCallback(() => {
     setToReview(null);
-    clear(champ);
-  }, [champ, clear]);
+    markContextReviewed(champ);
+  }, [champ, markContextReviewed]);
 
   // Toute frappe ou collage manuel dans le champ vaut relecture. L'insertion de la dictée émet aussi un `input`, mais
   // elle est faite AVANT que l'état « non relu » ne soit posé (voir `onInserted`) : elle ne le lève donc pas.

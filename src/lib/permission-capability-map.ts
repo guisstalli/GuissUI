@@ -27,12 +27,18 @@ export const PERMISSION_TO_CAPABILITY: Partial<Record<Permission, string>> = {
   'patients:create': CAPABILITY.PATIENTS_WRITE,
   'patients:edit': CAPABILITY.PATIENTS_WRITE,
   'patients:delete': CAPABILITY.PATIENTS_DELETE,
+  'records:share': CAPABILITY.PATIENTS_EGRESS,
 
   'exams:view': CAPABILITY.EXAMS_READ,
   'exams:technical:view': CAPABILITY.EXAMS_READ,
   'exams:clinical:view': CAPABILITY.EXAMS_READ,
   'exams:technical:edit': CAPABILITY.EXAMS_TECHNICAL_WRITE,
   'exams:clinical:edit': CAPABILITY.EXAMS_CLINICAL_WRITE,
+
+  'settings:view': CAPABILITY.CONFIG_VIEW,
+  'settings:manage': CAPABILITY.CONFIG_MANAGE,
+  'admin:users': CAPABILITY.USERS_MANAGE,
+  'ai-reports:view': CAPABILITY.AI_REPORTS_VIEW,
 };
 
 /** Vrai si cette permission est arbitrée par le serveur. */
