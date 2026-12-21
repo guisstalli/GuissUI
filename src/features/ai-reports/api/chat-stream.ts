@@ -69,13 +69,35 @@ export async function streamChat({
   });
 
   if (!response.ok || !response.body) {
-    throw new Error(`Streaming indisponible (${response.status})`);
+    let msg = `Streaming indisponible (${response.status})`;
+    if (
+      response.status >= 400 &&
+      response.status < 500 &&
+      response.status !== 404 &&
+      response.status !== 405
+    ) {
+      try {
+        const payload = await response.json();
+        msg = payload?.message || payload?.detail || msg;
+      } catch {
+        // corps non JSON
+      }
+      const err = new Error(msg) as Error & {
+        business?: boolean;
+        status?: number;
+      };
+      err.business = true;
+      err.status = response.status;
+      throw err;
+    }
+    throw new Error(msg);
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   let done: ChatResponse | null = null;
+  let started = false;
 
   // Parse SSE : blocs séparés par une ligne vide, lignes `event:`/`data:`.
   const handleBlock = (block: string) => {
@@ -102,6 +124,7 @@ export async function streamChat({
       err.business = true;
       throw err;
     } else if (eventName === 'start') {
+      started = true;
       onEvent({ type: 'start', conversation_id: data.conversation_id });
     } else if (eventName === 'step') {
       onEvent({ type: 'step', index: data.index });
@@ -113,7 +136,7 @@ export async function streamChat({
   for (;;) {
     const { value, done: streamDone } = await reader.read();
     if (streamDone) break;
-    buffer += decoder.decode(value, { stream: true });
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
     let sep: number;
     while ((sep = buffer.indexOf('\n\n')) !== -1) {
       const block = buffer.slice(0, sep);
@@ -121,7 +144,19 @@ export async function streamChat({
       if (block.trim()) handleBlock(block);
     }
   }
+  if (buffer.trim()) {
+    handleBlock(buffer);
+  }
 
-  if (!done) throw new Error('Flux interrompu avant la réponse finale.');
+  if (!done) {
+    const err = new Error(
+      'Flux interrompu avant la réponse finale.',
+    ) as Error & {
+      business?: boolean;
+    };
+    // Si le flux a déjà démarré côté backend, ne pas relancer postChat (évite double run LLM — P1-36/P1-65)
+    if (started) err.business = true;
+    throw err;
+  }
   return done;
 }

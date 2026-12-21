@@ -23,7 +23,11 @@ import {
   Textarea,
 } from '@/components/ui/form';
 
-import { reasonFormSchema, type ReasonFormValues } from '../types';
+import {
+  reasonFormSchema,
+  retractFormSchema,
+  type ReasonFormValues,
+} from '../types';
 
 interface ReasonDialogProps {
   open: boolean;
@@ -32,6 +36,7 @@ interface ReasonDialogProps {
   description: string;
   submitLabel: string;
   submitVariant?: 'default' | 'destructive' | 'outline';
+  required?: boolean;
   isPending: boolean;
   isError: boolean;
   errorMessage?: string;
@@ -51,13 +56,14 @@ export function ReasonDialog({
   description,
   submitLabel,
   submitVariant = 'destructive',
+  required = true,
   isPending,
   isError,
   errorMessage,
   onSubmit,
 }: ReasonDialogProps) {
   const form = useForm<ReasonFormValues>({
-    resolver: zodResolver(reasonFormSchema),
+    resolver: zodResolver(required ? reasonFormSchema : retractFormSchema),
     defaultValues: { reason: '' },
   });
 

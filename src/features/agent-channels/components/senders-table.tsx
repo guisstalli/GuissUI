@@ -177,7 +177,7 @@ function SendersTableBody({
               </td>
               <td className="px-3 py-2 text-right">
                 <ConfirmationDialog
-                  isDone={deleteMutation.isPending}
+                  isDone={deleteMutation.isSuccess}
                   icon="danger"
                   title="Révoquer cette identité ?"
                   body={`${sender.identifier} ne pourra plus discuter avec l'assistant tant qu'elle n'est pas réautorisée.`}

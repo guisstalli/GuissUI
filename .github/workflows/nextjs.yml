@@ -172,7 +172,7 @@ jobs:
             const sha = '${{ github.sha }}'
 
             const isProd = ref === 'main' || ref.startsWith('v')
-            const owner = isProd ? 'guisstalli' : 'Kamal-Fils'
+            const owner = isProd ? 'guisstalli' : 'CasaMange'
             const event_type = isProd ? 'deploy-frontend' : 'deploy-guiss-frontend'
 
             await github.rest.repos.createDispatchEvent({

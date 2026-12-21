@@ -18,7 +18,11 @@ import { useAgentMemory, useClearAgentMemory } from '../../api/agent-memory';
 export function AgentMemoryPanel() {
   const { addNotification } = useNotifications();
   const { data, isLoading } = useAgentMemory();
-  const { mutate: oublier, isPending } = useClearAgentMemory({
+  const {
+    mutate: oublier,
+    isPending,
+    isSuccess,
+  } = useClearAgentMemory({
     onSuccess: () =>
       addNotification({
         type: 'success',
@@ -51,7 +55,7 @@ export function AgentMemoryPanel() {
         title="Tout faire oublier ?"
         body="L’assistant repartira sans aucune préférence enregistrée pour vous."
         cancelButtonText="Annuler"
-        isDone={!isPending}
+        isDone={isSuccess}
         triggerButton={
           <Button
             variant="ghost"
