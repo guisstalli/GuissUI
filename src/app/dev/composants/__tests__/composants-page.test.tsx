@@ -1,5 +1,4 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@/app/_shell', () => ({
   AppShell: ({
@@ -38,20 +37,26 @@ describe('/dev/composants', () => {
   });
 
   test('le bouton Enregistrer devient Enregistré sur place', async () => {
-    render(<ComposantsPage />);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Enregistrer l’examen' }),
-    );
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      render(<ComposantsPage />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Enregistrer l’examen' }),
+      );
+      act(() => {
+        vi.advanceTimersByTime(450);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(
       await screen.findByRole('button', { name: /Enregistré/ }),
     ).toBeInTheDocument();
   });
 
-  test('le mode plein soleil se bascule', async () => {
+  test('le mode plein soleil se bascule', () => {
     render(<ComposantsPage />);
-    await userEvent.click(
-      screen.getByRole('switch', { name: 'Mode plein soleil' }),
-    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Mode plein soleil' }));
     expect(document.documentElement).toHaveClass('soleil');
   });
 });

@@ -5,7 +5,7 @@ import { optionalPhoneSchema } from '@/utils/phone';
 export const UserListItemSchema = z.object({
   id: z.number(),
   email: z.string(),
-  phone_number: z.string(),
+  phone_number: z.string().nullable().optional(),
   role: z.enum([
     'ADMIN',
     'STAFF',

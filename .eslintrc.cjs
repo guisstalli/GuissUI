@@ -1,3 +1,18 @@
+const fs = require('fs');
+const path = require('path');
+
+const featuresDir = path.join(__dirname, 'src', 'features');
+const featureZones = fs.existsSync(featuresDir)
+  ? fs
+      .readdirSync(featuresDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => ({
+        target: `./src/features/${entry.name}`,
+        from: './src/features',
+        except: [`./${entry.name}`],
+      }))
+  : [];
+
 module.exports = {
   root: true,
   env: {
@@ -47,88 +62,8 @@ module.exports = {
           'error',
           {
             zones: [
-              // disables cross-feature imports:
-              // eg. src/features/exams should not import from src/features/patients, etc.
-              {
-                target: './src/features/admin',
-                from: './src/features',
-                except: ['./admin'],
-              },
-              {
-                target: './src/features/ai-reports',
-                from: './src/features',
-                except: ['./ai-reports'],
-              },
-              {
-                target: './src/features/analytics',
-                from: './src/features',
-                except: ['./analytics'],
-              },
-              {
-                target: './src/features/appointments',
-                from: './src/features',
-                except: ['./appointments'],
-              },
-              {
-                target: './src/features/auth',
-                from: './src/features',
-                except: ['./auth'],
-              },
-              {
-                target: './src/features/billing',
-                from: './src/features',
-                except: ['./billing'],
-              },
-              {
-                target: './src/features/clinic',
-                from: './src/features',
-                except: ['./clinic'],
-              },
-              {
-                target: './src/features/dashboard',
-                from: './src/features',
-                except: ['./dashboard'],
-              },
-              {
-                target: './src/features/drivers',
-                from: './src/features',
-                except: ['./drivers'],
-              },
-              {
-                target: './src/features/events',
-                from: './src/features',
-                except: ['./events'],
-              },
-              {
-                target: './src/features/exams',
-                from: './src/features',
-                except: ['./exams'],
-              },
-              {
-                target: './src/features/medicaments-admin',
-                from: './src/features',
-                except: ['./medicaments-admin'],
-              },
-              {
-                target: './src/features/notifications',
-                from: './src/features',
-                except: ['./notifications'],
-              },
-              {
-                target: './src/features/patients',
-                from: './src/features',
-                except: ['./patients'],
-              },
-              {
-                target: './src/features/sites',
-                from: './src/features',
-                except: ['./sites'],
-              },
-              {
-                target: './src/features/users',
-                from: './src/features',
-                except: ['./users'],
-              },
+              // disables cross-feature imports dynamically for all src/features/*
+              ...featureZones,
               // enforce unidirectional codebase:
 
               // e.g. src/app can import from src/features but not the other way around
@@ -141,8 +76,10 @@ module.exports = {
               {
                 target: [
                   './src/components',
+                  './src/config',
                   './src/hooks',
                   './src/lib',
+                  './src/stores',
                   './src/types',
                   './src/utils',
                 ],

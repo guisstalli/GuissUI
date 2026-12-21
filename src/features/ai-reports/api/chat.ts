@@ -62,14 +62,14 @@ export const useChat = ({
   mutationConfig,
 }: {
   mutationConfig?: {
-    onSuccess?: (response: ChatResponse) => void;
+    onSuccess?: (response: ChatResponse, variables: ChatInput) => void;
     onError?: (error: Error) => void;
   };
 } = {}) =>
   useMutation({
     mutationFn: postChat,
-    onSuccess: (response) => {
-      mutationConfig?.onSuccess?.(response);
+    onSuccess: (response, variables) => {
+      mutationConfig?.onSuccess?.(response, variables);
     },
     onError: (error) => {
       mutationConfig?.onError?.(error);
