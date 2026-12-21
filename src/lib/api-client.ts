@@ -246,7 +246,7 @@ async function fetchApi<T>(
           "Vous n'avez pas les permissions nécessaires pour cette action.",
       });
     }
-    throw new Error('Forbidden');
+    throw new ApiError('Forbidden', 403);
   }
 
   // Handle other errors

@@ -20,6 +20,7 @@ export default function SitesPage() {
           <div className="relative max-w-sm flex-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Rechercher un site par nom ou code"
               placeholder="Rechercher un site par nom ou code..."
               className="pl-9"
               value={searchQuery}

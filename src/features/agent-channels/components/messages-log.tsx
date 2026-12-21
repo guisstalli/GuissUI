@@ -10,7 +10,7 @@ import {
   Inbox,
   TriangleAlert,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -63,6 +63,13 @@ export function MessagesLog() {
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(
+    () => () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    },
+    [],
+  );
+
   const handleSearchChange = (value: string) => {
     setSearchInput(value);
     if (searchTimer.current) clearTimeout(searchTimer.current);
@@ -93,6 +100,10 @@ export function MessagesLog() {
     !!debouncedSearch;
 
   const resetFilters = () => {
+    if (searchTimer.current) {
+      clearTimeout(searchTimer.current);
+      searchTimer.current = null;
+    }
     setChannel('');
     setDirection('');
     setStatut('');

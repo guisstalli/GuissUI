@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+
+import { authOptions } from '@/lib/auth-options';
 
 const TOKEN_URL = 'https://icdaccessmanagement.who.int/connect/token';
 const SEARCH_URL = 'https://id.who.int/icd/release/11/2024-01/mms/search';
+const ICD_FETCH_TIMEOUT_MS = 8000;
+const ICD_MAX_QUERY_LENGTH = 120;
 
 let cachedToken: string | null = null;
 let tokenExpiresAt = 0;
@@ -27,6 +32,7 @@ async function getAccessToken(): Promise<string> {
       client_secret: clientSecret,
       scope: 'icdapi_access',
     }),
+    signal: AbortSignal.timeout(ICD_FETCH_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -52,10 +58,22 @@ async function getAccessToken(): Promise<string> {
 }
 
 export async function GET(request: NextRequest) {
-  const query = request.nextUrl.searchParams.get('q');
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Non authentifié' }, { status: 401 });
+  }
 
-  if (!query || query.trim().length < 2) {
+  const query = request.nextUrl.searchParams.get('q')?.trim();
+
+  if (!query || query.length < 2) {
     return NextResponse.json({ destinationEntities: [] });
+  }
+
+  if (query.length > ICD_MAX_QUERY_LENGTH) {
+    return NextResponse.json(
+      { error: 'Requête trop longue (maximum 120 caractères)' },
+      { status: 400 },
+    );
   }
 
   try {
@@ -74,6 +92,7 @@ export async function GET(request: NextRequest) {
         'Accept-Language': 'fr',
         'API-Version': 'v2',
       },
+      signal: AbortSignal.timeout(ICD_FETCH_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -89,6 +108,7 @@ export async function GET(request: NextRequest) {
             'Accept-Language': 'fr',
             'API-Version': 'v2',
           },
+          signal: AbortSignal.timeout(ICD_FETCH_TIMEOUT_MS),
         });
         if (retryResponse.ok) {
           const data = await retryResponse.json();
