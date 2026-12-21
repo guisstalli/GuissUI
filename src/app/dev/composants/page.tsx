@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AppShell as Shell } from '@/app/_shell';
 import { Badge } from '@/components/ui/badge/badge';
@@ -101,10 +101,19 @@ function EtapesDemo() {
 
 function EnregistreDemo() {
   const { status, markSaving, markSaved } = useSavedStatus();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const enregistrer = () => {
     markSaving();
-    setTimeout(markSaved, 400);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(markSaved, 400);
   };
 
   return (

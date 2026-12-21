@@ -186,7 +186,11 @@ export default function GestionEvenementsPage() {
           </div>
           <div className="flex items-center gap-3">
             <Button variant="outline" size="sm" asChild>
-              <Link href="/public/evenements" target="_blank">
+              <Link
+                href="/public/evenements"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <ExternalLink className="mr-2 size-4" />
                 Page publique
               </Link>
