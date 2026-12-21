@@ -99,7 +99,7 @@ describe("marque « dicté non relu » à l'enregistrement", () => {
     });
   });
 
-  it("un retrait sans relecture (clear) ne déclare pas le champ relu", async () => {
+  it('un retrait sans relecture (clear) ne déclare pas le champ relu', async () => {
     const corps: unknown[] = [];
     server.use(
       http.put(
