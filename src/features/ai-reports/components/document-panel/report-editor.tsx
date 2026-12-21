@@ -100,19 +100,21 @@ export function ReportEditor({ report }: { report: ReportDetail }) {
 
   return (
     <div className="space-y-3">
-      {corrigeable && (
+      {(corrigeable || aEteCorrige) && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setBrouillon(texte);
-              setEnEdition(true);
-            }}
-          >
-            <Pencil className="mr-1.5 size-3.5" aria-hidden />
-            Corriger le rapport
-          </Button>
+          {corrigeable && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setBrouillon(texte);
+                setEnEdition(true);
+              }}
+            >
+              <Pencil className="mr-1.5 size-3.5" aria-hidden />
+              Corriger le rapport
+            </Button>
+          )}
           {aEteCorrige && (
             <Button
               size="sm"

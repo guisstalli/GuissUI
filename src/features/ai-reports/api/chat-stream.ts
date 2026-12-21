@@ -108,44 +108,63 @@ export async function streamChat({
       else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
     }
     if (dataLines.length === 0) return;
-    const data = JSON.parse(dataLines.join('\n'));
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(dataLines.join('\n')) as Record<string, unknown>;
+    } catch {
+      return;
+    }
     if (eventName === 'done') {
-      done = data as ChatResponse;
-      onEvent({ type: 'done', payload: data as ChatResponse });
+      done = data as unknown as ChatResponse;
+      onEvent({ type: 'done', payload: data as unknown as ChatResponse });
     } else if (eventName === 'error') {
-      onEvent({ type: 'error', message: data.message });
+      const errMsg =
+        typeof data.message === 'string' && data.message
+          ? data.message
+          : 'Erreur du service IA.';
+      onEvent({ type: 'error', message: errMsg });
       // Erreur MÉTIER (budget, quota, indisponibilité) émise par le backend :
       // à afficher telle quelle, PAS de repli synchrone (éviter un double run).
-      const err = new Error(
-        data.message || 'Erreur du service IA.',
-      ) as Error & {
+      const err = new Error(errMsg) as Error & {
         business?: boolean;
       };
       err.business = true;
       throw err;
     } else if (eventName === 'start') {
       started = true;
-      onEvent({ type: 'start', conversation_id: data.conversation_id });
+      onEvent({
+        type: 'start',
+        conversation_id: Number(data.conversation_id),
+      });
     } else if (eventName === 'step') {
-      onEvent({ type: 'step', index: data.index });
+      onEvent({ type: 'step', index: Number(data.index) });
     } else if (eventName === 'tools') {
-      onEvent({ type: 'tools', index: data.index, tools: data.tools });
+      onEvent({
+        type: 'tools',
+        index: Number(data.index),
+        tools: Array.isArray(data.tools) ? (data.tools as string[]) : [],
+      });
     }
   };
 
-  for (;;) {
-    const { value, done: streamDone } = await reader.read();
-    if (streamDone) break;
-    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
-    let sep: number;
-    while ((sep = buffer.indexOf('\n\n')) !== -1) {
-      const block = buffer.slice(0, sep);
-      buffer = buffer.slice(sep + 2);
-      if (block.trim()) handleBlock(block);
+  try {
+    for (;;) {
+      const { value, done: streamDone } = await reader.read();
+      if (streamDone) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      let sep: number;
+      while ((sep = buffer.indexOf('\n\n')) !== -1) {
+        const block = buffer.slice(0, sep);
+        buffer = buffer.slice(sep + 2);
+        if (block.trim()) handleBlock(block);
+      }
     }
-  }
-  if (buffer.trim()) {
-    handleBlock(buffer);
+    buffer += decoder.decode().replace(/\r\n/g, '\n');
+    if (buffer.trim()) {
+      handleBlock(buffer);
+    }
+  } finally {
+    reader.releaseLock();
   }
 
   if (!done) {
