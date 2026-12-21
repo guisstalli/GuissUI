@@ -38,7 +38,8 @@ export const Effectif = ({
       ({texte})
       {total < SMALL_SAMPLE_THRESHOLD && (
         <span className="ml-1 font-medium text-amber-700 dark:text-amber-400">
-          effectif faible
+          <span>effectif faible</span>{' '}
+          <span>(moins de {SMALL_SAMPLE_THRESHOLD} mesures)</span>
         </span>
       )}
     </span>
