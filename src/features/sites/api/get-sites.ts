@@ -1,6 +1,7 @@
 import { useQuery, queryOptions } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
+import { fetchAllPages } from '@/lib/fetch-all-pages';
 
 import { SiteListResponse } from '../types';
 
@@ -23,7 +24,16 @@ export const getSitesQueryOptions = (params?: {
 }) => {
   return queryOptions({
     queryKey: ['sites', params],
-    queryFn: () => getSites({ params }),
+    // Si `limit` est fourni sans `offset`, on suit les pages suivantes plutôt
+    // que de tronquer la liste en silence (sélecteurs de site).
+    queryFn: () =>
+      params?.limit && params.offset === undefined
+        ? fetchAllPages(
+            ({ limit, offset }) =>
+              getSites({ params: { ...params, limit, offset } }),
+            params.limit,
+          ).then((r) => r as SiteListResponse)
+        : getSites({ params }),
   });
 };
 
