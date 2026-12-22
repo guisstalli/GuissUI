@@ -14,6 +14,7 @@ import { useState } from 'react';
 
 import { PublicShell } from '@/components/public/public-shell';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TruncationNotice } from '@/components/ui/truncation-notice/truncation-notice';
 import { usePublicEvents } from '@/features/events/api/get-public-events';
 import type { EventPublic } from '@/features/events/types/schemas';
 import { estSurPlusieursJours } from '@/features/events/utils/format-periode';
@@ -406,6 +407,11 @@ export default function EvenementsPage() {
             {filtered.length} résultat{filtered.length !== 1 ? 's' : ''}
           </span>
         </div>
+
+        <TruncationNotice
+          shown={allEvents.length}
+          total={(eventsData as { count?: number } | undefined)?.count}
+        />
 
         {/* grid */}
         {isLoading ? (
