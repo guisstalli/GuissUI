@@ -1,8 +1,8 @@
 'use client';
 
-import { ExternalLink, MessageCircle, Sparkles, X } from 'lucide-react';
+import { ExternalLink, MessageCircle, Sparkles, Square, X } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -75,6 +75,8 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
   const [enVol, setEnVol] = useState(false);
   const [etapes, setEtapes] = useState<EtapeProgression[]>([]);
   const abandon = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abandon.current?.abort(), []);
 
   const entrees = useMemo(
     () => entreesDuPerimetre(filters, siteNames),
@@ -264,7 +266,10 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
           variant="ghost"
           size="sm"
           className="h-7 px-2"
-          onClick={() => setOuverte(false)}
+          onClick={() => {
+            abandon.current?.abort();
+            setOuverte(false);
+          }}
           aria-label="Fermer la discussion"
         >
           <X className="size-4" aria-hidden />
@@ -301,13 +306,25 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
       <div className="border-t border-border p-2.5">
         {enVol && (
           <div className="mb-2 space-y-2">
-            <p
-              className="flex items-center gap-2 text-xs text-muted-foreground"
-              aria-live="polite"
-            >
-              <Spinner className="size-3" />
-              L&apos;assistant réfléchit…
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p
+                className="flex items-center gap-2 text-xs text-muted-foreground"
+                aria-live="polite"
+              >
+                <Spinner className="size-3" />
+                L&apos;assistant réfléchit…
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-6 gap-1 px-2 text-xs"
+                onClick={() => abandon.current?.abort()}
+              >
+                <Square className="size-3" aria-hidden />
+                Arrêter
+              </Button>
+            </div>
             <ChatProgress etapes={etapes} />
           </div>
         )}

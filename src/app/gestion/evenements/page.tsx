@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/dialog/dialog';
 import { Form } from '@/components/ui/form/form';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TruncationNotice } from '@/components/ui/truncation-notice/truncation-notice';
 import { useCreateEvent } from '@/features/events/api/create-event';
 import { useStaffEvents } from '@/features/events/api/get-staff-events';
 import {
@@ -165,6 +166,8 @@ export default function GestionEvenementsPage() {
     (data as { results?: EventStaff[] })?.results ??
     (Array.isArray(data) ? (data as EventStaff[]) : []);
 
+  const eventsTotal = (data as { count?: number } | undefined)?.count;
+
   const TABS = [
     { value: 'all', label: 'Tous' },
     { value: 'planifie', label: 'Planifiés' },
@@ -186,7 +189,11 @@ export default function GestionEvenementsPage() {
           </div>
           <div className="flex items-center gap-3">
             <Button variant="outline" size="sm" asChild>
-              <Link href="/public/evenements" target="_blank">
+              <Link
+                href="/public/evenements"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <ExternalLink className="mr-2 size-4" />
                 Page publique
               </Link>
@@ -233,6 +240,7 @@ export default function GestionEvenementsPage() {
           </div>
         ) : (
           <div className="space-y-3">
+            <TruncationNotice shown={events.length} total={eventsTotal} />
             {events.map((event) => (
               <div
                 key={event.slug}

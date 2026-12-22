@@ -134,6 +134,7 @@ function SendersTableBody({
             <th className="px-3 py-2">Canal</th>
             <th className="px-3 py-2">Identité</th>
             <th className="px-3 py-2">Compte lié</th>
+            <th className="px-3 py-2">Statut</th>
             <th className="px-3 py-2">Discussion</th>
             <th className="px-3 py-2">Actions sensibles</th>
             <th className="px-3 py-2" aria-label="Révoquer" />
@@ -151,6 +152,13 @@ function SendersTableBody({
                 {sender.identifier}
               </td>
               <td className="px-3 py-2">{sender.user_email}</td>
+              <td className="px-3 py-2">
+                {sender.confirmed === false ? (
+                  <Badge variant="secondary">En attente</Badge>
+                ) : (
+                  <Badge variant="outline">Confirmé</Badge>
+                )}
+              </td>
               <td className="px-3 py-2">
                 <Switch
                   checked={sender.can_chat}
@@ -177,7 +185,7 @@ function SendersTableBody({
               </td>
               <td className="px-3 py-2 text-right">
                 <ConfirmationDialog
-                  isDone={deleteMutation.isPending}
+                  isDone={deleteMutation.isSuccess}
                   icon="danger"
                   title="Révoquer cette identité ?"
                   body={`${sender.identifier} ne pourra plus discuter avec l'assistant tant qu'elle n'est pas réautorisée.`}

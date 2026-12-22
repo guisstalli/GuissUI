@@ -47,6 +47,7 @@ import {
 } from '@/components/ui/tabs/tabs';
 import { useDriver } from '@/features/drivers/api/get-driver';
 import { useUpdateDriver } from '@/features/drivers/api/update-driver';
+import { DriverAccidentsCard } from '@/features/drivers/components/driver-accidents-card';
 import { DriverForm } from '@/features/drivers/components/driver-form';
 import type { DriverCreate } from '@/features/drivers/types/schemas';
 import {
@@ -610,6 +611,8 @@ export default function DriverDetailPage() {
                   </dl>
                 </div>
               </div>
+
+              <DriverAccidentsCard driverId={driver.id} accidents={driver} />
             </div>
           </div>
         </TabsContent>

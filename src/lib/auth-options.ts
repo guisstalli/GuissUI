@@ -95,38 +95,70 @@ function enTetesProxyInterne(): Record<string, string> {
   return { 'X-Forwarded-Proto': 'https' };
 }
 
-async function refreshAccessToken(token: JWT): Promise<JWT> {
+function decodeJwtExpMs(accessToken: string | undefined): number {
+  if (!accessToken) return Date.now() + 60 * 60 * 1000;
   try {
-    // Egalement serveur-a-serveur : meme raison de passer par le reseau interne.
-    const response = await fetch(`${API_URL_INTERNE}/auth/jwt/refresh/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...enTetesProxyInterne(),
-      },
-      body: JSON.stringify({ refresh: token.refreshToken }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw data;
+    const parts = accessToken.split('.');
+    if (parts.length < 2) return Date.now() + 60 * 60 * 1000;
+    const payload = JSON.parse(
+      Buffer.from(parts[1], 'base64url').toString('utf8'),
+    );
+    if (typeof payload.exp === 'number') {
+      return payload.exp * 1000;
     }
-
-    return {
-      ...token,
-      accessToken: data.access,
-      // Refresh token rotation: use new refresh if provided, keep old otherwise
-      refreshToken: data.refresh ?? token.refreshToken,
-      expiresAt: Date.now() + 60 * 60 * 1000,
-    };
-  } catch (error) {
-    console.error('[auth] Token refresh failed:', error);
-    return {
-      ...token,
-      error: 'RefreshAccessTokenError',
-    };
+  } catch {
+    // repli 60 min
   }
+  return Date.now() + 60 * 60 * 1000;
+}
+
+const inFlightRefreshes = new Map<string, Promise<JWT>>();
+
+async function refreshAccessToken(token: JWT): Promise<JWT> {
+  const key = token.refreshToken ?? '';
+  const existing = key ? inFlightRefreshes.get(key) : undefined;
+  if (existing) return existing;
+
+  const task = (async (): Promise<JWT> => {
+    try {
+      // Egalement serveur-a-serveur : meme raison de passer par le reseau interne.
+      const response = await fetch(`${API_URL_INTERNE}/auth/jwt/refresh/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...enTetesProxyInterne(),
+        },
+        body: JSON.stringify({ refresh: token.refreshToken }),
+      });
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        throw new Error(`HTTP ${response.status}: ${text.slice(0, 200)}`);
+      }
+
+      const data = await response.json();
+
+      return {
+        ...token,
+        accessToken: data.access,
+        // Refresh token rotation: use new refresh if provided, keep old otherwise
+        refreshToken: data.refresh ?? token.refreshToken,
+        expiresAt: decodeJwtExpMs(data.access),
+        error: undefined,
+      };
+    } catch (error) {
+      console.error('[auth] Token refresh failed:', error);
+      return {
+        ...token,
+        error: 'RefreshAccessTokenError',
+      };
+    } finally {
+      if (key) inFlightRefreshes.delete(key);
+    }
+  })();
+
+  if (key) inFlightRefreshes.set(key, task);
+  return task;
 }
 
 export const authOptions: NextAuthOptions = {

@@ -20,6 +20,7 @@ export const allowedSenderSchema = z.object({
   can_trigger_actions: z.boolean(),
   conversation_id: z.number().nullable(),
   approved_by_email: z.string().nullable(),
+  confirmed: z.boolean().optional(),
   created_at: z.string(),
 });
 export type AllowedSender = z.infer<typeof allowedSenderSchema>;

@@ -11,7 +11,11 @@ import type {
   VisionBinoculaireApi,
   MedicalHistoryApi,
 } from '../types/api-schemas';
-import type { ExamenAdditionel } from '../types/schemas';
+import {
+  PTOSIS_TYPES,
+  STADES_BASSE_VISION,
+  type ExamenAdditionel,
+} from '../types/schemas';
 import type {
   VisualAcuity,
   Refraction,
@@ -52,6 +56,12 @@ export const toNumber = (
   return isNaN(num) ? null : num;
 };
 
+/** Stade de basse vision connu, sinon null (une valeur inconnue ne doit pas casser le formulaire). */
+export const toStade = (
+  value: string | null | undefined,
+): (typeof STADES_BASSE_VISION)[number] | null =>
+  STADES_BASSE_VISION.find((stade) => stade === value) ?? null;
+
 /**
  * Convertit un number en string pour l'envoi à l'API
  */
@@ -76,13 +86,21 @@ export const mapVisualAcuityApiToForm = (
   if (!data) return undefined;
   return {
     parinaud: toNumber(data.parinaud),
+    parinaud_od: toNumber(data.parinaud_od),
+    parinaud_og: toNumber(data.parinaud_og),
+    // Dossier ancien : seul l'ancien champ unique existe, il se lit comme « deux yeux ».
+    parinaud_odg: toNumber(data.parinaud_odg ?? data.parinaud),
     correction: data.correction ?? false,
     avsc_od: toNumber(data.avsc_od),
     avsc_og: toNumber(data.avsc_og),
     avsc_odg: toNumber(data.avsc_odg),
+    avsc_od_stade: toStade(data.avsc_od_stade),
+    avsc_og_stade: toStade(data.avsc_og_stade),
     avac_od: toNumber(data.avac_od),
     avac_og: toNumber(data.avac_og),
     avac_odg: toNumber(data.avac_odg),
+    avac_od_stade: toStade(data.avac_od_stade),
+    avac_og_stade: toStade(data.avac_og_stade),
     avac_od_prescrite: toNumber(data.avac_od_prescrite),
     avac_og_prescrite: toNumber(data.avac_og_prescrite),
     avac_odg_prescrite: toNumber(data.avac_odg_prescrite),
@@ -123,6 +141,7 @@ export const mapRefractionApiToForm = (
   if (!data) return undefined;
   return {
     correction: data.correction_prescrite ?? false,
+    cycloplegie: data.cycloplegie ?? null,
     // Réfraction standard OD
     od_sphere: toNumber(data.od_s),
     od_cylinder: toNumber(data.od_c),
@@ -226,7 +245,9 @@ export const mapPlaintesApiToForm = (
     nystagmus_eye: data.nystagmus_eye as Eye | null,
     ptosis: data.ptosis ?? false,
     ptosis_eye: data.ptosis_eye as Eye | null,
-    ptosis_type: data.ptosis_type as PtosisType | null,
+    // Un type inconnu (ancienne liste) se lit comme « pas de type » : il est facultatif.
+    ptosis_type: (PTOSIS_TYPES.find((t) => t === data.ptosis_type) ??
+      null) as PtosisType | null,
   };
 };
 
@@ -384,7 +405,7 @@ export const mapMedicalHistoryApiToForm = (
   return {
     id: data.id,
     patient: data.patient,
-    has_antecedents: data.has_antecedents ?? false,
+    has_antecedents: data.has_antecedents ?? null,
     has_antecedents_medico_chirurgicaux:
       data.has_antecedents_medico_chirurgicaux ?? false,
     antecedents_medico_chirurgicaux: data.antecedents_medico_chirurgicaux || [],

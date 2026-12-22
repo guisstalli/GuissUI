@@ -10,6 +10,7 @@ import {
   ROLES,
   canAccessInternalApp,
   isAdminAreaPath,
+  isPathBlockedForRole,
 } from '@/lib/authorization';
 
 function isPublicPath(pathname: string, hoteVitrine: boolean): boolean {
@@ -77,7 +78,9 @@ export function InternalAppGuard({
   // /unauthorized qui lui affirmait ne pas avoir le rôle Administrateur.
   const estAdmin = user?.role === ROLES.ADMIN;
   const hasAccess =
-    canAccessInternalApp(user) || (estAdmin && isAdminAreaPath(pathname));
+    (canAccessInternalApp(user) &&
+      !isPathBlockedForRole(user?.role, pathname)) ||
+    (estAdmin && isAdminAreaPath(pathname));
 
   useEffect(() => {
     if (isPublic || isLoading || !isAuthenticated) return;

@@ -21,6 +21,13 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 
+import {
+  STADE_BASSE_VISION_LABELS,
+  STADES_BASSE_VISION,
+} from '../../types/schemas';
+
+import { AcuityAlerts } from './acuity-alerts';
+
 const PARINAUD_VALUES = [
   '1.5',
   '2',
@@ -35,8 +42,176 @@ const PARINAUD_VALUES = [
   '14',
 ];
 
+const EYES = [
+  { key: 'od', label: 'OD (Droit)' },
+  { key: 'og', label: 'OG (Gauche)' },
+  { key: 'odg', label: 'ODG (Binoculaire)' },
+] as const;
+
 interface VisualAcuityFormProps {
   namePrefix?: string;
+}
+
+/** Parinaud d'un œil : liste P1,5 à P14, effaçable. */
+function ParinaudSelect({ name, label }: { name: string; label: string }) {
+  const form = useFormContext();
+  return (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel className="text-xs">{label}</FormLabel>
+          <Select
+            onValueChange={(val) => field.onChange(val ? Number(val) : null)}
+            value={field.value?.toString() ?? ''}
+          >
+            <FormControl>
+              <SelectTrigger>
+                <SelectValue placeholder="Sélectionner..." />
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              {PARINAUD_VALUES.map((val) => (
+                <SelectItem key={val} value={val}>
+                  {val}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {field.value != null && (
+            <button
+              type="button"
+              className="text-xs text-muted-foreground underline"
+              aria-label={`Effacer le Parinaud ${label}`}
+              onClick={() => field.onChange(null)}
+            >
+              Effacer
+            </button>
+          )}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/** Valeur d'acuité (0 à 10). */
+function AcuiteInput({ name, label }: { name: string; label: string }) {
+  const form = useFormContext();
+  return (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel className="text-xs">{label}</FormLabel>
+          <FormControl>
+            <Input
+              type="number"
+              step="0.001"
+              min="0"
+              max="10"
+              placeholder="0 - 10"
+              {...field}
+              value={field.value ?? ''}
+              onChange={(e) =>
+                field.onChange(e.target.value ? Number(e.target.value) : null)
+              }
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/**
+ * Stade de basse vision : ce que « 0 » veut dire. N'apparaît que si l'acuité
+ * de l'œil vaut 0 (champ conditionnel) ; revenir à une autre valeur le vide.
+ */
+function StadeSelect({
+  acuiteName,
+  stadeName,
+  label,
+}: {
+  acuiteName: string;
+  stadeName: string;
+  label: string;
+}) {
+  const form = useFormContext();
+  const acuite = useWatch({ control: form.control, name: acuiteName });
+  if (acuite !== 0) return null;
+  return (
+    <FormField
+      control={form.control}
+      name={stadeName}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel className="text-xs">{label}</FormLabel>
+          <Select
+            onValueChange={(val) => field.onChange(val || null)}
+            value={field.value ?? ''}
+          >
+            <FormControl>
+              <SelectTrigger>
+                <SelectValue placeholder="Stade requis..." />
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              {STADES_BASSE_VISION.map((stade) => (
+                <SelectItem key={stade} value={stade}>
+                  {STADE_BASSE_VISION_LABELS[stade]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/** Un groupe d'acuité (sans ou avec lunettes) : trois valeurs, deux stades. */
+function AcuiteGroup({
+  title,
+  prefix,
+  fieldPrefix,
+}: {
+  title: string;
+  prefix: string;
+  fieldPrefix: 'avsc' | 'avac';
+}) {
+  return (
+    <div className="space-y-3">
+      <Label className="text-xs font-medium text-muted-foreground">
+        {title}
+      </Label>
+      <div className="grid grid-cols-3 gap-4">
+        {EYES.map((eye) => (
+          <AcuiteInput
+            key={eye.key}
+            name={`${prefix}${fieldPrefix}_${eye.key}`}
+            label={eye.label}
+          />
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-4">
+        <StadeSelect
+          acuiteName={`${prefix}${fieldPrefix}_od`}
+          stadeName={`${prefix}${fieldPrefix}_od_stade`}
+          label="Stade OD (acuité 0)"
+        />
+        <StadeSelect
+          acuiteName={`${prefix}${fieldPrefix}_og`}
+          stadeName={`${prefix}${fieldPrefix}_og_stade`}
+          label="Stade OG (acuité 0)"
+        />
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -44,10 +219,9 @@ interface VisualAcuityFormProps {
  * Shared between Child and Adult exams
  *
  * FIELDS (decimal 0–10):
- * - AVSC: OD / OG / ODG (Sans Correction)
- * - AVAC: OD / OG / ODG (Avec Correction)
- *
- * DESIGN: Grid layout 3x2 with clear eye labels
+ * - AVSC: OD / OG / ODG (Sans Correction), stade si 0
+ * - AVAC: OD / OG / ODG (Avec Correction), stade si 0
+ * - Parinaud (vision de près) : OD / OG / ODG
  */
 export function VisualAcuityForm({ namePrefix = '' }: VisualAcuityFormProps) {
   const form = useFormContext();
@@ -69,233 +243,48 @@ export function VisualAcuityForm({ namePrefix = '' }: VisualAcuityFormProps) {
         </p>
       </div>
 
-      {/* Parinaud & Correction Options */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <FormField
-          control={form.control}
-          name={`${prefix}parinaud`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Parinaud (Vision de près)</FormLabel>
-              <Select
-                onValueChange={(val) =>
-                  field.onChange(val ? Number(val) : null)
-                }
-                value={field.value?.toString() ?? undefined}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner..." />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {PARINAUD_VALUES.map((val) => (
-                    <SelectItem key={val} value={val}>
-                      {val}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name={`${prefix}correction`}
-          render={({ field }) => (
-            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-              <div className="space-y-0.5">
-                <FormLabel>Avec Correction prescrite&nbsp;?</FormLabel>
-                <FormDescription>
-                  Activer pour saisir les valeurs avec surcorrection
-                </FormDescription>
-              </div>
-              <FormControl>
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-      </div>
-
-      {/* Section Sans correction (AVSC) */}
+      {/* Parinaud par œil */}
       <div className="space-y-3">
         <Label className="text-xs font-medium text-muted-foreground">
-          Sans Correction (AVSC)
+          Parinaud (Vision de près)
         </Label>
         <div className="grid grid-cols-3 gap-4">
-          <FormField
-            control={form.control}
-            name={`${prefix}avsc_od`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">OD (Droit)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    max="10"
-                    placeholder="0 - 10"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}avsc_og`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">OG (Gauche)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    max="10"
-                    placeholder="0 - 10"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}avsc_odg`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">ODG (Binoculaire)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    max="10"
-                    placeholder="0 - 10"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          {EYES.map((eye) => (
+            <ParinaudSelect
+              key={eye.key}
+              name={`${prefix}parinaud_${eye.key}`}
+              label={eye.label}
+            />
+          ))}
         </div>
       </div>
 
-      {/* Avec correction (AVAC) */}
-      <div className="space-y-3">
-        <Label className="text-xs font-medium text-muted-foreground">
-          Avec Lunettes
-        </Label>
-        <div className="grid grid-cols-3 gap-4">
-          <FormField
-            control={form.control}
-            name={`${prefix}avac_od`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">OD (Droit)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    max="10"
-                    placeholder="0 - 10"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}avac_og`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">OG (Gauche)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    max="10"
-                    placeholder="0 - 10"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}avac_odg`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">ODG (Binoculaire)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    max="10"
-                    placeholder="0 - 10"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-      </div>
+      <FormField
+        control={form.control}
+        name={`${prefix}correction`}
+        render={({ field }) => (
+          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+            <div className="space-y-0.5">
+              <FormLabel>Avec Correction prescrite&nbsp;?</FormLabel>
+              <FormDescription>
+                Activer pour saisir les valeurs avec surcorrection
+              </FormDescription>
+            </div>
+            <FormControl>
+              <Switch checked={field.value} onCheckedChange={field.onChange} />
+            </FormControl>
+          </FormItem>
+        )}
+      />
+
+      <AcuiteGroup
+        title="Sans Correction (AVSC)"
+        prefix={prefix}
+        fieldPrefix="avsc"
+      />
+      <AcuiteGroup title="Avec Lunettes" prefix={prefix} fieldPrefix="avac" />
+
+      <AcuityAlerts prefix={prefix} />
 
       {/* CHAMPS AVEC CORRECTION CONDITIONNELS */}
       {correction && (
@@ -305,33 +294,11 @@ export function VisualAcuityForm({ namePrefix = '' }: VisualAcuityFormProps) {
               Acuité avec correction prescrite (AVAC)
             </Label>
             <div className="grid grid-cols-3 gap-4">
-              {['od', 'og', 'odg'].map((eye) => (
-                <FormField
-                  key={`avac_${eye}_prescrite`}
-                  control={form.control}
-                  name={`${prefix}avac_${eye}_prescrite`}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs uppercase">{eye}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.001"
-                          min="0"
-                          max="10"
-                          placeholder="0 - 10"
-                          {...field}
-                          value={field.value ?? ''}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value ? Number(e.target.value) : null,
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+              {EYES.map((eye) => (
+                <AcuiteInput
+                  key={eye.key}
+                  name={`${prefix}avac_${eye.key}_prescrite`}
+                  label={eye.key.toUpperCase()}
                 />
               ))}
             </div>

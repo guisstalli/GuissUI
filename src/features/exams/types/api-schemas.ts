@@ -36,13 +36,20 @@ export const PatientNestedApiSchema = z.object({
 export const VisualAcuityApiSchema = z.object({
   id: z.number().optional(),
   parinaud: z.string().nullable().optional(),
+  parinaud_od: z.string().nullable().optional(),
+  parinaud_og: z.string().nullable().optional(),
+  parinaud_odg: z.string().nullable().optional(),
   correction: z.boolean().optional(),
   avsc_od: z.string().nullable().optional(),
   avsc_og: z.string().nullable().optional(),
   avsc_odg: z.string().nullable().optional(),
+  avsc_od_stade: z.string().nullable().optional(),
+  avsc_og_stade: z.string().nullable().optional(),
   avac_od: z.string().nullable().optional(),
   avac_og: z.string().nullable().optional(),
   avac_odg: z.string().nullable().optional(),
+  avac_od_stade: z.string().nullable().optional(),
+  avac_og_stade: z.string().nullable().optional(),
   avac_od_prescrite: z.string().nullable().optional(),
   avac_og_prescrite: z.string().nullable().optional(),
   avac_odg_prescrite: z.string().nullable().optional(),
@@ -88,6 +95,8 @@ export const RefractionApiSchema = z.object({
   addition_og: z.string().nullable().optional(),
   // Pupillary distance
   dp: z.string().nullable().optional(),
+  // Réfraction sous cycloplégie (oui / non / non renseigné)
+  cycloplegie: z.boolean().nullable().optional(),
   created: z.string().optional(),
   modified: z.string().optional(),
 });
@@ -220,6 +229,21 @@ export const ConclusionApiSchema = z.object({
   traitement: z.string().nullable().optional(),
   observation: z.string().nullable().optional(),
   diagnostic_cim_11: z.array(z.string()).nullable().optional(),
+  /**
+   * PRE-8 : une conclusion écrite par l'agent de saisie est « préparée » :
+   * `a_valider` tant qu'aucun médecin ne l'a validée, `validee` ensuite. Champ
+   * posé par le serveur ; absent = rien à valider (conclusion d'un médecin ou
+   * antérieure à cette règle, que l'API classe alors « à viser »).
+   */
+  statut_validation: z.enum(['a_valider', 'validee']).nullable().optional(),
+  /** Dernier médecin qui a visé la conclusion : `{id, nom_affiche}` (libellé déjà composé par l'API), vide si jamais visée. */
+  valide_par: z
+    .object({ id: z.number(), nom_affiche: z.string() })
+    .nullable()
+    .optional(),
+  valide_le: z.string().nullable().optional(),
+  /** Calculé par l'API : conclusion validée, jamais visée, écrite par la saisie seule (l'écran ne le devine pas). */
+  a_viser: z.boolean().optional(),
   created: z.string().optional(),
   modified: z.string().optional(),
 });
@@ -228,7 +252,7 @@ export const ConclusionApiSchema = z.object({
 export const MedicalHistoryApiSchema = z.object({
   id: z.number().optional(),
   patient: z.number().optional(),
-  has_antecedents: z.boolean(),
+  has_antecedents: z.boolean().nullable(),
   has_antecedents_medico_chirurgicaux: z.boolean(),
   antecedents_medico_chirurgicaux: z.array(z.string()),
   has_pathologie_ophtalmologique: z.boolean(),
@@ -268,13 +292,6 @@ export const DriverExperienceApiSchema = z.object({
   deces_cause: z.string().nullable().optional(),
   inactif_cause: z.string().nullable().optional(),
   km_parcourus: z.string().nullable().optional(),
-  nombre_accidents: z.number().nullable().optional(),
-  tranche_horaire: z.string().nullable().optional(),
-  corporel_dommage: z.boolean().optional(),
-  corporel_dommage_type: z.string().nullable().optional(),
-  materiel_dommage: z.boolean().optional(),
-  materiel_dommage_type: z.string().nullable().optional(),
-  date_dernier_accident: z.string().nullable().optional(),
 });
 
 // =============================================================================
@@ -291,6 +308,8 @@ export const ExamenAdultDetailApiSchema = z.object({
   driver_experience: DriverExperienceApiSchema.nullable().optional(),
   is_completed: z.boolean(),
   completion_status: z.record(z.unknown()).optional(),
+  /** Champs dictés enregistrés sans relecture (mention « dicté non relu »). Jamais le texte. */
+  dictee_non_relue: z.array(z.string()).optional(),
   created: z.string(),
   modified: z.string(),
 });
@@ -318,6 +337,8 @@ export const VisionBinoculaireApiSchema = z.object({
 
 /** Examen enfant détail API Response */
 export const ExamenChildDetailApiSchema = z.object({
+  /** Champs dictés enregistrés sans relecture (mention « dicté non relu »). Jamais le texte. */
+  dictee_non_relue: z.array(z.string()).optional(),
   id: z.number(),
   numero_examen: z.string(),
   patient: PatientNestedApiSchema,

@@ -206,8 +206,9 @@ function flattenFieldErrors(
   prefix = '',
 ): string[] {
   return Object.entries(fields).flatMap(([field, value]) => {
-    const key = prefix ? field : field;
-    const label = formatFieldName(key);
+    const label = prefix
+      ? `${formatFieldName(prefix)} › ${formatFieldName(field)}`
+      : formatFieldName(field);
     if (Array.isArray(value)) return [`${label}: ${value.join(', ')}`];
     if (typeof value === 'object' && value !== null) {
       return flattenFieldErrors(value as Record<string, unknown>, field);
@@ -255,17 +256,9 @@ export function extractErrorMessage(errorData: unknown): string {
         .join(', ');
     }
 
-    if (typeof detail === 'object') {
-      // Format DRF: { field: ["error1", "error2"] }
-      return Object.entries(detail)
-        .map(([field, messages]) => {
-          const fieldName = formatFieldName(field);
-          const message = Array.isArray(messages)
-            ? messages.join(', ')
-            : String(messages);
-          return `${fieldName}: ${message}`;
-        })
-        .join('\n');
+    if (typeof detail === 'object' && detail !== null) {
+      // Format DRF: { field: ["error1", "error2"] } ou objets imbriqués
+      return flattenFieldErrors(detail as Record<string, unknown>).join('\n');
     }
   }
 

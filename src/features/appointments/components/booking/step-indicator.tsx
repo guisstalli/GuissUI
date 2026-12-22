@@ -29,7 +29,7 @@ export function StepIndicator({ current }: { current: Step }) {
                   done &&
                     'border-emerald-500/50 bg-emerald-50 text-emerald-600 dark:border-emerald-400/50 dark:bg-emerald-400/[0.12] dark:text-emerald-400',
                   active &&
-                    'border-cyan-500 bg-cyan-50 text-cyan-700 dark:border-cyan-400/60 dark:bg-cyan-400/[0.15] dark:text-cyan-300',
+                    'border-primary bg-primary-subtle text-primary-hover dark:border-cyan-400/60 dark:bg-cyan-400/[0.15] dark:text-cyan-300',
                   !done &&
                     !active &&
                     'border-border bg-transparent text-muted-foreground',
@@ -46,7 +46,7 @@ export function StepIndicator({ current }: { current: Step }) {
                 className={cn(
                   'hidden text-xs font-medium sm:block',
                   active
-                    ? 'text-cyan-600 dark:text-cyan-400'
+                    ? 'text-primary dark:text-cyan-400'
                     : 'text-muted-foreground',
                 )}
               >

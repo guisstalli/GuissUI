@@ -19,6 +19,7 @@ import { SitesBarChart } from '@/features/analytics/components/charts/sites-bar-
 import { SymptomsGroupedBar } from '@/features/analytics/components/charts/symptoms-grouped-bar';
 import { TimelineChart } from '@/features/analytics/components/charts/timeline-chart';
 import { VisualAcuityBarChart } from '@/features/analytics/components/charts/visual-acuity-bar-chart';
+import { useUniteAcuite } from '@/features/analytics/hooks/use-unite-acuite';
 import type { AnalyticsFilters } from '@/features/analytics/types/types';
 
 import { AnalyticsKpiRow } from './analytics-kpi-row';
@@ -45,7 +46,12 @@ export function AnalyticsDetailDashboard({
   const reqTimeline = useAnalyticsTimeline({ filters, enabled });
   const reqSites = useAnalyticsSites({ filters, enabled });
   const reqGlaucoma = useAnalyticsGlaucoma({ filters, enabled });
-  const reqVA = useAnalyticsVisualAcuity({ filters, enabled });
+  const [uniteAcuite, setUniteAcuite] = useUniteAcuite();
+  const reqVA = useAnalyticsVisualAcuity({
+    filters,
+    unite: uniteAcuite,
+    enabled,
+  });
   const reqRefrac = useAnalyticsRefraction({ filters, enabled });
   const reqTension = useAnalyticsOcularTension({ filters, enabled });
   const reqPachy = useAnalyticsPachymetry({ filters, enabled });
@@ -129,7 +135,13 @@ export function AnalyticsDetailDashboard({
           )}
 
           <div className="grid gap-6 md:grid-cols-2">
-            {reqVA.data && <VisualAcuityBarChart data={reqVA.data} />}
+            {reqVA.data && (
+              <VisualAcuityBarChart
+                data={reqVA.data}
+                unite={uniteAcuite}
+                onUniteChange={setUniteAcuite}
+              />
+            )}
             {reqTension.data && (
               <OcularTensionBarChart data={reqTension.data} />
             )}

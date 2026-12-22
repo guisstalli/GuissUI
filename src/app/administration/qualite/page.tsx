@@ -1,6 +1,6 @@
 'use client';
 
-import { RefreshCw, Scale } from 'lucide-react';
+import { Flag, RefreshCw, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -21,6 +21,9 @@ import {
   type FiltresQualite,
   type RegleQualite,
 } from '@/features/qualite/types/types';
+import { DialogueSignaler } from '@/features/signalements/components/dialogue-signaler';
+import { useUser } from '@/lib/auth';
+import { isDataEntry } from '@/lib/authorization';
 import {
   CAPABILITY,
   hasCapability,
@@ -78,6 +81,15 @@ export default function QualiteDonneesPage() {
   // Même règle que le serveur (CanCleanData) : l'agent de saisie consulte la
   // qualité mais ne supprime pas d'examens.
   const peutNettoyer = hasCapability(capacites, CAPABILITY.QUALITY_CLEAN);
+  // « Signaler à… » : prévenir un profil d'un examen à corriger. Le serveur
+  // limite l'agent de saisie à ses propres examens.
+  const peutSignaler = hasCapability(capacites, CAPABILITY.QUALITY_SIGNAL);
+  // P27 ter (décision 36) : l'agent de saisie ne voit que ses examens, l'historique
+  // des nettoyages et ses doublons ; ni les règles « dossiers » (patients et
+  // conducteurs, hors de son périmètre) ni les détecteurs entre sites.
+  const { user } = useUser();
+  const saisie = isDataEntry(user);
+  const [signalementOuvert, setSignalementOuvert] = useState(false);
   const { data, isLoading, isError, refetch, isFetching } = useQualite(filtres);
 
   const critiques =
@@ -153,6 +165,23 @@ export default function QualiteDonneesPage() {
                 </Link>
               </Button>
             )}
+            {peutSignaler && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSignalementOuvert(true)}
+                >
+                  <Flag className="mr-1.5 size-3.5" />
+                  Signaler à…
+                </Button>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href={paths.signalements.getHref()}>
+                    Mes signalements
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -187,12 +216,25 @@ export default function QualiteDonneesPage() {
               description="Anomalies de la période sélectionnée."
               regles={data?.filter((r) => r.famille === 'examens') ?? []}
             />
-            <SectionRegles
-              titre="Cohérence des dossiers"
-              description="Patients et conducteurs — indépendant de la période."
-              regles={data?.filter((r) => r.famille === 'dossiers') ?? []}
-            />
+            {!saisie && (
+              <SectionRegles
+                titre="Cohérence des dossiers"
+                description="Patients et conducteurs — indépendant de la période."
+                regles={data?.filter((r) => r.famille === 'dossiers') ?? []}
+              />
+            )}
           </div>
+        )}
+
+        {peutSignaler && (
+          <DialogueSignaler
+            open={signalementOuvert}
+            onOpenChange={setSignalementOuvert}
+            constats={(data ?? []).map((r) => ({
+              code: r.code,
+              libelle: r.libelle,
+            }))}
+          />
         )}
 
         <CourbeTendance dateDebut={dateDebut} dateFin={dateFin} />

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Square } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -162,14 +162,16 @@ export function AssistantChat({ conversationId }: AssistantChatProps) {
   /** Contrôleur du tour en vol — interrompt le streaming ET le repli synchrone. */
   const abortRef = useRef<AbortController | null>(null);
 
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const handleStop = useCallback(() => {
     abortRef.current?.abort();
   }, []);
 
   const chatMutation = useChat({
     mutationConfig: {
-      onSuccess: (response) => {
-        applyTurn(pendingQuestion ?? '', response);
+      onSuccess: (response, variables) => {
+        applyTurn(variables.question, response);
       },
       onError: (error) => {
         // Arrêt volontaire du repli synchrone : ni erreur, ni message. On
@@ -335,6 +337,7 @@ export function AssistantChat({ conversationId }: AssistantChatProps) {
         <ChatMessageList
           messages={messages}
           isThinking={chatMutation.isPending || streaming}
+          conversationId={conversationId}
         />
         <div className="border-t border-border p-3">
           {/* Affiché aussi pendant le repli synchrone : cet appel peut durer

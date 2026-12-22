@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 
+import {
+  BORNES_SAISIE_REPLI,
+  definirBornesCourantes,
+} from '../../utils/retinoscopie-bornes';
 import {
   VisualAcuitySchema,
   RefractionSchema,
@@ -133,6 +137,117 @@ describe('VisualAcuitySchema', () => {
 // =============================================================================
 // REFRACTION SCHEMA
 // =============================================================================
+
+describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
+  it.each([-30, 30])('accepte une sphère de %s D (borne incluse)', (sphere) => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, od_sphere: sphere })
+        .success,
+    ).toBe(true);
+  });
+
+  it.each([-30.25, 30.25])('refuse une sphère de %s D', (sphere) => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, og_sphere: sphere })
+        .success,
+    ).toBe(false);
+  });
+
+  it('RÉGRESSION : une sphère de -25 D (hors des anciennes bornes -20/+15) passe', () => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, od_sphere: -25 }).success,
+    ).toBe(true);
+  });
+
+  it('accepte un cylindre de -10 D et refuse -10,25 D', () => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, od_cylinder: -10 })
+        .success,
+    ).toBe(true);
+    expect(
+      RefractionSchema.safeParse({ correction: false, od_cylinder: -10.25 })
+        .success,
+    ).toBe(false);
+  });
+
+  describe('bornes de la sphère de rétinoscopie (PRE-3)', () => {
+    // UI-1 : les QUATRE focales, horizontales (sphère) ET verticales (cylindre).
+    const champs = [
+      'retino_od_sphere',
+      'retino_og_sphere',
+      'cyclo_od_sphere',
+      'cyclo_og_sphere',
+      'retino_od_cylinder',
+      'retino_og_cylinder',
+      'cyclo_od_cylinder',
+      'cyclo_og_cylinder',
+    ] as const;
+
+    afterEach(() => definirBornesCourantes(BORNES_SAISIE_REPLI));
+
+    it('suit les bornes renvoyées par l’API (réglables sans déploiement)', () => {
+      definirBornesCourantes({
+        ...BORNES_SAISIE_REPLI,
+        retinoscopie_focale: { min: -25, max: 20 },
+      });
+      expect(
+        RefractionSchema.safeParse({
+          correction: false,
+          retino_od_cylinder: -25,
+          cyclo_og_sphere: 20,
+        }).success,
+      ).toBe(true);
+      expect(
+        RefractionSchema.safeParse({ correction: false, retino_od_sphere: 21 })
+          .success,
+      ).toBe(false);
+    });
+
+    it.each(champs)('%s accepte -20 et +15', (champ) => {
+      for (const valeur of [-20, 15]) {
+        expect(
+          RefractionSchema.safeParse({ correction: false, [champ]: valeur })
+            .success,
+        ).toBe(true);
+      }
+    });
+
+    it.each(champs)('%s refuse -20,25 et +15,25 avec un message', (champ) => {
+      for (const valeur of [-20.25, 15.25, -30, 30]) {
+        const r = RefractionSchema.safeParse({
+          correction: false,
+          [champ]: valeur,
+        });
+        expect(r.success).toBe(false);
+        if (!r.success) {
+          expect(r.error.issues[0]?.message).toMatch(/entre -20 et \+15/);
+        }
+      }
+    });
+
+    it('la sphère prescrite reste bornée à ±30 D', () => {
+      expect(
+        RefractionSchema.safeParse({ correction: false, od_sphere: -30 })
+          .success,
+      ).toBe(true);
+      expect(
+        RefractionSchema.safeParse({ correction: false, od_sphere: 30 })
+          .success,
+      ).toBe(true);
+      expect(
+        RefractionSchema.safeParse({ correction: false, od_sphere: 30.25 })
+          .success,
+      ).toBe(false);
+    });
+  });
+
+  it.each([true, false, null])('accepte cycloplegie = %s', (valeur) => {
+    expect(
+      RefractionSchema.safeParse({ correction: false, cycloplegie: valeur })
+        .success,
+    ).toBe(true);
+  });
+});
 
 describe('RefractionSchema', () => {
   const allCorrectionFields = {
@@ -862,6 +977,50 @@ describe('PlaintesSchema', () => {
     });
   });
 
+  describe('ptosis_type obligatoire (PRE-2)', () => {
+    it('échoue si le ptosis est saisi dans la session sans type', () => {
+      const r = PlaintesSchema.safeParse({
+        ...baseValid,
+        ptosis: true,
+        ptosis_modifie: true,
+        ptosis_eye: 'og',
+        ptosis_type: null,
+      });
+      expect(r.success).toBe(false);
+      if (!r.success) {
+        expect(r.error.issues.map((e) => e.path.join('.'))).toContain(
+          'ptosis_type',
+        );
+      }
+    });
+
+    it('passe pour une fiche ancienne : ptosis sans type, non modifié (B2)', () => {
+      const r = PlaintesSchema.safeParse({
+        ...baseValid,
+        ptosis: true,
+        ptosis_eye: 'og',
+        ptosis_type: null,
+      });
+      expect(r.success).toBe(true);
+    });
+
+    it.each(['leger', 'modere', 'severe'])('passe avec le type %s', (type) => {
+      const r = PlaintesSchema.safeParse({
+        ...baseValid,
+        ptosis: true,
+        ptosis_eye: 'og',
+        ptosis_type: type,
+      });
+      expect(r.success).toBe(true);
+    });
+
+    it('passe sans type quand il n y a pas de ptosis', () => {
+      expect(
+        PlaintesSchema.safeParse({ ...baseValid, ptosis: false }).success,
+      ).toBe(true);
+    });
+  });
+
   describe('ptosis_eye conditionnel', () => {
     it('échoue si ptosis=true et ptosis_eye absent', () => {
       // Arrange
@@ -880,7 +1039,12 @@ describe('PlaintesSchema', () => {
 
     it('passe si ptosis=true et ptosis_eye renseigné', () => {
       // Arrange
-      const data = { ...baseValid, ptosis: true, ptosis_eye: 'og' };
+      const data = {
+        ...baseValid,
+        ptosis: true,
+        ptosis_eye: 'og',
+        ptosis_type: 'leger',
+      };
 
       // Act
       const result = PlaintesSchema.safeParse(data);

@@ -9,6 +9,7 @@ import {
   PlaintesSchema,
   type PlaintesFormValues,
 } from '@/features/exams/types/schemas';
+import { QueryWrapper } from '@/testing/query-wrapper';
 
 import { PlaintesForm } from '../plaintes-form';
 
@@ -42,12 +43,17 @@ function PlaintesFormWrapper({
   });
 
   return (
-    <FormProvider {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} data-testid="plaintes-form">
-        <PlaintesForm />
-        <button type="submit">Soumettre</button>
-      </form>
-    </FormProvider>
+    <QueryWrapper>
+      <FormProvider {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          data-testid="plaintes-form"
+        >
+          <PlaintesForm />
+          <button type="submit">Soumettre</button>
+        </form>
+      </FormProvider>
+    </QueryWrapper>
   );
 }
 
@@ -246,6 +252,109 @@ describe('PlaintesForm', () => {
       expect(
         await screen.findByRole('combobox', { name: /œil concerné/i }),
       ).toBeInTheDocument();
+    });
+
+    it('le type de ptosis n apparaît qu avec un ptosis, et est obligatoire (PRE-2)', async () => {
+      const user = userEvent.setup();
+      render(<PlaintesFormWrapper />);
+      expect(screen.queryByText(/type de ptosis/i)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+
+      expect(await screen.findByText(/type de ptosis/i)).toBeInTheDocument();
+      expect(screen.queryByText(/facultatif/i)).not.toBeInTheDocument();
+    });
+
+    it('propose léger, modéré et sévère (les valeurs que l API accepte)', async () => {
+      const user = userEvent.setup();
+      render(<PlaintesFormWrapper />);
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+
+      await user.click(
+        await screen.findByRole('combobox', { name: /type de ptosis/i }),
+      );
+
+      expect(
+        await screen.findByRole('option', { name: 'Léger' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('option', { name: 'Modéré' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('option', { name: 'Sévère' }),
+      ).toBeInTheDocument();
+    });
+
+    it('PRE-2 : un ptosis sans type ne se soumet pas et dit pourquoi', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
+
+      await user.click(
+        screen.getByRole('checkbox', { name: /baisse acuité/i }),
+      );
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+      await user.click(
+        await screen.findByRole('combobox', { name: /œil concerné/i }),
+      );
+      await user.click(await screen.findByRole('option', { name: /droit/i }));
+      await user.click(screen.getByRole('button', { name: /soumettre/i }));
+
+      expect(
+        await screen.findByText(/préciser le type de ptosis/i),
+      ).toBeInTheDocument();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('un ptosis avec son type se soumet', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
+
+      await user.click(
+        screen.getByRole('checkbox', { name: /baisse acuité/i }),
+      );
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+      await user.click(
+        await screen.findByRole('combobox', { name: /œil concerné/i }),
+      );
+      await user.click(await screen.findByRole('option', { name: /droit/i }));
+      await user.click(
+        await screen.findByRole('combobox', { name: /type de ptosis/i }),
+      );
+      await user.click(await screen.findByRole('option', { name: 'Modéré' }));
+      await user.click(screen.getByRole('button', { name: /soumettre/i }));
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ ptosis: true, ptosis_type: 'modere' }),
+          expect.anything(),
+        ),
+      );
+    });
+
+    it('le type de ptosis est vidé quand le ptosis est désactivé', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
+
+      await user.click(
+        screen.getByRole('checkbox', { name: /baisse acuité/i }),
+      );
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+      await user.click(
+        await screen.findByRole('combobox', { name: /type de ptosis/i }),
+      );
+      await user.click(await screen.findByRole('option', { name: 'Sévère' }));
+      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
+      await user.click(screen.getByRole('button', { name: /soumettre/i }));
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ ptosis: false, ptosis_type: null }),
+          expect.anything(),
+        ),
+      );
     });
   });
 

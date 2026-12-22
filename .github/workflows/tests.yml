@@ -15,9 +15,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "yarn"
 
       - name: Install dependencies
@@ -40,7 +40,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: guiss
           POSTGRES_PASSWORD: guiss
@@ -105,7 +105,7 @@ jobs:
           token: ${{ secrets.DEPLOY_TOKEN }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -120,7 +120,10 @@ jobs:
       - name: Seed test data
         working-directory: GuissAPI
         run: python manage.py seed_full_dataset
-        continue-on-error: true
+        env:
+          # La commande refuse de semer quand DEBUG est faux (garde-fou côté API).
+          # Base jetable de la CI : DEBUG vrai ici, comme pour le serveur plus bas.
+          DJANGO_DEBUG: "True"
 
       - name: Start Django server
         working-directory: GuissAPI
@@ -130,9 +133,9 @@ jobs:
           DJANGO_DEBUG: "True"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "yarn"
           cache-dependency-path: GuissUI/yarn.lock
 
@@ -168,6 +171,14 @@ jobs:
       - name: Run Playwright analytics tests (rôle docteur)
         working-directory: GuissUI
         run: yarn playwright test --project=docteur tests/analytics
+
+      - name: Run Playwright exams, admin, no-auth & public suites (P1-52)
+        working-directory: GuissUI
+        run: |
+          yarn playwright test --project=docteur tests/exams
+          yarn playwright test --project=admin tests/admin
+          yarn playwright test --project=no-auth
+          yarn playwright test --project=public
 
       # APRÈS Playwright, et non avant : placée plus haut, cette étape ne
       # pouvait se déclencher que si le démarrage des serveurs échouait —

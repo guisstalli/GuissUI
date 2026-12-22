@@ -146,6 +146,18 @@ export const aiReportsHandlers = [
     return HttpResponse.json(mockChatResponse);
   }),
 
+  // Flux SSE : le chat passe d'abord par /chat/stream/ et ne se replie sur
+  // /chat/ qu'en cas d'échec. Sans ce handler les tests dépendaient du repli.
+  http.post(`${env.API_URL}/ai-reports/chat/stream/`, async () => {
+    await networkDelay();
+    const evenements =
+      `event: start\ndata: ${JSON.stringify({ conversation_id: mockChatResponse.conversation_id })}\n\n` +
+      `event: done\ndata: ${JSON.stringify(mockChatResponse)}\n\n`;
+    return new HttpResponse(evenements, {
+      headers: { 'Content-Type': 'text/event-stream' },
+    });
+  }),
+
   http.post(`${env.API_URL}/ai-reports/generate/`, async () => {
     await networkDelay();
     return HttpResponse.json({ report_id: 99 }, { status: 202 });

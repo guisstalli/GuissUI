@@ -35,6 +35,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs/tabs';
+import { TruncationNotice } from '@/components/ui/truncation-notice/truncation-notice';
 import { paths } from '@/config/paths';
 import { useRdvList } from '@/features/appointments/api/get-rdv-list';
 import { useRdvStats } from '@/features/appointments/api/get-rdv-stats';
@@ -49,6 +50,8 @@ import type { RendezVous } from '@/features/appointments/types/schemas';
 import { STATUT_COLORS } from '@/features/appointments/utils/statut-colors';
 import { useFactures } from '@/features/billing/api/get-factures';
 import { usePersistentTabState } from '@/hooks/use-persistent-tab-state';
+import { useUser } from '@/lib/auth';
+import { hasPermission } from '@/lib/authorization';
 import { cn } from '@/lib/utils';
 
 // react-big-calendar et recharts sont lourds : chargés seulement quand
@@ -118,6 +121,58 @@ const STATUT_LABELS: Record<string, string> = {
   annule: 'Annulé',
 };
 
+function FacturationDuRdv({ rdvId }: { rdvId: number }) {
+  const { data: factureData, isLoading: loadingFacture } = useFactures({
+    params: { rendez_vous_id: rdvId, limit: 1 },
+  });
+  const linkedFacture = factureData?.results?.[0] ?? null;
+
+  return (
+    <>
+      {/* Billing */}
+      <div className="border-t pt-4">
+        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <Receipt className="size-3.5" />
+          Facturation
+        </p>
+        {loadingFacture ? (
+          <Loader2 className="size-4 animate-spin text-slate-400" />
+        ) : linkedFacture ? (
+          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+            <span className="font-medium text-slate-800">
+              {linkedFacture.numero}
+            </span>
+            <a
+              href={paths.billing.detail.getHref(linkedFacture.id)}
+              className="flex items-center gap-1 text-xs text-blue-600 hover:underline"
+            >
+              <ExternalLink className="size-3" />
+              Voir le détail
+            </a>
+          </div>
+        ) : (
+          /* Le formulaire de facture était rendu DANS le panneau latéral du
+             rendez-vous : une dizaine de champs et une liste de prestations
+             compressés dans une colonne étroite. On redirige vers la page
+             Facturation, qui l'affiche à sa taille. Seul l'id du rendez-vous
+             passe par l'URL ; l'identité du patient est résolue côté page. */
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full gap-1.5 text-slate-700"
+            asChild
+          >
+            <Link href={`${paths.billing.list.getHref()}?rdv=${rdvId}`}>
+              <Plus className="size-3.5" />
+              Créer une facture
+            </Link>
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+
 function RdvDetailPanel({
   rdv,
   onClose,
@@ -142,10 +197,12 @@ function RdvDetailPanel({
     { onSuccess: onClose },
   );
 
-  const { data: factureData, isLoading: loadingFacture } = useFactures({
-    params: { rendez_vous_id: rdv.id, limit: 1 },
-  });
-  const linkedFacture = factureData?.results?.[0] ?? null;
+  // P6 : l'ADMIN LIT les rendez-vous mais n'en gère aucun (`appointments.gestion`
+  // côté serveur) ; la facturation lui reste fermée. Les boutons absents valent
+  // mieux que des boutons qui répondent 403.
+  const { user } = useUser();
+  const peutGerer = hasPermission(user, 'appointments:edit');
+  const peutFacturer = hasPermission(user, 'billing:view');
 
   return (
     <div className="space-y-5">
@@ -191,94 +248,58 @@ function RdvDetailPanel({
       </div>
 
       {/* Actions */}
-      <div className="grid grid-cols-2 gap-2">
-        {rdv.statut === 'en_attente' && (
-          <Button
-            size="sm"
-            className="gap-1.5 bg-blue-600 hover:bg-blue-700"
-            onClick={() => confirm()}
-            disabled={confirming}
-          >
-            <Check className="size-3.5" />
-            Confirmer
-          </Button>
-        )}
-        {rdv.statut === 'confirme' && (
-          <Button
-            size="sm"
-            className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
-            onClick={() => markPresent()}
-            disabled={markingPresent}
-          >
-            <Check className="size-3.5" />
-            Présent
-          </Button>
-        )}
-        {(rdv.statut === 'confirme' || rdv.statut === 'en_attente') && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="gap-1.5 text-slate-600"
-            onClick={() => markAbsent()}
-            disabled={markingAbsent}
-          >
-            Absent
-          </Button>
-        )}
-        {rdv.statut !== 'annule' && rdv.statut !== 'present' && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="col-span-2 gap-1.5 border-red-200 text-red-600 hover:bg-red-50"
-            onClick={() => cancel()}
-            disabled={cancelling}
-          >
-            <X className="size-3.5" />
-            Annuler le RDV
-          </Button>
-        )}
-      </div>
-
-      {/* Billing */}
-      <div className="border-t pt-4">
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <Receipt className="size-3.5" />
-          Facturation
-        </p>
-        {loadingFacture ? (
-          <Loader2 className="size-4 animate-spin text-slate-400" />
-        ) : linkedFacture ? (
-          <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
-            <span className="font-medium text-slate-800">
-              {linkedFacture.numero}
-            </span>
-            <a
-              href={paths.billing.detail.getHref(linkedFacture.id)}
-              className="flex items-center gap-1 text-xs text-blue-600 hover:underline"
+      {peutGerer && (
+        <div className="grid grid-cols-2 gap-2">
+          {rdv.statut === 'en_attente' && (
+            <Button
+              size="sm"
+              className="gap-1.5 bg-blue-600 hover:bg-blue-700"
+              onClick={() => confirm()}
+              disabled={confirming}
             >
-              <ExternalLink className="size-3" />
-              Voir le détail
-            </a>
-          </div>
-        ) : (
-          /* Le formulaire de facture était rendu DANS le panneau latéral du
-             rendez-vous : une dizaine de champs et une liste de prestations
-             compressés dans une colonne étroite. On redirige vers la page
-             Facturation, qui l'affiche à sa taille. Seul l'id du rendez-vous
-             passe par l'URL ; l'identité du patient est résolue côté page. */
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full gap-1.5 text-slate-700"
-            asChild
-          >
-            <Link href={`${paths.billing.list.getHref()}?rdv=${rdv.id}`}>
-              <Plus className="size-3.5" />
-              Créer une facture
-            </Link>
-          </Button>
-        )}
-      </div>
+              <Check className="size-3.5" />
+              Confirmer
+            </Button>
+          )}
+          {rdv.statut === 'confirme' && (
+            <Button
+              size="sm"
+              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+              onClick={() => markPresent()}
+              disabled={markingPresent}
+            >
+              <Check className="size-3.5" />
+              Présent
+            </Button>
+          )}
+          {(rdv.statut === 'confirme' || rdv.statut === 'en_attente') && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5 text-slate-600"
+              onClick={() => markAbsent()}
+              disabled={markingAbsent}
+            >
+              Absent
+            </Button>
+          )}
+          {rdv.statut !== 'annule' && rdv.statut !== 'present' && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="col-span-2 gap-1.5 border-red-200 text-red-600 hover:bg-red-50"
+              onClick={() => cancel()}
+              disabled={cancelling}
+            >
+              <X className="size-3.5" />
+              Annuler le RDV
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Facturation : ni la lecture ni la création pour qui n'a pas `billing:view` (P27, ADMIN). */}
+      {peutFacturer && <FacturationDuRdv rdvId={rdv.id} />}
     </div>
   );
 }
@@ -426,6 +447,7 @@ export default function GestionRendezVousPage() {
 
         {/* Agenda tab */}
         <TabsContent value="agenda" className="flex flex-col gap-4">
+          <TruncationNotice shown={rdvList.length} total={data?.count} />
           {isLoading ? (
             <Skeleton className="h-[600px] rounded-xl" />
           ) : (
@@ -463,6 +485,7 @@ export default function GestionRendezVousPage() {
             ))}
           </div>
 
+          <TruncationNotice shown={listRdv.length} total={listData?.count} />
           {isListLoading ? (
             <Skeleton className="h-[400px] rounded-xl" />
           ) : listRdv.length === 0 ? (

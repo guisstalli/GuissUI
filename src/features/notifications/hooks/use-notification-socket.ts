@@ -148,11 +148,27 @@ export function useNotificationSocket() {
 
     let isCancelled = false;
 
-    const connect = () => {
+    const connect = async () => {
       if (isCancelled) return;
 
-      const url = `${wsBase}/ws/notifications/?token=${encodeURIComponent(accessToken)}`;
-      const socket = new WebSocket(url);
+      let wsUrl: string;
+      try {
+        const res = await fetch(`${env.API_URL}/notifications/ws-ticket/`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          credentials: 'include',
+        });
+        if (!res.ok) throw new Error(`ws-ticket HTTP ${res.status}`);
+        const data = (await res.json()) as { ticket?: string };
+        if (!data.ticket || isCancelled) return;
+        wsUrl = `${wsBase}/ws/notifications/?ticket=${encodeURIComponent(data.ticket)}`;
+      } catch {
+        // Repli silencieux : ne jamais exposer le JWT bearer en query string (P1-49)
+        return;
+      }
+
+      if (isCancelled) return;
+      const socket = new WebSocket(wsUrl);
       socketRef.current = socket;
 
       socket.onopen = () => {

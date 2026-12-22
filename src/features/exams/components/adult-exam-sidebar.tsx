@@ -16,6 +16,11 @@ import { Can } from '@/components/ui/can/can';
 import type { Section } from '@/features/exams/types/adult-exam';
 import { cn } from '@/lib/utils';
 
+import {
+  MESSAGE_CONCLUSION_A_VALIDER,
+  MESSAGE_ORDONNANCE_SANS_CONCLUSION,
+} from '../utils/conclusion-status';
+
 import type { AdultExamPatient, SectionStatus } from './adult-exam-types';
 import { ShareRecordDialog } from './share-record-dialog';
 
@@ -50,6 +55,8 @@ interface AdultExamSidebarProps {
   isDownloadingConclusion: boolean;
   downloadReport: (id: number) => void;
   downloadConclusion: (id: number) => void;
+  /** PRE-8 : conclusion préparée, non validée : aucun certificat ne sort. */
+  conclusionAValider?: boolean;
   // Ordonnances
   canGenerateOrdonnance: boolean;
   medicamentOrdonnance?: AdultExamSidebarOrdonnance | null;
@@ -82,6 +89,7 @@ export function AdultExamSidebar({
   isDownloadingConclusion,
   downloadReport,
   downloadConclusion,
+  conclusionAValider = false,
   canGenerateOrdonnance,
   medicamentOrdonnance,
   optiqueOrdonnance,
@@ -194,7 +202,10 @@ export function AdultExamSidebar({
           <Button
             className="w-full"
             onClick={() => setShowSaveDialog(true)}
-            disabled={isCompleting}
+            disabled={isCompleting || conclusionAValider}
+            title={
+              conclusionAValider ? MESSAGE_CONCLUSION_A_VALIDER : undefined
+            }
           >
             {isCompleting && <Loader2 className="mr-2 size-4 animate-spin" />}
             Finaliser l&apos;examen
@@ -233,7 +244,12 @@ export function AdultExamSidebar({
             variant="outline"
             size="sm"
             className="w-full"
-            disabled={isDownloadingConclusion}
+            disabled={isDownloadingConclusion || conclusionAValider}
+            title={
+              conclusionAValider
+                ? 'Disponible après validation par un médecin'
+                : undefined
+            }
             onClick={() => downloadConclusion(Number(examId))}
           >
             {isDownloadingConclusion ? (
@@ -259,11 +275,13 @@ export function AdultExamSidebar({
             {/* Meme mecanique de lien, document different : le
                 praticien partage souvent la seule conclusion, sans le
                 detail des mesures. */}
-            <ShareRecordDialog
-              examType="adulte"
-              examId={Number(examId)}
-              document="conclusion"
-            />
+            {!conclusionAValider && (
+              <ShareRecordDialog
+                examType="adulte"
+                examId={Number(examId)}
+                document="conclusion"
+              />
+            )}
           </div>
         </Can>
       )}
@@ -284,6 +302,11 @@ export function AdultExamSidebar({
               </p>
               {canGenerateOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="outline"
                   size="sm"
                   className="w-full"
@@ -295,6 +318,11 @@ export function AdultExamSidebar({
               )}
               {medicamentOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="ghost"
                   size="sm"
                   className="w-full text-xs"
@@ -318,6 +346,11 @@ export function AdultExamSidebar({
               </p>
               {canGenerateOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="outline"
                   size="sm"
                   className="w-full"
@@ -329,6 +362,11 @@ export function AdultExamSidebar({
               )}
               {optiqueOrdonnance && (
                 <Button
+                  title={
+                    conclusionAValider
+                      ? MESSAGE_ORDONNANCE_SANS_CONCLUSION
+                      : undefined
+                  }
                   variant="ghost"
                   size="sm"
                   className="w-full text-xs"

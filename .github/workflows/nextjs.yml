@@ -18,6 +18,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # ================================================================
   # JOB 1 : Qualite du code
@@ -29,13 +32,13 @@ jobs:
     # api-guiss.kamalfils.app, production (main/v*) retombe sur les secrets
     # repo (app.guisstalli.com). L'environnement fusionne ses secrets avec
     # ceux du repo — les jobs continuent de lire `secrets.NEXT_PUBLIC_*`.
-    environment: ${{ (github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')) && 'production' || 'staging' }}
+    environment: ${{ github.event_name == 'pull_request' && 'staging' || ((github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')) && 'production' || 'staging') }}
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 #v4
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e #v4.3.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 #v7.0.0
         with:
           node-version: '22'
 
@@ -45,7 +48,7 @@ jobs:
         # Simple, fiable, compatible avec act et GitHub Actions.
 
       - name: Cache yarn
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae #v5.0.5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 #v6.1.0
         with:
           path: /.cache/yarn
           key: yarn-${{ hashFiles('yarn.lock') }}
@@ -70,7 +73,7 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
           NEXT_PUBLIC_URL: ${{ secrets.NEXT_PUBLIC_URL }}
           NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
+          NEXTAUTH_SECRET: build-placeholder-nextauth-secret-32chars
           NEXT_TELEMETRY_DISABLED: 1
         run: yarn build
 
@@ -85,7 +88,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Même sélection d'environnement que lint-and-typecheck : l'image develop/
     # stage est buildée avec les URLs staging (NEXT_PUBLIC_* bakées au build).
-    environment: ${{ (github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')) && 'production' || 'staging' }}
+    environment: ${{ github.event_name == 'pull_request' && 'staging' || ((github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')) && 'production' || 'staging') }}
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 #v4
@@ -96,7 +99,7 @@ jobs:
         uses: docker/setup-buildx-action@22b48a429f10e1de233237b5c534c9c3d2e41597 #v4.1.0
 
       - name: Login to DockerHub
-        uses: docker/login-action@946f94de75ea52995b6aa1e54fd3e0aeed6cc573 #v4.2.0
+        uses: docker/login-action@af63523ba5f55733d817da0fdb813e660152c72c #v4.2.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -155,7 +158,7 @@ jobs:
         run: echo "value=${{ github.ref_name }}" >> $GITHUB_OUTPUT
 
       - name: Declencher le deploy infrastructure
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.DEPLOY_TOKEN }}
           # Routage par branche :
@@ -169,7 +172,7 @@ jobs:
             const sha = '${{ github.sha }}'
 
             const isProd = ref === 'main' || ref.startsWith('v')
-            const owner = isProd ? 'guisstalli' : 'Kamal-Fils'
+            const owner = isProd ? 'guisstalli' : 'CasaMange'
             const event_type = isProd ? 'deploy-frontend' : 'deploy-guiss-frontend'
 
             await github.rest.repos.createDispatchEvent({

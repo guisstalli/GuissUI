@@ -248,7 +248,12 @@ export function ProposalsTable() {
       {/* Dialogue de rejet */}
       <ReasonDialog
         open={rejectTarget !== null}
-        onOpenChange={(open) => !open && setRejectTarget(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectTarget(null);
+            rejectMutation.reset();
+          }
+        }}
         title="Rejeter la proposition"
         description="Le motif est conservé dans l'historique. Il est affiché dans le journal de l'agent."
         submitLabel="Rejeter"
@@ -268,7 +273,12 @@ export function ProposalsTable() {
       {/* Dialogue de quarantaine */}
       <ReasonDialog
         open={quarantineTarget !== null}
-        onOpenChange={(open) => !open && setQuarantineTarget(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setQuarantineTarget(null);
+            quarantineMutation.reset();
+          }
+        }}
         title="Mettre en quarantaine"
         description="La proposition est suspendue — ni appliquée ni définitivement rejetée. Motif obligatoire."
         submitLabel="Mettre en quarantaine"
@@ -289,11 +299,17 @@ export function ProposalsTable() {
       {/* Dialogue de retrait */}
       <ReasonDialog
         open={retractTarget !== null}
-        onOpenChange={(open) => !open && setRetractTarget(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRetractTarget(null);
+            retractMutation.reset();
+          }
+        }}
         title="Retirer la règle appliquée"
         description="La règle ne sera plus en vigueur. Le motif est facultatif."
         submitLabel="Retirer"
         submitVariant="destructive"
+        required={false}
         isPending={retractMutation.isPending}
         isError={retractMutation.isError}
         errorMessage={

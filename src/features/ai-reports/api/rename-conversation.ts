@@ -6,15 +6,19 @@ import { MutationConfig } from '@/lib/react-query';
 
 import type { ConversationListItem } from '../types';
 
-/** Renommage (le titre auto = première question est souvent mauvais). */
+/**
+ * Mise à jour du carnet : renommage (le titre auto = première question est
+ * souvent mauvais) et/ou épinglage. Au moins un des deux champs.
+ */
 export const renameConversation = ({
   conversationId,
-  title,
+  ...changes
 }: {
   conversationId: number;
-  title: string;
+  title?: string;
+  pinned?: boolean;
 }): Promise<Omit<ConversationListItem, 'message_count'>> =>
-  api.patch(`/ai-reports/conversations/${conversationId}/`, { title });
+  api.patch(`/ai-reports/conversations/${conversationId}/`, changes);
 
 type UseRenameConversationOptions = {
   mutationConfig?: MutationConfig<typeof renameConversation>;
@@ -38,7 +42,7 @@ export const useRenameConversation = ({
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: 'Impossible de renommer la conversation.',
+        message: 'Impossible de modifier la conversation.',
       });
     },
     ...restConfig,

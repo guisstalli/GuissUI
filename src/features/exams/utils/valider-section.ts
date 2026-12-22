@@ -22,11 +22,16 @@ export async function validerSection<T extends FieldValues>(
   if (valide) return true;
 
   // `form.formState.errors` est un proxy qui ne se remplit que pour un
-  // composant ABONNÉ au rendu. Appelé depuis un gestionnaire de clic, il
-  // renvoie un objet vide : on lit l'état interne, seule source à jour ici.
+  // composant ABONNÉ au rendu : vide depuis un gestionnaire de clic.
+  // Depuis react-hook-form 7.93, `trigger()` ne conserve plus non plus les
+  // erreurs imbriquées d'un champ NON enregistré (ces écrans lisent
+  // `getValues()`). On relit donc les messages en réexécutant le résolveur du
+  // formulaire sur les valeurs courantes ; l'état interne reste le repli.
   const erreurs =
+    (await erreursDuResolveur(form, champs)) ??
     (form.control as unknown as { _formState?: { errors?: unknown } })
-      ._formState?.errors ?? form.formState.errors;
+      ._formState?.errors ??
+    form.formState.errors;
 
   signaler(premierMessage(erreurs, champs));
   return false;
@@ -51,4 +56,38 @@ function premierMessage(erreurs: unknown, champs: string[]): string {
     if (message) return message;
   }
   return parDefaut;
+}
+
+type Resolveur = (
+  valeurs: unknown,
+  contexte: unknown,
+  options: { names: string[]; fields: unknown; criteriaMode?: string },
+) => Promise<{ errors?: unknown }>;
+
+async function erreursDuResolveur<T extends FieldValues>(
+  form: UseFormReturn<T>,
+  champs: string[],
+): Promise<unknown> {
+  const options = (
+    form.control as unknown as {
+      _options?: { resolver?: Resolveur; context?: unknown };
+      _fields?: unknown;
+    }
+  )._options;
+  if (!options?.resolver) return null;
+  try {
+    const { errors } = await options.resolver(
+      form.getValues(),
+      options.context,
+      {
+        names: champs,
+        fields:
+          (form.control as unknown as { _fields?: unknown })._fields ?? {},
+        criteriaMode: 'firstError',
+      },
+    );
+    return errors ?? null;
+  } catch {
+    return null;
+  }
 }

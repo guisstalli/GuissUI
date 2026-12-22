@@ -21,7 +21,6 @@ import {
   AnalyticsScopeSchema,
   ExamScopeSchema,
   ExamTypeSchema,
-  EyeStrategySchema,
   SexSchema,
   AcuityCategorySchema,
   TensionCategorySchema,
@@ -37,7 +36,6 @@ export type AnalyticsScope = z.infer<typeof AnalyticsScopeSchema>;
 export type ExamType = z.infer<typeof ExamTypeSchema>;
 export type Sex = z.infer<typeof SexSchema>;
 export type AgeBand = z.infer<typeof AgeBandSchema>;
-export type EyeStrategy = z.infer<typeof EyeStrategySchema>;
 export type ExamScope = z.infer<typeof ExamScopeSchema>;
 export type AnalyticsFilters = z.infer<typeof AnalyticsFiltersSchema>;
 
@@ -65,7 +63,6 @@ export const DEFAULT_ANALYTICS_FILTERS: AnalyticsFilters = {
   analytics_scope: 'population',
   exam_type: 'all',
   age_band: 'all',
-  eye_strategy: 'separate',
   exam_scope: 'all',
 };
 
@@ -73,6 +70,8 @@ export type AnalyticsOverview = z.infer<typeof AnalyticsOverviewSchema>;
 export type AnalyticsTimeline = z.infer<typeof AnalyticsTimelineSchema>;
 export type AnalyticsSites = z.infer<typeof AnalyticsSitesSchema>;
 export type AnalyticsGlaucoma = z.infer<typeof AnalyticsGlaucomaSchema>;
+export type UniteAcuite = 'patient' | 'examen';
+export const UNITE_ACUITE_DEFAUT: UniteAcuite = 'patient';
 export type AnalyticsVisualAcuity = z.infer<typeof AnalyticsVisualAcuitySchema>;
 export type AnalyticsRefraction = z.infer<typeof AnalyticsRefractionSchema>;
 export type AnalyticsOcularTension = z.infer<

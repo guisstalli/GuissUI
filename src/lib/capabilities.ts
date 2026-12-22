@@ -24,7 +24,13 @@ export const CAPABILITY = {
   // Appliquer ou restaurer un nettoyage (supprime des examens). Fermé à
   // l'agent de saisie, comme côté serveur (CanCleanData).
   QUALITY_CLEAN: 'quality.clean',
+  // « Signaler à… » : prévenir un profil d'un défaut de qualité d'un examen.
+  // L'agent de saisie ne signale que les examens qu'il a saisis : le serveur
+  // l'applique (403), l'écran n'a pas à le deviner.
+  QUALITY_SIGNAL: 'quality.signal',
   SECURITY_AUDIT_VIEW: 'security.audit.view',
+  // Journal des lectures (qui a ouvert quel dossier) : ADMIN et SUPERUSER.
+  LOGS_READS_VIEW: 'logs.reads.view',
   PERMISSIONS_MANAGE: 'permissions.manage',
   USERS_MANAGE: 'users.manage',
   AI_REPORTS_VIEW: 'ai.reports.view',
