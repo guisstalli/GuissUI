@@ -4,6 +4,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
+import { fetchAllPages } from '@/lib/fetch-all-pages';
 
 export type UserOption = { id: number; email: string; role: string };
 type PaginatedUserOptions = { count: number; results: UserOption[] };
@@ -12,7 +13,11 @@ export const getUserOptionsQueryOptions = () =>
   queryOptions<PaginatedUserOptions>({
     queryKey: ['administration-user-options'],
     queryFn: () =>
-      api.get('/users/', { params: { limit: 200, is_active: true } }),
+      fetchAllPages<UserOption>(
+        ({ limit, offset }) =>
+          api.get('/users/', { params: { limit, offset, is_active: true } }),
+        200,
+      ),
   });
 
 export const useUserOptions = () => useQuery(getUserOptionsQueryOptions());
