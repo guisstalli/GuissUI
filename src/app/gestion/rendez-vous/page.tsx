@@ -35,6 +35,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs/tabs';
+import { TruncationNotice } from '@/components/ui/truncation-notice/truncation-notice';
 import { paths } from '@/config/paths';
 import { useRdvList } from '@/features/appointments/api/get-rdv-list';
 import { useRdvStats } from '@/features/appointments/api/get-rdv-stats';
@@ -446,6 +447,7 @@ export default function GestionRendezVousPage() {
 
         {/* Agenda tab */}
         <TabsContent value="agenda" className="flex flex-col gap-4">
+          <TruncationNotice shown={rdvList.length} total={data?.count} />
           {isLoading ? (
             <Skeleton className="h-[600px] rounded-xl" />
           ) : (
@@ -483,6 +485,7 @@ export default function GestionRendezVousPage() {
             ))}
           </div>
 
+          <TruncationNotice shown={listRdv.length} total={listData?.count} />
           {isListLoading ? (
             <Skeleton className="h-[400px] rounded-xl" />
           ) : listRdv.length === 0 ? (

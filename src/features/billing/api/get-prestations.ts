@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
+import { fetchAllPages } from '@/lib/fetch-all-pages';
 
 import type { Prestation } from '../types/schemas';
 
@@ -15,10 +16,14 @@ type PaginatedPrestations = {
 // L'endpoint est PAGINÉ : on déplie `.results` pour exposer un tableau plat
 // (sinon `.length`/`.map` opèrent sur l'enveloppe → « undefined »).
 const getPrestations = async (): Promise<Prestation[]> => {
-  const res = await api.get<PaginatedPrestations>(
-    '/billing/prestations/?limit=200',
+  const res = await fetchAllPages<Prestation>(
+    ({ limit, offset }) =>
+      api.get<PaginatedPrestations>('/billing/prestations/', {
+        params: { limit, offset },
+      }),
+    200,
   );
-  return res.results ?? [];
+  return res.results;
 };
 
 export const getPrestationsQueryOptions = () =>

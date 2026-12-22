@@ -39,6 +39,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useNotifications } from '@/components/ui/notifications';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TruncationNotice } from '@/components/ui/truncation-notice/truncation-notice';
 import {
   DriverRecordDialog,
   type DriverEssentials,
@@ -265,6 +266,9 @@ export default function EventInscriptionsPage() {
       ? (inscriptionsData as Inscription[])
       : []);
 
+  const inscriptionsTotal = (inscriptionsData as { count?: number } | undefined)
+    ?.count;
+
   const { mutate: checkin, isPending: checkinPending } = useCheckin(eventId, {
     onSuccess: (data) => {
       setCheckinResult(data as Inscription);
@@ -488,6 +492,10 @@ export default function EventInscriptionsPage() {
             ))}
           </div>
 
+          <TruncationNotice
+            shown={inscriptions.length}
+            total={inscriptionsTotal}
+          />
           {inscriptionsLoading ? (
             <div className="space-y-2">
               {Array.from({ length: 5 }).map((_, i) => (
