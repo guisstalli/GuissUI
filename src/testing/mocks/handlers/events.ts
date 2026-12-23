@@ -9,8 +9,21 @@ import type {
   PatientExistant,
 } from '@/features/events/types/schemas';
 
+/** Champs d'affiche et de publication, vides : à surcharger dans un test. */
+export const champsPublication = {
+  description_html: '',
+  affiche: null,
+  cadrage_x: 50,
+  cadrage_y: 50,
+  ville: '',
+  gratuit: false,
+  publication: 'publie' as const,
+  lien_inscription_externe: '',
+};
+
 export const mockPublicEvents: EventPublic[] = [
   {
+    ...champsPublication,
     numero_evenement: 'EVT-2024-001',
     titre: 'Campagne de dépistage visuel — Thiès',
     description:
@@ -27,6 +40,7 @@ export const mockPublicEvents: EventPublic[] = [
     statut: 'planifie',
   },
   {
+    ...champsPublication,
     numero_evenement: 'EVT-2024-002',
     titre: 'Journée vision enfants — Dakar',
     description: 'Examen ophtalmologique pour les enfants en âge scolaire.',
@@ -176,6 +190,7 @@ export const eventsHandlers = [
     const body = (await request.json()) as Record<string, unknown>;
     const created: EventStaff = {
       id: 99,
+      ...champsPublication,
       numero_evenement: 'EVT-2024-099',
       titre: String(body.titre ?? ''),
       description: String(body.description ?? ''),

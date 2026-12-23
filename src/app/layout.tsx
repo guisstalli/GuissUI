@@ -10,6 +10,7 @@ import { SOLEIL_INIT_SCRIPT } from '@/stores/soleil-script';
 import { AppProvider } from './provider';
 
 import '@/styles/globals.css';
+import '@/styles/site-public.css';
 
 const geist = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
