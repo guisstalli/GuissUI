@@ -1,10 +1,10 @@
 name: Tests GuissUI
 
+# Sur push, les tests unitaires tournent dans nextjs.yml (ils conditionnent
+# l'image et le deploiement) : pas de declencheur push ici.
 on:
-  push:
-    branches: [main, develop]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, stage]
 
 jobs:
   frontend-unit:
