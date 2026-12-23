@@ -52,12 +52,15 @@ describe('INTERNAL_APP_ROLES', () => {
 // verrouillent le périmètre exact du portail.
 
 describe('isAdminAreaPath', () => {
-  it.each(['/administration', '/admin', '/parametres', '/signalements'])(
-    'autorise la racine %s',
-    (chemin) => {
-      expect(isAdminAreaPath(chemin)).toBe(true);
-    },
-  );
+  it.each([
+    '/administration',
+    '/admin',
+    '/parametres',
+    '/signalements',
+    '/notifications',
+  ])('autorise la racine %s', (chemin) => {
+    expect(isAdminAreaPath(chemin)).toBe(true);
+  });
 
   it.each([
     '/administration/journal',
