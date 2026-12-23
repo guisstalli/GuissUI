@@ -47,6 +47,10 @@ export const CAPABILITY = {
   EXAMS_CONCLUSION_WRITE: 'exams.conclusion.write',
   APPOINTMENTS_MANAGE: 'appointments.manage',
   EVENTS_MANAGE: 'events.manage',
+  // Liste « À appeler » et journal des envois (noms et numéros de patients).
+  NOTIFICATIONS_APPELS: 'notifications.appels',
+  // Qui est prévenu, comment et quand.
+  NOTIFICATIONS_REGLAGES: 'notifications.reglages',
   CONFIG_VIEW: 'config.view',
   CONFIG_MANAGE: 'config.manage',
 } as const;

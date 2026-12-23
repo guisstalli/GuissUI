@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  Bell,
   Bot,
   CalendarDays,
   CalendarRange,
@@ -288,6 +289,14 @@ const navGroups: NavGroup[] = [
         url: paths.agentChannels.manage.getHref(),
         icon: MessageSquare,
         permission: 'admin:agent-channels',
+      },
+      {
+        // Ouvert à tous : chacun y lit ses propres notifications. Les vues
+        // réservées sont masquées dans la page, par permission.
+        title: 'Notifications',
+        url: paths.notifications.getHref(),
+        icon: Bell,
+        permission: null,
       },
       {
         title: 'Paramètres',

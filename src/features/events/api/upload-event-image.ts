@@ -1,8 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
-import { DELAIS } from '@/config/delais';
 import { api } from '@/lib/api-client';
-import { avecDelai } from '@/lib/delai';
 
 import type { ImageEvenement } from '../types/schemas';
 
@@ -27,20 +25,11 @@ export const uploadEventImage = ({
   return api.upload<ImageEvenement>('/events/images/', corps);
 };
 
-/**
- * L'API n'a pas de route pour corriger la description ou l'auteur d'une photo
- * déjà envoyée : on relit la photo (publique, sans jeton) et on la renvoie avec
- * les nouveaux textes.
- */
-export const relireImage = (image: ImageEvenement): Promise<File> =>
-  avecDelai(DELAIS.TELEVERSEMENT_MS, async (signal) => {
-    // fetch() direct requis : réponse binaire, non gérée par le client d'API.
-    const reponse = await fetch(image.url_1600, { signal });
-    if (!reponse.ok) throw new Error(`Photo illisible (${reponse.status})`);
-    return new File([await reponse.blob()], `${image.id}.webp`, {
-      type: 'image/webp',
-    });
-  });
+/** Corrige la description ou l'auteur d'une photo déjà envoyée, sans la renvoyer. */
+export const updateEventImage = (
+  imageId: string,
+  textes: { alt: string; credit: string },
+): Promise<ImageEvenement> => api.patch(`/events/images/${imageId}/`, textes);
 
 export const useUploadEventImage = () =>
   useMutation({ mutationFn: uploadEventImage });

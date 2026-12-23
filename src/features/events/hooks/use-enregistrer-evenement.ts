@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createEvent } from '../api/create-event';
 import { publishEvent } from '../api/publish-event';
 import { updateEvent } from '../api/update-event';
-import { relireImage, uploadEventImage } from '../api/upload-event-image';
+import { updateEventImage, uploadEventImage } from '../api/upload-event-image';
 import type { FormulaireEvenement, PhotoAffiche } from '../types/formulaire';
 import type { EventStaff, ImageEvenement } from '../types/schemas';
 import { photoAEnvoyer, versEnvoi } from '../utils/valeurs-formulaire';
@@ -13,13 +13,15 @@ async function envoyerPhoto(
 ): Promise<ImageEvenement | null> {
   if (!photo) return null;
   if (photo.image && !photoAEnvoyer(photo)) return photo.image;
-  const fichier = photo.fichier ?? (await relireImage(photo.image!));
-  return uploadEventImage({
-    fichier,
-    alt: photo.alt.trim(),
-    credit: photo.credit.trim(),
-    usage: 'affiche',
-  });
+  const textes = { alt: photo.alt.trim(), credit: photo.credit.trim() };
+  if (photo.fichier) {
+    return uploadEventImage({
+      fichier: photo.fichier,
+      ...textes,
+      usage: 'affiche',
+    });
+  }
+  return photo.image ? updateEventImage(photo.image.id, textes) : null;
 }
 
 type Demande = {

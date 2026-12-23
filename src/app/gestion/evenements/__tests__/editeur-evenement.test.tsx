@@ -219,20 +219,6 @@ describe('Modifier un événement', () => {
     });
   });
 
-  test('changer l’auteur d’une photo déjà en ligne la renvoie', async () => {
-    server.use(
-      http.get(mockImageEvenement.url_1600, () =>
-        HttpResponse.arrayBuffer(new ArrayBuffer(4)),
-      ),
-    );
-    const user = rendre(
-      <EditeurEvenement event={brouillon({ affiche: mockImageEvenement })} />,
-    );
-    await user.type(screen.getByLabelText('Auteur et licence'), ', CC BY');
-    await cliquer(user, 'Enregistrer le brouillon');
-    await waitFor(() => expect(routes()).toEqual(['images', 'modifier']));
-  });
-
   test('un refus de publication garde le brouillon enregistré', async () => {
     server.use(
       http.post(`${env.API_URL}/events/:id/publier/`, () =>
@@ -274,6 +260,32 @@ describe('Modifier un événement', () => {
     expect(
       await screen.findByRole('button', { name: 'Publier sur le site' }),
     ).toBeVisible();
+  });
+
+  test('corrige l’auteur d’une photo sans la renvoyer', async () => {
+    server.use(
+      http.patch(
+        `${env.API_URL}/events/images/:imageId/`,
+        async ({ request }) => {
+          const corps = (await request.json()) as Record<string, unknown>;
+          envois.push({ route: 'textes photo', corps });
+          return HttpResponse.json({ ...mockImageEvenement, ...corps });
+        },
+      ),
+    );
+    const user = rendre(
+      <EditeurEvenement event={brouillon({ affiche: mockImageEvenement })} />,
+    );
+    const auteur = await screen.findByLabelText('Auteur et licence');
+    await user.clear(auteur);
+    await user.type(auteur, 'Modou, CC BY 4.0');
+    await cliquer(user, 'Enregistrer le brouillon');
+
+    await waitFor(() => expect(routes()).toEqual(['textes photo', 'modifier']));
+    expect(envois[0].corps).toEqual({
+      alt: mockImageEvenement.alt,
+      credit: 'Modou, CC BY 4.0',
+    });
   });
 
   test('prévient avant de quitter avec une saisie non enregistrée', async () => {

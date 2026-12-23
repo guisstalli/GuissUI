@@ -10,6 +10,7 @@ import { aiReportsHandlers } from './ai-reports';
 import { appointmentsHandlers } from './appointments';
 import { authHandlers } from './auth';
 import { billingHandlers } from './billing';
+import { centreNotificationsHandlers } from './centre-notifications';
 import { dashboardHandlers } from './dashboard';
 import { dicteeHandlers } from './dictee';
 import { notificationsHandlers } from './notifications';
@@ -25,6 +26,7 @@ export const handlers = [
   ...appointmentsHandlers,
   ...authHandlers,
   ...billingHandlers,
+  ...centreNotificationsHandlers,
   ...dashboardHandlers,
   ...dicteeHandlers,
   ...notificationsHandlers,

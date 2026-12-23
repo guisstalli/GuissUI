@@ -15,7 +15,8 @@ import { NotificationPanel } from './notification-panel';
 
 export function NotificationBell() {
   const { data } = useUnreadCount();
-  const count = data?.count ?? 0;
+  // Compteur inconnu (échec) : ni pastille, ni « 0 » annoncé.
+  const count = data?.count;
 
   return (
     <Popover>
@@ -24,10 +25,12 @@ export function NotificationBell() {
           variant="ghost"
           size="icon"
           className="relative"
-          aria-label="Notifications"
+          aria-label={
+            count ? `Notifications, ${count} non lues` : 'Notifications'
+          }
         >
           <Bell className="size-5" />
-          {count > 0 && (
+          {count !== undefined && count > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold leading-none text-white">
               {count > 99 ? '99+' : count}
             </span>

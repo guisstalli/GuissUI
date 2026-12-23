@@ -74,7 +74,10 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
   const valeurs = useWatch({ control: form.control }) as FormulaireEvenement;
   const { photo } = valeurs;
 
-  useGardeNavigation(useCallback(() => isDirty, [isDirty]));
+  useGardeNavigation(
+    useCallback(() => isDirty, [isDirty]),
+    'Des modifications ne sont pas enregistrées.',
+  );
 
   const changer = <Champ extends keyof FormulaireEvenement>(
     champ: Champ,

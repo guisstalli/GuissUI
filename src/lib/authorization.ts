@@ -35,6 +35,9 @@ export const ADMIN_AREA_PREFIXES = [
   // P6 (15/12) : l'ADMIN LIT les rendez-vous (noms compris) et règle l'agenda,
   // sans en gérer aucun ni toucher à la facturation.
   '/gestion/rendez-vous',
+  // Chacun lit ses propres notifications. La liste « À appeler » et les envois
+  // y demandent en plus la capacité notifications.appels.
+  '/notifications',
 ] as const;
 
 /**

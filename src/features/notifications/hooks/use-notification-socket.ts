@@ -60,15 +60,20 @@ function playPing() {
   }
 }
 
-function showBrowserNotification(notif: AppNotification) {
+/**
+ * Le système affiche cette notification même sur un écran verrouillé. Elle ne
+ * reprend donc JAMAIS le titre ni le message reçus : ils portent des noms de
+ * patients. Le contenu se lit dans l'application, une fois connecté.
+ */
+function showBrowserNotification(notificationId: number) {
   if (typeof window === 'undefined') return;
   if (!('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
   try {
-    const browserNotif = new Notification(notif.title, {
-      body: notif.message,
+    const browserNotif = new Notification('Nouvelle notification Guiss.', {
+      body: 'Ouvrez l’application pour la lire.',
       icon: '/logo192.png',
-      tag: `guiss-notif-${notif.id}`,
+      tag: `guiss-notif-${notificationId}`,
       requireInteraction: false,
     });
     browserNotif.onclick = () => {
@@ -125,7 +130,7 @@ export function invaliderInscriptions(
  * consumer for the authenticated user. On message:
  *   - invalidates the notifications + unread-count queries (badge & list)
  *   - shows an in-app toast
- *   - shows a browser notification (if permission granted)
+ *   - shows a neutral browser notification, without content (if permission granted)
  *   - plays a short audible ping
  *
  * Auto-reconnects with capped exponential backoff on unexpected close.
@@ -226,7 +231,7 @@ export function useNotificationSocket() {
           message: payload.message,
         });
 
-        showBrowserNotification(payload);
+        showBrowserNotification(payload.id);
         playPing();
       };
 

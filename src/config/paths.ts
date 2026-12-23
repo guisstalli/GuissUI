@@ -319,6 +319,14 @@ export const paths = {
     getHref: (token: string) => `/dossier/${token}`,
   },
 
+  // Notifications : à appeler, pour moi, envois
+  notifications: {
+    getHref: () => '/notifications',
+    reglages: {
+      getHref: () => '/parametres/notifications',
+    },
+  },
+
   // Paramètres applicatifs
   parametres: {
     getHref: () => '/parametres',
@@ -356,7 +364,9 @@ export const activePaths = [
   '/assistant-ia',
   '/rapports-ia',
   '/sites',
+  '/notifications',
   '/parametres',
+  '/parametres/notifications',
   '/configuration/prestations',
   '/profil',
   '/administration',
