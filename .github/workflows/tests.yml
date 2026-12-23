@@ -77,10 +77,14 @@ jobs:
     timeout-minutes: 45
     needs: [changes, frontend-unit]
     # Suite complete sur les PR vers main et a la demande seulement.
+    # Ce job lit le depot prive GuissAPI avec un secret : jamais pour un fork.
     if: >-
       ${{ !cancelled() && needs.frontend-unit.result == 'success' &&
       (github.event_name == 'workflow_dispatch' ||
-      github.base_ref == 'main') }}
+      (github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository)) }}
+    permissions:
+      contents: read
 
     services:
       postgres:
@@ -144,9 +148,13 @@ jobs:
           repository: guisstalli/GuissAPI
           ref: develop            # branche compatible (route /api/v1/health/, Daphne…)
           path: GuissAPI
-          # Le GITHUB_TOKEN par défaut est limité à ce repo ; il faut un PAT
-          # (scope repo) pour cloner le repo privé GuissAPI.
-          token: ${{ secrets.DEPLOY_TOKEN }}
+          # Le GITHUB_TOKEN par défaut est limité à ce repo. Ce dépôt est PUBLIC :
+          # BACKEND_READ_TOKEN doit être un jeton « fine-grained » en LECTURE SEULE
+          # limité à GuissAPI. DEPLOY_TOKEN n'est qu'un repli tant qu'il n'existe pas.
+          token: ${{ secrets.BACKEND_READ_TOKEN || secrets.DEPLOY_TOKEN }}
+          # Ne pas laisser le jeton dans .git/config pendant que s'exécutent
+          # les scripts d'installation des dépendances.
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v7
