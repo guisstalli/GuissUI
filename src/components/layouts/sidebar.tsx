@@ -50,6 +50,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown/dropdown';
 import { UniversiteLogo } from '@/components/ui/logo/universite-logo';
+import { useNotifications } from '@/components/ui/notifications';
 import {
   Sidebar,
   SidebarContent,
@@ -66,7 +67,7 @@ import {
   SidebarMenuSubItem,
 } from '@/components/ui/sidebar';
 import { paths } from '@/config/paths';
-import { type AuthUser, signOut, useUser } from '@/lib/auth';
+import { type AuthUser, deconnecter, useUser } from '@/lib/auth';
 import {
   getRoleLabel,
   hasPermission,
@@ -74,6 +75,7 @@ import {
   type Permission,
   ROLES,
 } from '@/lib/authorization';
+import { purgerBrouillons } from '@/lib/brouillons-examen';
 import {
   CAPABILITY,
   type CapabilityCode,
@@ -82,6 +84,7 @@ import {
   useMyCapabilities,
 } from '@/lib/capabilities';
 import { cn } from '@/lib/utils';
+import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 
 type SubNavItem = {
   title: string;
@@ -535,10 +538,35 @@ function isNavItemVisible(
   );
 }
 
+const DECONNEXION_SANS_ENREGISTRER = {
+  titre: 'Se déconnecter sans enregistrer ?',
+  description:
+    'Des modifications de cet examen ne sont pas enregistrées. À la déconnexion, elles seront effacées de ce poste.',
+  libelleConfirmer: 'Se déconnecter sans enregistrer',
+  efface: true,
+};
+
+/** Sans réseau, on reste connecté : la page reprend sa protection. */
+const seDeconnecter = () =>
+  deconnecter().catch(() => {
+    useGardeNavigationStore.setState({ sortieConfirmee: false });
+    useNotifications.getState().addNotification({
+      type: 'error',
+      title: 'Déconnexion impossible',
+      message: 'Vérifiez la connexion internet, puis réessayez.',
+    });
+  });
+
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useUser();
+  const demanderAvant = useGardeNavigationStore((etat) => etat.demanderAvant);
+  const userId = user?.id;
+  // Poste partagé : le brouillon d'un autre compte ne reste pas dans l'onglet.
+  React.useEffect(() => {
+    if (userId) purgerBrouillons(userId);
+  }, [userId]);
   const { data: myCapabilities } = useMyCapabilities();
 
   /**
@@ -727,19 +755,28 @@ export function AppSidebar() {
                 className="w-56 rounded-lg"
                 sideOffset={4}
               >
-                <DropdownMenuItem onClick={() => router.push('/profil')}>
+                <DropdownMenuItem
+                  onClick={() => demanderAvant(() => router.push('/profil'))}
+                >
                   <UserCircle className="mr-2 size-4" aria-hidden="true" />
                   Mon profil
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => router.push(paths.parametres.getHref())}
+                  onClick={() =>
+                    demanderAvant(() => router.push(paths.parametres.getHref()))
+                  }
                 >
                   <Settings className="mr-2 size-4" aria-hidden="true" />
                   Paramètres
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={() => signOut({ callbackUrl: '/auth/login' })}
+                  onClick={() =>
+                    demanderAvant(
+                      () => void seDeconnecter(),
+                      DECONNEXION_SANS_ENREGISTRER,
+                    )
+                  }
                   className="focus:bg-destructive/10 text-destructive focus:text-destructive"
                 >
                   <LogOut className="mr-2 size-4" aria-hidden="true" />

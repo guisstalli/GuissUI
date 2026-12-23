@@ -13,6 +13,11 @@ import type {
   ExamenAdultComplete,
 } from '../../types/types';
 import { extraireConclusionNonValidee } from '../../utils/conclusion-status';
+import {
+  estExamenModifie,
+  messageEnregistrementImpossible,
+  optionsVersion,
+} from '../../utils/examen-modifie';
 import type {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
@@ -94,22 +99,36 @@ export const useCreateAdultExam = ({
 // ADD TECHNICAL DATA
 // =============================================================================
 
+/** Les écritures par volet rendent l'examen dans une enveloppe, avec son état de complétion. */
+type ReponseVolet =
+  | ExamenAdultDetailApi
+  | { examen: ExamenAdultDetailApi; completion_status?: unknown };
+
+const extraireExamen = (reponse: ReponseVolet): ExamenAdultDetailApi =>
+  'examen' in reponse ? reponse.examen : reponse;
+
 type AddTechnicalParams = {
   id: number;
-  data: ReturnType<typeof mapTechnicalFormToApi>;
+  /** Blocs à écrire : l'API laisse inchangé tout bloc absent. */
+  data: Partial<ReturnType<typeof mapTechnicalFormToApi>>;
+  /** Version lue de l'examen : l'API refuse l'écriture (409) si elle a changé. */
+  version?: string;
 };
 
 /**
  * Ajouter les données techniques à un examen adulte
  */
-export const addTechnicalData = ({
+export const addTechnicalData = async ({
   id,
   data,
+  version,
 }: AddTechnicalParams): Promise<ExamenAdultDetailApi> => {
-  return api.post<ExamenAdultDetailApi>(
+  const reponse = await api.post<ReponseVolet>(
     `/depistage/examens/adultes/${id}/add-technical/`,
     data,
+    optionsVersion(version),
   );
+  return extraireExamen(reponse);
 };
 
 type UseAddTechnicalDataOptions = {
@@ -140,11 +159,16 @@ export const useAddTechnicalData = ({
       });
       onSuccess?.(data, variables, ...args);
     },
-    onError: () => {
+    onError: (erreur) => {
+      // L'écran d'examen explique le conflit et propose un choix.
+      if (estExamenModifie(erreur)) return;
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: "Impossible d'enregistrer les données techniques.",
+        message: messageEnregistrementImpossible(
+          erreur,
+          "Impossible d'enregistrer les données techniques.",
+        ),
       });
     },
     ...restConfig,
@@ -155,22 +179,34 @@ export const useAddTechnicalData = ({
 // ADD CLINICAL DATA
 // =============================================================================
 
+type VoletClinique = ReturnType<typeof mapClinicalFormToApi>;
+type DonneesCliniques = Partial<Omit<VoletClinique, 'od' | 'og'>> & {
+  od?: Partial<VoletClinique['od']>;
+  og?: Partial<VoletClinique['og']>;
+};
+
 type AddClinicalParams = {
   id: number;
-  data: ReturnType<typeof mapClinicalFormToApi>;
+  /** Blocs à écrire : l'API laisse inchangé tout bloc absent. */
+  data: DonneesCliniques;
+  /** Version lue de l'examen : l'API refuse l'écriture (409) si elle a changé. */
+  version?: string;
 };
 
 /**
  * Ajouter les données cliniques à un examen adulte
  */
-export const addClinicalData = ({
+export const addClinicalData = async ({
   id,
   data,
+  version,
 }: AddClinicalParams): Promise<ExamenAdultDetailApi> => {
-  return api.post<ExamenAdultDetailApi>(
+  const reponse = await api.post<ReponseVolet>(
     `/depistage/examens/adultes/${id}/add-clinical/`,
     data,
+    optionsVersion(version),
   );
+  return extraireExamen(reponse);
 };
 
 type UseAddClinicalDataOptions = {
@@ -187,8 +223,8 @@ export const useAddClinicalData = ({
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: ({ id, data }) =>
-      addClinicalData({ id, data: avecRelecture(data, relecture) }),
+    mutationFn: ({ id, data, version }) =>
+      addClinicalData({ id, data: avecRelecture(data, relecture), version }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getAdultExamQueryOptions(variables.id).queryKey,
@@ -203,11 +239,16 @@ export const useAddClinicalData = ({
       });
       onSuccess?.(data, variables, ...args);
     },
-    onError: () => {
+    onError: (erreur) => {
+      // L'écran d'examen explique le conflit et propose un choix.
+      if (estExamenModifie(erreur)) return;
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: "Impossible d'enregistrer les données cliniques.",
+        message: messageEnregistrementImpossible(
+          erreur,
+          "Impossible d'enregistrer les données cliniques.",
+        ),
       });
     },
     ...restConfig,

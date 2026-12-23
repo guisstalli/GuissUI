@@ -133,6 +133,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL }}
             NEXT_PUBLIC_URL=${{ secrets.NEXT_PUBLIC_URL }}
+            NEXT_PUBLIC_BROUILLON_EXAMEN_DUREE_MINUTES=${{ vars.NEXT_PUBLIC_BROUILLON_EXAMEN_DUREE_MINUTES }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

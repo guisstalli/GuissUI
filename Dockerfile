@@ -43,6 +43,10 @@ ENV NEXT_PUBLIC_URL=$NEXT_PUBLIC_URL
 ARG NEXT_PUBLIC_ENABLE_API_MOCKING=false
 ENV NEXT_PUBLIC_ENABLE_API_MOCKING=$NEXT_PUBLIC_ENABLE_API_MOCKING
 
+# Duree (minutes) du brouillon de saisie d'examen ; 0 le desactive
+ARG NEXT_PUBLIC_BROUILLON_EXAMEN_DUREE_MINUTES=240
+ENV NEXT_PUBLIC_BROUILLON_EXAMEN_DUREE_MINUTES=$NEXT_PUBLIC_BROUILLON_EXAMEN_DUREE_MINUTES
+
 # ----------------------------------------------------------------
 # Variables server-only : non baked dans le bundle client, mais
 # env.ts les valide a l'import du module pendant `next build`.

@@ -300,6 +300,8 @@ export const DriverExperienceApiSchema = z.object({
 
 /** Examen adulte détail API Response */
 export const ExamenAdultDetailApiSchema = z.object({
+  /** Change à chaque écriture de l'examen ; absente sur une ancienne API. */
+  version: z.string().optional(),
   id: z.number(),
   numero_examen: z.string(),
   patient: PatientNestedApiSchema,
@@ -337,6 +339,8 @@ export const VisionBinoculaireApiSchema = z.object({
 
 /** Examen enfant détail API Response */
 export const ExamenChildDetailApiSchema = z.object({
+  /** Change à chaque écriture de l'examen ; absente sur une ancienne API. */
+  version: z.string().optional(),
   /** Champs dictés enregistrés sans relecture (mention « dicté non relu »). Jamais le texte. */
   dictee_non_relue: z.array(z.string()).optional(),
   id: z.number(),

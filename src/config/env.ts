@@ -7,6 +7,12 @@ import * as z from 'zod';
 const clientEnvSchema = z.object({
   API_URL: z.string(),
   APP_URL: z.string().optional().default('http://localhost:3000'),
+  /** Durée de vie d'un brouillon de saisie d'examen, en minutes ; 0 le désactive. */
+  BROUILLON_EXAMEN_DUREE_MINUTES: z.preprocess(
+    // Un ARG Docker non renseigné arrive vide : c'est « non réglé », pas 0.
+    (valeur) => (valeur === '' ? undefined : valeur),
+    z.coerce.number().min(0).default(240),
+  ),
 });
 
 /**
@@ -22,6 +28,8 @@ const createClientEnv = () => {
   const envVars = {
     API_URL: process.env.NEXT_PUBLIC_API_URL,
     APP_URL: process.env.NEXT_PUBLIC_URL,
+    BROUILLON_EXAMEN_DUREE_MINUTES:
+      process.env.NEXT_PUBLIC_BROUILLON_EXAMEN_DUREE_MINUTES,
   };
 
   const parsedEnv = clientEnvSchema.safeParse(envVars);

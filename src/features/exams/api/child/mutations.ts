@@ -12,6 +12,11 @@ import { MutationConfig } from '@/lib/react-query';
 import type { ExamenChildDetailApi } from '../../types/api-schemas';
 import type { ExamenChildCreate } from '../../types/types';
 import { extraireConclusionNonValidee } from '../../utils/conclusion-status';
+import {
+  estExamenModifie,
+  messageEnregistrementImpossible,
+  optionsVersion,
+} from '../../utils/examen-modifie';
 import { extraireMesuresManquantes } from '../../utils/mesures-non-faites';
 
 import {
@@ -141,6 +146,8 @@ export const useCreateMinimalChildExam = ({
 type UpdateTechnicalParams = {
   id: number;
   data: Record<string, unknown>;
+  /** Version lue de l'examen : l'API refuse l'écriture (409) si elle a changé. */
+  version?: string;
 };
 
 /**
@@ -149,12 +156,16 @@ type UpdateTechnicalParams = {
 export const updateTechnicalData = ({
   id,
   data,
+  version,
 }: UpdateTechnicalParams): Promise<ExamenChildDetailApi> => {
   return api.put<ExamenChildDetailApi>(
     `/depistage/examens/enfants/${id}/technical/`,
     data,
     // Un 400 porte la règle de saisie à corriger : le hook l'affiche lui-même.
-    { silentStatusCodes: [400] },
+    {
+      ...optionsVersion(version),
+      silentStatusCodes: version === undefined ? [400] : [400, 409],
+    },
   );
 };
 
@@ -200,6 +211,8 @@ export const useUpdateTechnicalData = ({
       onSuccess?.(data, variables, ...args);
     },
     onError: (error) => {
+      // L'écran d'examen explique le conflit et propose un choix.
+      if (estExamenModifie(error)) return;
       // Un refus de saisie (400) dit quel champ corriger : on l'affiche tel
       // quel plutôt qu'un « impossible » qui laissait le praticien bloqué
       // (prod, 17/09/2026, reflet pupillaire).
@@ -210,7 +223,10 @@ export const useUpdateTechnicalData = ({
         message:
           refusDeSaisie && error.message
             ? error.message
-            : 'Impossible de mettre à jour les données techniques.',
+            : messageEnregistrementImpossible(
+                error,
+                'Impossible de mettre à jour les données techniques.',
+              ),
       });
     },
     ...restConfig,
@@ -224,6 +240,8 @@ export const useUpdateTechnicalData = ({
 type UpdateClinicalParams = {
   id: number;
   data: Record<string, unknown>;
+  /** Version lue de l'examen : l'API refuse l'écriture (409) si elle a changé. */
+  version?: string;
 };
 
 /**
@@ -232,10 +250,12 @@ type UpdateClinicalParams = {
 export const updateClinicalData = ({
   id,
   data,
+  version,
 }: UpdateClinicalParams): Promise<ExamenChildDetailApi> => {
   return api.put<ExamenChildDetailApi>(
     `/depistage/examens/enfants/${id}/clinical/`,
     data,
+    optionsVersion(version),
   );
 };
 
@@ -266,8 +286,8 @@ export const useUpdateClinicalData = ({
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: ({ id, data }) =>
-      updateClinicalData({ id, data: avecRelecture(data, relecture) }),
+    mutationFn: ({ id, data, version }) =>
+      updateClinicalData({ id, data: avecRelecture(data, relecture), version }),
     onSuccess: (data, variables, ...args) => {
       queryClient.invalidateQueries({
         queryKey: getChildExamQueryOptions(variables.id).queryKey,
@@ -282,11 +302,15 @@ export const useUpdateClinicalData = ({
       });
       onSuccess?.(data, variables, ...args);
     },
-    onError: () => {
+    onError: (error) => {
+      if (estExamenModifie(error)) return;
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: 'Impossible de mettre à jour les données cliniques.',
+        message: messageEnregistrementImpossible(
+          error,
+          'Impossible de mettre à jour les données cliniques.',
+        ),
       });
     },
     ...restConfig,

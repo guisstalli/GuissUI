@@ -36,11 +36,13 @@ import {
   type AdultExamPatient,
   type SectionStatus,
 } from '@/features/exams/components/adult-exam-types';
+import { BrouillonBandeau } from '@/features/exams/components/brouillon-bandeau';
 import { CommentThread } from '@/features/exams/components/comment-thread';
 import {
   OrdonnanceFormDialog,
   type PrescriptionData,
 } from '@/features/exams/components/ordonnance-form-dialog';
+import type { SaisieExamen } from '@/features/exams/hooks/use-saisie-examen';
 import {
   type ClinicalSubsection,
   type Section,
@@ -61,6 +63,7 @@ interface AdultExamContentProps {
   isNewExam: boolean;
   patient: AdultExamPatient;
   form: AdultExamForm;
+  saisie: SaisieExamen;
   activeSection: Section;
   setActiveSection: (s: Section) => void;
   technicalSubsection: TechnicalSubsection;
@@ -97,6 +100,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
     isNewExam,
     patient,
     form,
+    saisie,
     activeSection,
     setActiveSection,
     technicalSubsection,
@@ -327,6 +331,14 @@ export function AdultExamContent(props: AdultExamContentProps) {
                       modifier.
                     </p>
                   </div>
+                )}
+
+                {!isComplete && (
+                  <BrouillonBandeau
+                    date={saisie.brouillonPropose}
+                    onReprendre={saisie.reprendreBrouillon}
+                    onSupprimer={saisie.supprimerBrouillon}
+                  />
                 )}
 
                 <fieldset disabled={isComplete} className="min-w-0">

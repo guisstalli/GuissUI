@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, Save } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -20,12 +20,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/form';
+import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 
 import {
   useDriverExperience,
   useUpsertDriverExperience,
   type DriverExperience,
 } from '../../api/adult/driver-experience';
+import {
+  champsModifies,
+  fusionnerBloc,
+  type Valeurs,
+} from '../../utils/fusion-saisie';
 import { AccidentsRecall } from '../accidents-recall';
 
 // =============================================================================
@@ -93,14 +99,45 @@ export function DriverExperienceForm({ examId }: DriverExperienceFormProps) {
   const { setValue } = form;
   const etatConducteur = form.watch('etat_conducteur');
 
+  // Rechargée après CHAQUE enregistrement de l'examen : `reset` effaçait la
+  // saisie en cours. Seuls les champs non modifiés suivent le serveur.
+  const baseRef = useRef<Valeurs>(toFormValues({} as DriverExperience));
   useEffect(() => {
-    if (existing) {
-      form.reset(toFormValues(existing));
-    }
-  }, [existing, form]);
+    if (!existing) return;
+    const serveur = toFormValues(existing);
+    const { aMettreAJour } = fusionnerBloc(
+      baseRef.current,
+      form.getValues(),
+      serveur,
+    );
+    Object.entries(aMettreAJour).forEach(([champ, valeur]) =>
+      setValue(
+        champ as keyof DriverExperienceFormValues,
+        valeur as string | null,
+      ),
+    );
+    baseRef.current = serveur;
+  }, [existing, form, setValue]);
+
+  useEffect(
+    () =>
+      useGardeNavigationStore
+        .getState()
+        .surveiller(
+          () => champsModifies(baseRef.current, form.getValues()).length > 0,
+        ),
+    [form],
+  );
 
   const handleSubmit = form.handleSubmit((values) => {
-    upsert({ examId, data: values });
+    upsert(
+      { examId, data: values },
+      {
+        onSuccess: () => {
+          baseRef.current = { ...values };
+        },
+      },
+    );
   });
 
   return (
