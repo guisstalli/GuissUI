@@ -103,6 +103,9 @@ describe('page S’inscrire', () => {
         screen.getByRole('button', { name: 'Inscrire une autre personne' }),
       );
       expect(await screen.findByLabelText('Prénom')).toHaveValue('');
+      expect(
+        screen.getByRole('heading', { name: 'S’inscrire à la journée' }),
+      ).toHaveFocus();
       await user.click(screen.getByRole('checkbox', { name: /WhatsApp/ }));
       await remplir(user);
       await confirmer(user);

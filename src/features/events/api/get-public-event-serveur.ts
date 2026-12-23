@@ -1,7 +1,7 @@
 import { API_URL_INTERNE, enTetesProxyInterne } from '@/config/api-interne';
 import { clientEnv } from '@/config/env';
 
-import { type EventPublic, EventPublicSchema } from '../types/schemas';
+import { type EventPublic, EventPublicSchema } from '../types/event-public';
 
 const DELAI_MS = 3000;
 const FRAICHEUR_S = 60;

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 
-import { REGIONS } from '@/features/drivers/types/schemas';
-import { PageInscription } from '@/features/events/components/public/page-inscription';
+import { InscriptionJourneeClient } from './inscription-journee-client';
 
 export const metadata: Metadata = {
   title: 'S’inscrire à une journée | Guiss',
@@ -13,5 +12,5 @@ export default function InscriptionPage({
 }: {
   params: { slug: string };
 }) {
-  return <PageInscription slug={params.slug} regions={REGIONS} />;
+  return <InscriptionJourneeClient slug={params.slug} />;
 }

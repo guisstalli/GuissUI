@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type FieldPath, useForm } from 'react-hook-form';
 
+import { TitreFocus } from '@/components/public/titre-focus/titre-focus';
 import { erreursParChamp } from '@/utils/erreurs-formulaire';
 
 import { useRegisterEvent } from '../../api/register-event';
@@ -37,12 +38,15 @@ const estChamp = (nom: string): nom is NomChamp =>
 interface FormulaireInscriptionProps {
   journee: EventPublic;
   regions: readonly string[];
+  /** Vrai quand le formulaire revient après une première inscription. */
+  autrePersonne: boolean;
   onInscrit: (confirmation: InscriptionConfirmation) => void;
 }
 
 export function FormulaireInscription({
   journee,
   regions,
+  autrePersonne,
   onInscrit,
 }: FormulaireInscriptionProps) {
   const form = useForm<InscriptionPubliqueInput>({
@@ -77,7 +81,13 @@ export function FormulaireInscription({
       onSubmit={(evenement) => void form.handleSubmit(envoyer)(evenement)}
     >
       <div className="grid gap-3">
-        <h1 className="se titre-page">S’inscrire à la journée</h1>
+        {autrePersonne ? (
+          <TitreFocus className="se titre-page">
+            S’inscrire à la journée
+          </TitreFocus>
+        ) : (
+          <h1 className="se titre-page">S’inscrire à la journée</h1>
+        )}
         <p className="mu">Deux minutes. Le reste sera demandé sur place.</p>
       </div>
       <ChampsIdentite form={form} />

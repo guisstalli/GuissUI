@@ -208,6 +208,15 @@ describe('page Prendre rendez-vous', () => {
     expect(debuts).toEqual(['2027-01-04', '2027-01-18']);
   });
 
+  test('garde le focus quand le bouton « première heure libre » disparaît', async () => {
+    const user = ouvrir();
+    await user.click(
+      await screen.findByRole('button', { name: /première heure libre/ }),
+    );
+    expect(await screen.findByLabelText('Prénom')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Quel jour ?' })).toHaveFocus();
+  });
+
   test('dit quand aucune heure n’est libre', async () => {
     servirSemaine({ libres: [0, 0, 0, 0, 0, 0, 0], premiere: null });
     ouvrir();
@@ -319,6 +328,9 @@ describe('changer l’heure après l’envoi', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Changer l’heure' }),
     );
+    expect(
+      screen.getByRole('heading', { name: 'Prendre rendez-vous' }),
+    ).toHaveFocus();
     expect(screen.getByLabelText('Prénom')).toHaveValue('Fatou');
     await user.click(await screen.findByRole('button', { name: /^14\sh$/ }));
     await user.click(envoi());

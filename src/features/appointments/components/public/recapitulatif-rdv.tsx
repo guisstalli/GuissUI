@@ -84,7 +84,7 @@ export function RecapitulatifRdv({
           {manque || 'Le centre vous confirmera l’heure par message.'}
         </p>
       </div>
-      <p className="rang sm px-1 pt-5">
+      <p className="rang sm" style={{ padding: '20px 4px 0' }}>
         <Phone size={18} aria-hidden="true" />
         <span>
           Vous préférez appeler ?{' '}

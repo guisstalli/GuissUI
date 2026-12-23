@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { useRef } from 'react';
 
 import { heureCourte } from '@/components/ui/affiche/affiche';
 import { dateLongue, libelleSemaine, plusJours } from '@/utils/dates-fr';
@@ -26,6 +27,7 @@ export function ChoixJour({
   onJour,
   onPremiere,
 }: ChoixJourProps) {
+  const titre = useRef<HTMLHeadingElement>(null);
   const { debut, semaine } = creneaux;
   // Le week-end ne prend de la place que si le centre y ouvre.
   const jours = semaine.data?.jours.filter(
@@ -38,7 +40,7 @@ export function ChoixJour({
   return (
     <section aria-labelledby="question-jour" className="grid gap-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h2 className="se h2" id="question-jour">
+        <h2 ref={titre} tabIndex={-1} className="se h2" id="question-jour">
           Quel jour ?
         </h2>
         <div className="flex items-center gap-1">
@@ -106,9 +108,11 @@ export function ChoixJour({
         <button
           type="button"
           className="ln justify-self-start text-left"
-          onClick={() =>
-            onPremiere(premiere.date, formatSlot(premiere.heure_debut))
-          }
+          onClick={() => {
+            onPremiere(premiere.date, formatSlot(premiere.heure_debut));
+            // Ce bouton va disparaître : le focus reste dans la section.
+            titre.current?.focus({ preventScroll: true });
+          }}
         >
           <Clock size={18} aria-hidden="true" className="flex-none" />
           <span>

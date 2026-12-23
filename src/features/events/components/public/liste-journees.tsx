@@ -45,7 +45,7 @@ export function ListeJournees({
           <h2 className="se h2" id="titre-liste">
             {passees ? 'Ce qui a déjà eu lieu' : 'Les journées suivantes'}
           </h2>
-          <p className="cap mt-2">
+          <p className="cap" style={{ paddingTop: 8 }}>
             {passees ? (
               <Link href={paths.events.publicList.getHref()}>
                 Voir les prochaines journées

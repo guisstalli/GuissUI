@@ -30,6 +30,8 @@ export function PageInscription({ slug, regions }: PageInscriptionProps) {
   const [confirmation, setConfirmation] =
     useState<InscriptionConfirmation | null>(null);
 
+  const [autrePersonne, setAutrePersonne] = useState(false);
+
   const inscrit = (recu: InscriptionConfirmation) => {
     setConfirmation(recu);
     // Une place de moins : la fiche et la liste sont à relire.
@@ -52,12 +54,16 @@ export function PageInscription({ slug, regions }: PageInscriptionProps) {
               <InscriptionFaite
                 journee={journee}
                 confirmation={confirmation}
-                onAutre={() => setConfirmation(null)}
+                onAutre={() => {
+                  setAutrePersonne(true);
+                  setConfirmation(null);
+                }}
               />
             ) : formulaireOuvert(journee) ? (
               <FormulaireInscription
                 journee={journee}
                 regions={regions}
+                autrePersonne={autrePersonne}
                 onInscrit={inscrit}
               />
             ) : (

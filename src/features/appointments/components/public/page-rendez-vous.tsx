@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { TitreFocus } from '@/components/public/titre-focus/titre-focus';
+
 import { useCreneaux } from '../../hooks/use-creneaux';
 import { useDemandeRdv } from '../../hooks/use-demande-rdv';
 import { type IdentiteRdv, IdentiteRdvSchema } from '../../types/schemas';
@@ -80,9 +82,13 @@ export function PageRendezVous() {
   }
 
   return (
-    <div className="c page">
+    <div className="c" style={{ paddingTop: 'clamp(28px, 3.4vw, 48px)' }}>
       <div className="mb-11 grid gap-3.5">
-        <h1 className="se d">Prendre rendez-vous</h1>
+        {demande.enRemplacement ? (
+          <TitreFocus className="se d">Prendre rendez-vous</TitreFocus>
+        ) : (
+          <h1 className="se d">Prendre rendez-vous</h1>
+        )}
         <p className="le">
           Au centre, à l’UFR Santé de Thiès. Pas besoin de compte.
         </p>

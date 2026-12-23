@@ -104,7 +104,9 @@ export function DemandeEnvoyee({
           image={PHOTO}
           etiquette="En attente de confirmation"
         />
-        <p className="cap pt-3">{PHOTO.credit}</p>
+        <p className="cap" style={{ paddingTop: 12 }}>
+          {PHOTO.credit}
+        </p>
       </div>
     </div>
   );
