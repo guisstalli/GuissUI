@@ -84,15 +84,16 @@ export function libelleDestinataires(origine: Regle, regle: Regle): string {
     origine.permission === regle.permission &&
     memeListe(identifiants(origine.personnes), identifiants(regle.personnes));
   if (inchanges) return origine.destinataires_libelle;
-  if (regle.permission) {
-    const choix = regle.permissions_disponibles.find(
-      (p) => p.valeur === regle.permission,
-    );
-    return choix?.libelle ?? regle.permission;
-  }
+  const permission =
+    regle.permissions_disponibles.find((p) => p.valeur === regle.permission)
+      ?.libelle ?? regle.permission;
   const { length } = regle.personnes;
-  if (length === 0) return 'Personne pour le moment';
-  return length === 1 ? '1 personne choisie' : `${length} personnes choisies`;
+  const personnes =
+    length > 1 ? `${length} personnes choisies` : '1 personne choisie';
+  return (
+    [permission, length > 0 && personnes].filter(Boolean).join(', ') ||
+    'Personne pour le moment'
+  );
 }
 
 export const reglesIncompletes = (

@@ -87,6 +87,8 @@ export function PourMoiListe() {
   const { mutate: toutMarquer, isPending: marquageEnCours } = useMarkAllRead();
 
   const totalPages = Math.ceil((data?.count ?? 0) / PAR_PAGE);
+  // La dernière page s'est vidée (tout y est lu) : revenir à celle qui existe.
+  if (data && page > Math.max(1, totalPages)) setPage(Math.max(1, totalPages));
   const vide = nonLues
     ? 'Vous avez tout lu.'
     : 'Vous n’avez pas encore de notification.';

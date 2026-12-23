@@ -204,36 +204,51 @@ describe('destinataires', () => {
     );
   });
 
-  test('une permission remplace les personnes choisies', async () => {
+  test('une permission s’ajoute aux personnes choisies, sans les effacer', async () => {
     await afficher();
     await ouvrir('Journée annulée');
 
-    await userEvent.click(
-      screen.getByRole('radio', { name: 'Tous ceux qui ont une permission' }),
-    );
     await userEvent.selectOptions(
-      screen.getByLabelText('Permission'),
+      screen.getByLabelText('Tous ceux qui ont une permission'),
       'events.manage',
     );
 
     expect(
-      screen.getByText('gérer les journées', { selector: 'p' }),
+      screen.getByText('gérer les journées, 1 personne choisie'),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Retirer Agent Un' }),
+    ).toBeVisible();
     await userEvent.click(enregistrer());
 
     await vi.waitFor(() =>
       expect(recus).toEqual([
         {
           regles: [
-            {
-              type: 'equipe_journee_annulee',
-              permission: 'events.manage',
-              personnes: [],
-            },
+            { type: 'equipe_journee_annulee', permission: 'events.manage' },
           ],
         },
       ]),
     );
+  });
+
+  test('ajouter une personne garde la permission déjà choisie', async () => {
+    await afficher();
+    await ouvrir('Journée annulée');
+    await userEvent.selectOptions(
+      screen.getByLabelText('Tous ceux qui ont une permission'),
+      'events.manage',
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Agent Deux' }),
+    );
+
+    expect(
+      screen.getByText('gérer les journées, 2 personnes choisies'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Tous ceux qui ont une permission'),
+    ).toHaveValue('events.manage');
   });
 
   test('la recherche de personnes dit son échec, puis qu’il n’y a personne', async () => {

@@ -343,3 +343,43 @@ describe('Envois', () => {
     await screen.findByText('f***@exemple.sn');
   });
 });
+
+describe('Pour moi, au-delà d’une page', () => {
+  test('revient à la dernière page quand la page ouverte se vide', async () => {
+    let nonLues = Array.from({ length: 21 }, (_, rang) => ({
+      ...mockNotifications[0],
+      id: rang + 1,
+      title: `Message ${rang + 1}`,
+      is_read: false,
+    }));
+    server.use(
+      http.get(url(''), ({ request }) => {
+        const debut = Number(new URL(request.url).searchParams.get('offset'));
+        return HttpResponse.json({
+          count: nonLues.length,
+          next: null,
+          previous: null,
+          results: nonLues.slice(debut, debut + 20),
+        });
+      }),
+      http.all(url(':id/read/'), ({ params }) => {
+        nonLues = nonLues.filter((n) => n.id !== Number(params.id));
+        return HttpResponse.json({});
+      }),
+    );
+    afficher({ peutAppeler: false });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Non lues' }),
+    );
+    await ligne('Message 1');
+    await userEvent.click(screen.getByLabelText('Page suivante'));
+    await ligne('Message 21');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Marquer comme lue : Message 21' }),
+    );
+
+    expect(await ligne('Message 20')).toBeVisible();
+    expect(screen.queryByText('Vous avez tout lu.')).not.toBeInTheDocument();
+  });
+});
