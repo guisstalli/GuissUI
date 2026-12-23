@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { isValidPhoneNumber } from 'react-phone-number-input';
 import { z } from 'zod';
 
+import { DELAIS } from '@/config/delais';
 import { api } from '@/lib/api-client';
 
 /**
@@ -81,7 +82,10 @@ function buildPayload(input: ShareCreateInput): ShareCreateInput {
 // `silentErrors: true` : l'erreur est affichée inline dans le dialog, pas via le
 // toast global de l'api-client.
 export const createShareLink = (input: ShareCreateInput): Promise<ShareLink> =>
-  api.post('/share/create/', buildPayload(input), { silentErrors: true });
+  api.post('/share/create/', buildPayload(input), {
+    silentErrors: true,
+    delaiMs: DELAIS.PDF_MS,
+  });
 
 export const useCreateShareLink = ({
   onSuccess,

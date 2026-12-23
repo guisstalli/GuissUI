@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
-import { downloadPdf } from '@/utils/download-pdf';
+import { downloadPdf, messageEchecPdf } from '@/utils/download-pdf';
 
 // =============================================================================
 // SCHEMA
@@ -103,11 +103,11 @@ export const useGenerateChildOrdonnance = () => {
         message: "L'ordonnance a été générée et sauvegardée.",
       });
     },
-    onError: () => {
+    onError: (error) => {
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: "Impossible de générer l'ordonnance.",
+        message: messageEchecPdf(error, "Impossible de générer l'ordonnance."),
       });
     },
   });
@@ -123,11 +123,14 @@ export const useDownloadChildOrdonnance = () => {
         `/depistage/examens/enfants/${examId}/ordonnance/`,
         `ordonnance-enfant-${examId}.pdf`,
       ),
-    onError: () => {
+    onError: (error) => {
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: "Impossible de télécharger l'ordonnance.",
+        message: messageEchecPdf(
+          error,
+          "Impossible de télécharger l'ordonnance.",
+        ),
       });
     },
   });

@@ -19,6 +19,7 @@ import {
 } from '@/hooks/use-dialog-cleanup';
 import { InternalAppGuard } from '@/lib/internal-app-guard';
 import { queryConfig } from '@/lib/react-query';
+import { SessionConservee } from '@/lib/session-conservee';
 import { useSoleilStore } from '@/stores/soleil-store';
 
 type AppProviderProps = {
@@ -61,27 +62,29 @@ export const AppProvider = ({
   return (
     <ErrorBoundary FallbackComponent={MainErrorFallback}>
       <SessionProvider>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <QueryClientProvider client={queryClient}>
-            <MotionConfig reducedMotion="user">
-              <TooltipProvider>
-                {process.env.NODE_ENV === 'development' && (
-                  <ReactQueryDevtools />
-                )}
-                <Notifications />
-                <NotificationSocketProvider />
-                <InternalAppGuard hoteVitrine={hoteVitrine}>
-                  {children}
-                </InternalAppGuard>
-              </TooltipProvider>
-            </MotionConfig>
-          </QueryClientProvider>
-        </ThemeProvider>
+        <SessionConservee>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <QueryClientProvider client={queryClient}>
+              <MotionConfig reducedMotion="user">
+                <TooltipProvider>
+                  {process.env.NODE_ENV === 'development' && (
+                    <ReactQueryDevtools />
+                  )}
+                  <Notifications />
+                  <NotificationSocketProvider />
+                  <InternalAppGuard hoteVitrine={hoteVitrine}>
+                    {children}
+                  </InternalAppGuard>
+                </TooltipProvider>
+              </MotionConfig>
+            </QueryClientProvider>
+          </ThemeProvider>
+        </SessionConservee>
       </SessionProvider>
     </ErrorBoundary>
   );

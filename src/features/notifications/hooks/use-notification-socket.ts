@@ -5,7 +5,9 @@ import { useSession } from 'next-auth/react';
 import { useEffect, useRef } from 'react';
 
 import { useNotifications as useToastStore } from '@/components/ui/notifications';
+import { DELAIS } from '@/config/delais';
 import { env } from '@/config/env';
+import { avecDelai } from '@/lib/delai';
 import {
   useReportProgressStore,
   type ReportProgress,
@@ -154,11 +156,14 @@ export function useNotificationSocket() {
 
       let wsUrl: string;
       try {
-        const res = await fetch(`${env.API_URL}/notifications/ws-ticket/`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${accessToken}` },
-          credentials: 'include',
-        });
+        const res = await avecDelai(DELAIS.ECRAN_MS, (signal) =>
+          fetch(`${env.API_URL}/notifications/ws-ticket/`, {
+            signal,
+            method: 'POST',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            credentials: 'include',
+          }),
+        );
         if (!res.ok) throw new Error(`ws-ticket HTTP ${res.status}`);
         const data = (await res.json()) as { ticket?: string };
         if (!data.ticket || isCancelled) return;

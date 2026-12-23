@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/form';
 import { PhoneInput } from '@/components/ui/form/phone-input';
 import { useCreatePatient } from '@/features/patients/api/create-patient';
+import { PatientCandidatsHint } from '@/features/patients/components/patient-candidats-hint';
 import { PhoneLookupHint } from '@/features/patients/components/phone-lookup-hint';
 import { SEX_LABELS } from '@/features/patients/types/schemas';
 import { cn } from '@/lib/utils';
@@ -109,6 +110,7 @@ export function NewPatientModal({
 
   const watchedDateOfBirth = form.watch('date_de_naissance');
   const watchedPhoneNumber = form.watch('phone_number');
+  const [watchedName, watchedLastName] = form.watch(['name', 'last_name']);
 
   // Calculer l'âge et le type de patient basé sur la date de naissance
   const calculatedAge = useMemo(
@@ -426,6 +428,13 @@ export function NewPatientModal({
                     )}
                   />
                 </div>
+
+                <PatientCandidatsHint
+                  name={watchedName}
+                  last_name={watchedLastName}
+                  date_de_naissance={watchedDateOfBirth}
+                  phone_number={watchedPhoneNumber}
+                />
 
                 <DialogFooter className="pt-4">
                   <Button

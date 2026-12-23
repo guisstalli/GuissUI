@@ -66,6 +66,7 @@ import {
   TYPE_PERMIS_VALUES,
   type Driver,
 } from '@/features/drivers/types/schemas';
+import { PatientCandidatsHint } from '@/features/patients/components/patient-candidats-hint';
 import { PhoneLookupHint } from '@/features/patients/components/phone-lookup-hint';
 import { useDialogCleanup } from '@/hooks/use-dialog-cleanup';
 
@@ -494,6 +495,7 @@ export default function ConducteursPage() {
             // Composé ici : `features/drivers` ne peut pas importer
             // `features/patients` (import inter-features interdit).
             phoneHint={(numero) => <PhoneLookupHint phoneNumber={numero} />}
+            doublonHint={(patient) => <PatientCandidatsHint {...patient} />}
           />
         </DialogContent>
       </Dialog>

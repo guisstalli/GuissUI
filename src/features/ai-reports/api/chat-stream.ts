@@ -1,6 +1,9 @@
 import { getSession } from 'next-auth/react';
 
+import { DELAIS } from '@/config/delais';
 import { env } from '@/config/env';
+import { DelaiDepasseError, avecDelai } from '@/lib/delai';
+import { messageLimite, secondesAvantReprise } from '@/utils/limite-debit';
 
 import type { ChatResponse } from '../types';
 
@@ -60,13 +63,33 @@ export async function streamChat({
     });
   }
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers,
-    body,
-    credentials: 'include',
-    signal,
-  });
+  // Le délai porte sur chaque SILENCE du serveur, pas sur la réponse entière :
+  // une longue réponse qui avance n'est jamais coupée. Le contrôleur vit
+  // jusqu'à la fin de la lecture, qui suit l'arrivée des en-têtes.
+  const controleur = new AbortController();
+  const relayer = () => controleur.abort();
+  if (signal?.aborted) relayer();
+  signal?.addEventListener('abort', relayer, { once: true });
+  const sansSilence = <T>(attente: () => Promise<T>): Promise<T> =>
+    avecDelai(DELAIS.IA_MS, attente).catch((erreur) => {
+      controleur.abort();
+      // Le serveur travaille peut-être encore : `business` évite que l'appelant
+      // se rabatte sur le chat synchrone et paie deux fois la même question.
+      if (erreur instanceof DelaiDepasseError) {
+        throw Object.assign(erreur, { business: true });
+      }
+      throw erreur;
+    });
+
+  const response = await sansSilence(() =>
+    fetch(url, {
+      method: 'POST',
+      headers,
+      body,
+      credentials: 'include',
+      signal: controleur.signal,
+    }),
+  );
 
   if (!response.ok || !response.body) {
     let msg = `Streaming indisponible (${response.status})`;
@@ -79,6 +102,11 @@ export async function streamChat({
       try {
         const payload = await response.json();
         msg = payload?.message || payload?.detail || msg;
+        if (response.status === 429) {
+          msg = messageLimite(
+            secondesAvantReprise(response.headers.get('Retry-After'), msg),
+          );
+        }
       } catch {
         // corps non JSON
       }
@@ -149,7 +177,9 @@ export async function streamChat({
 
   try {
     for (;;) {
-      const { value, done: streamDone } = await reader.read();
+      const { value, done: streamDone } = await sansSilence(() =>
+        reader.read(),
+      );
       if (streamDone) break;
       buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
       let sep: number;
@@ -165,6 +195,7 @@ export async function streamChat({
     }
   } finally {
     reader.releaseLock();
+    signal?.removeEventListener('abort', relayer);
   }
 
   if (!done) {

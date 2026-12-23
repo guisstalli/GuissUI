@@ -45,6 +45,7 @@ import { useFacture } from '@/features/billing/api/get-facture';
 import { FactureStatusBadge } from '@/features/billing/components/facture-status-badge';
 import { PaiementForm } from '@/features/billing/components/paiement-form';
 import { useDialogCleanup } from '@/hooks/use-dialog-cleanup';
+import { messageEchecPdf } from '@/utils/download-pdf';
 
 const MODE_LABELS: Record<string, string> = {
   especes: 'Espèces',
@@ -97,11 +98,14 @@ export default function FactureDetailPage() {
     setIsDownloading(true);
     try {
       await download(facture.id, facture.numero);
-    } catch {
+    } catch (erreur) {
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: 'Impossible de télécharger la facture.',
+        message: messageEchecPdf(
+          erreur,
+          'Impossible de télécharger la facture.',
+        ),
       });
     } finally {
       setIsDownloading(false);

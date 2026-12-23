@@ -10,6 +10,7 @@ import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button/button';
 import { paths } from '@/config/paths';
 import { useLogin } from '@/lib/auth';
+import { messageErreurConnexion } from '@/lib/erreurs-connexion';
 import { cn } from '@/utils/cn';
 
 import { LoginSchema, type LoginInput } from '../types/schemas';
@@ -45,7 +46,7 @@ export function LoginForm() {
     setServerError(null);
     const result = await login(data.email, data.password);
     if (result?.error) {
-      setServerError('Identifiants incorrects. Veuillez réessayer.');
+      setServerError(messageErreurConnexion(result.error));
     }
   };
 
