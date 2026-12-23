@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { DELAIS } from '@/config/delais';
 import { api } from '@/lib/api-client';
 
 import type { ReportDetail } from '../types';
@@ -17,7 +18,11 @@ export const approveReport = ({
     formData.append('edited_docx', editedDocx);
     return api.upload(`/ai-reports/${reportId}/approve/`, formData);
   }
-  return api.post(`/ai-reports/${reportId}/approve/`, {});
+  return api.post(
+    `/ai-reports/${reportId}/approve/`,
+    {},
+    { delaiMs: DELAIS.PDF_MS },
+  );
 };
 
 export const useApproveReport = ({

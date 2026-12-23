@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { FormDescription, FormLabel, Input } from '@/components/ui/form';
+import { DELAIS } from '@/config/delais';
+import { avecDelai } from '@/lib/delai';
 import { cn } from '@/lib/utils';
 
 import { estReponseAucun } from './est-reponse-aucun';
@@ -56,8 +58,8 @@ async function searchICD11(query: string): Promise<ICDSearchResult[]> {
   }
 
   try {
-    const response = await fetch(
-      `/api/icd/search?q=${encodeURIComponent(query)}`,
+    const response = await avecDelai(DELAIS.ECRAN_MS, (signal) =>
+      fetch(`/api/icd/search?q=${encodeURIComponent(query)}`, { signal }),
     );
 
     if (!response.ok) {

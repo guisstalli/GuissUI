@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { useNotifications } from '@/components/ui/notifications';
-import { downloadPdf } from '@/utils/download-pdf';
+import { downloadPdf, messageEchecPdf } from '@/utils/download-pdf';
 
 export const useDownloadAdultReport = () => {
   const { addNotification } = useNotifications();
@@ -12,11 +12,14 @@ export const useDownloadAdultReport = () => {
         `/depistage/examens/adultes/${examId}/report/pdf/`,
         `rapport-adulte-${examId}.pdf`,
       ),
-    onError: () => {
+    onError: (error) => {
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: 'Impossible de générer le rapport PDF.',
+        message: messageEchecPdf(
+          error,
+          'Impossible de générer le rapport PDF.',
+        ),
       });
     },
   });
@@ -31,11 +34,14 @@ export const useDownloadAdultConclusion = () => {
         `/depistage/examens/adultes/${examId}/conclusion/pdf/`,
         `conclusion-adulte-${examId}.pdf`,
       ),
-    onError: () => {
+    onError: (error) => {
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: 'Impossible de générer le PDF de conclusion.',
+        message: messageEchecPdf(
+          error,
+          'Impossible de générer le PDF de conclusion.',
+        ),
       });
     },
   });

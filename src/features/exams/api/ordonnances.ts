@@ -13,7 +13,7 @@ import { z } from 'zod';
 
 import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
-import { downloadPdf } from '@/utils/download-pdf';
+import { downloadPdf, messageEchecPdf } from '@/utils/download-pdf';
 
 // ---------------------------------------------------------------------------
 // Schemas
@@ -110,11 +110,14 @@ export const useDownloadOrdonnance = () => {
         `/depistage/ordonnances/${ordonnanceId}/download/`,
         `ordonnance_${typeOrdonnance.toLowerCase()}_${String(ordonnanceId).padStart(6, '0')}.pdf`,
       ),
-    onError: () => {
+    onError: (error) => {
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: "Impossible de télécharger l'ordonnance.",
+        message: messageEchecPdf(
+          error,
+          "Impossible de télécharger l'ordonnance.",
+        ),
       });
     },
   });

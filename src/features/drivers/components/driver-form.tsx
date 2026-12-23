@@ -49,6 +49,8 @@ interface DriverFormProps {
    * `features/patients` et un import inter-features est interdit.
    */
   phoneHint?: (phoneNumber: string) => ReactNode;
+  /** Indice rendu sous l'état civil (« existe peut-être déjà »). Injecté pour la même raison. */
+  doublonHint?: (patient: DriverCreate['patient']) => ReactNode;
 }
 
 const SEX_LABELS = { H: 'Homme', F: 'Femme', A: 'Anonyme' } as const;
@@ -119,6 +121,7 @@ export function DriverForm({
   hidePatientSection,
   submitLabel,
   phoneHint,
+  doublonHint,
 }: DriverFormProps) {
   const form = useForm<DriverCreate>({
     resolver: zodResolver(DriverCreateSchema),
@@ -235,6 +238,7 @@ export function DriverForm({
                 )}
               />
             </div>
+            {doublonHint?.(form.watch('patient'))}
           </div>
         )}
 
