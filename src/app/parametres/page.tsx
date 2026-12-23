@@ -24,15 +24,15 @@ import {
   FormLabel,
   FormMessage,
   Input,
-  Switch,
   Textarea,
 } from '@/components/ui/form';
+import { Link } from '@/components/ui/link';
 import { useNotifications } from '@/components/ui/notifications';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { paths } from '@/config/paths';
 import { useReminderConfig } from '@/features/appointments/api/get-reminder-config';
-import { useUpdateReminderConfig } from '@/features/appointments/api/update-reminder-config';
-import type { ReminderConfig } from '@/features/appointments/types/schemas';
+import { ReminderMessageForm } from '@/features/appointments/components/reminder-message-form';
 import { useBillingPreferences } from '@/features/billing/api/get-billing-preferences';
 import { useUpdateBillingPreferences } from '@/features/billing/api/update-billing-preferences';
 import type { BillingPreferences } from '@/features/billing/types/schemas';
@@ -43,200 +43,7 @@ import { MedicamentsAdminTable } from '@/features/medicaments-admin/components/m
 import { usePersistentTabState } from '@/hooks/use-persistent-tab-state';
 import { useUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/authorization';
-
-// ─── Reminder form ────────────────────────────────────────────────────────────
-
-const ReminderSchema = z.object({
-  rappel_j1_actif: z.boolean(),
-  rappel_j1_heure: z.string().min(1),
-  rappel_h2_actif: z.boolean(),
-  canal: z.enum(['in_app', 'email', 'both']),
-  message_template: z.string().min(1),
-});
-
-/**
- * Configuration des rappels.
- *
- * `readOnly` reflète le backend : `PUT /rendez-vous/config/rappels/` est gardé
- * par `IsAnyAdmin`. Sans ce mode, STAFF et DOCTEUR voyaient un formulaire
- * modifiable dont l'enregistrement renvoyait systématiquement 403 — mesuré.
- * Ils gardent la lecture : connaître la politique de rappel leur est utile.
- */
-function ReminderConfigForm({
-  config,
-  readOnly = false,
-}: {
-  config: ReminderConfig;
-  readOnly?: boolean;
-}) {
-  const { addNotification } = useNotifications();
-  const { mutate: update, isPending } = useUpdateReminderConfig({
-    onSuccess: () =>
-      addNotification({
-        type: 'success',
-        title: 'Configuration enregistrée',
-        message: 'Les paramètres de rappel ont été mis à jour.',
-      }),
-    onError: () =>
-      addNotification({
-        type: 'error',
-        title: 'Erreur',
-        message: 'Impossible de sauvegarder.',
-      }),
-  });
-
-  const form = useForm<ReminderConfig>({
-    resolver: zodResolver(ReminderSchema),
-    defaultValues: config,
-  });
-
-  const j1Actif = form.watch('rappel_j1_actif');
-
-  return (
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit((data) => update(data))}
-        className="space-y-6"
-      >
-        {/* J-1 */}
-        <div className="space-y-4 rounded-lg border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Rappel la veille (J-1)</p>
-              <p className="text-xs text-muted-foreground">
-                Envoyé la veille du rendez-vous
-              </p>
-            </div>
-            <FormField
-              control={form.control}
-              name="rappel_j1_actif"
-              render={({ field }) => (
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={readOnly}
-                />
-              )}
-            />
-          </div>
-          {j1Actif && (
-            <FormField
-              control={form.control}
-              name="rappel_j1_heure"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Heure d&apos;envoi</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="time"
-                      className="w-32"
-                      disabled={readOnly}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-        </div>
-
-        {/* H-2 */}
-        <div className="flex items-center justify-between rounded-lg border bg-card p-4">
-          <div>
-            <p className="text-sm font-medium">Rappel 2h avant (H-2)</p>
-            <p className="text-xs text-muted-foreground">
-              Envoyé 2 heures avant le rendez-vous
-            </p>
-          </div>
-          <FormField
-            control={form.control}
-            name="rappel_h2_actif"
-            render={({ field }) => (
-              <Switch
-                checked={field.value}
-                onCheckedChange={field.onChange}
-                disabled={readOnly}
-              />
-            )}
-          />
-        </div>
-
-        {/* Canal */}
-        <FormField
-          control={form.control}
-          name="canal"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Canal d&apos;envoi</FormLabel>
-              <div className="flex gap-2">
-                {(
-                  [
-                    { value: 'email', label: 'Email' },
-                    { value: 'in_app', label: 'In-app' },
-                    { value: 'both', label: 'Les deux' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    disabled={readOnly}
-                    onClick={() => field.onChange(opt.value)}
-                    className={`rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
-                      field.value === opt.value
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'hover:border-primary/50 border-border bg-card text-muted-foreground'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Template */}
-        <FormField
-          control={form.control}
-          name="message_template"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Modèle de message</FormLabel>
-              <FormControl>
-                <Textarea rows={3} disabled={readOnly} {...field} />
-              </FormControl>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Variables disponibles : {'{date}'}, {'{heure}'},{' '}
-                {'{patient_nom}'}, {'{lien_annulation}'}
-              </p>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {readOnly ? (
-          <p className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-            Ces réglages sont consultables ici, mais leur modification est
-            réservée aux administrateurs.
-          </p>
-        ) : (
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isPending} className="gap-2">
-              {isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Save className="size-4" />
-              )}
-              Enregistrer
-            </Button>
-          </div>
-        )}
-      </form>
-    </Form>
-  );
-}
+import { CAPABILITY, useHasCapability } from '@/lib/capabilities';
 
 // ─── Billing preferences form ─────────────────────────────────────────────────
 
@@ -366,6 +173,9 @@ export default function ParametresPage() {
   // registre de permissions, et sa branche ADMIN était morte : ADMIN n'accède
   // pas à l'application interne (voir INTERNAL_APP_ROLES).
   const canManage = hasPermission(user, 'settings:manage');
+  const peutReglerNotifications = useHasCapability(
+    CAPABILITY.NOTIFICATIONS_REGLAGES,
+  );
   // Les onglets réservés ne doivent pas figurer dans `allowed` : sinon
   // `?tab=clinique` sur un compte non autorisé sélectionne un onglet dont ni
   // le déclencheur ni le contenu ne sont rendus — panneau vide, sans message.
@@ -429,7 +239,21 @@ export default function ParametresPage() {
                   Rappels automatiques
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-6">
+                <p className="rounded-lg border bg-muted px-4 py-3 text-sm">
+                  Le moment et le moyen d’envoi des rappels se règlent avec les
+                  autres notifications.{' '}
+                  {peutReglerNotifications ? (
+                    <Link
+                      href={paths.notifications.reglages.getHref()}
+                      className="font-medium text-primary underline underline-offset-2"
+                    >
+                      Régler les notifications
+                    </Link>
+                  ) : (
+                    'Demandez à une personne qui a accès à ces réglages.'
+                  )}
+                </p>
                 {loadingReminder ? (
                   <div className="space-y-4">
                     {Array.from({ length: 3 }).map((_, i) => (
@@ -437,8 +261,8 @@ export default function ParametresPage() {
                     ))}
                   </div>
                 ) : reminderConfig ? (
-                  <ReminderConfigForm
-                    config={reminderConfig}
+                  <ReminderMessageForm
+                    message={reminderConfig.message_template}
                     readOnly={!canManage}
                   />
                 ) : (
