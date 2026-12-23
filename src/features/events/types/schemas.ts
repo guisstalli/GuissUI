@@ -177,50 +177,77 @@ export const PaginatedEventsSchema = z.object({
 
 export type PaginatedEvents = z.infer<typeof PaginatedEventsSchema>;
 
-export const EventCreateInputSchema = z
-  .object({
-    titre: z.string().min(1, 'Titre requis'),
-    date_event: z.string(),
-    /** NULL = événement d'une seule journée. */
-    date_fin: z.string().nullable().optional(),
-    heure_debut: z.string(),
-    heure_fin: z.string(),
-    lieu: z.string().min(1, 'Lieu requis'),
-    type_examen: EventTypeExamenSchema,
-    capacite_max: z.number().optional().nullable(),
-    description: z.string().optional(),
-    pour_conducteurs: z.boolean().optional(),
-    // Requis à la création : c'est le site de l'événement que reçoivent les
-    // patients qui s'y inscrivent. Un événement sans site produisait des
-    // fiches sans lieu — 3 441 dans le dump du 18/09/2026. Le serveur
-    // l'accepte encore nul, pour les événements déjà créés.
-    site_id: z.number({
-      required_error: 'Choisissez le site où se déroule l’événement.',
-      invalid_type_error: 'Choisissez le site où se déroule l’événement.',
-    }),
-  })
-  // Miroir de ScreeningEvent.clean : le serveur refuse une fin avant le début.
-  // Le formulaire l'acceptait, et l'erreur revenait sans champ désigné.
-  .superRefine((data, ctx) => {
-    if (
-      data.heure_debut &&
-      data.heure_fin &&
-      data.heure_fin <= data.heure_debut
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['heure_fin'],
-        message: "L'heure de fin doit être après l'heure de début",
-      });
-    }
-    if (data.date_fin && data.date_event && data.date_fin < data.date_event) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['date_fin'],
-        message: 'La date de fin ne peut pas précéder la date de début',
-      });
-    }
-  });
+/** Champs envoyés à la création et à la modification d'un événement. */
+export const ChampsEvenementSchema = z.object({
+  titre: z.string().min(1, 'Titre requis'),
+  date_event: z.string().min(1, 'Choisissez la date'),
+  /** NULL = événement d'une seule journée. */
+  date_fin: z.string().nullable().optional(),
+  heure_debut: z.string().min(1, 'Heure requise'),
+  heure_fin: z.string().min(1, 'Heure requise'),
+  lieu: z.string().min(1, 'Lieu requis'),
+  type_examen: EventTypeExamenSchema,
+  capacite_max: z.number().optional().nullable(),
+  description: z.string().optional(),
+  pour_conducteurs: z.boolean().optional(),
+  // Requis à la création : c'est le site de l'événement que reçoivent les
+  // patients qui s'y inscrivent. Un événement sans site produisait des
+  // fiches sans lieu — 3 441 dans le dump du 18/09/2026. Le serveur
+  // l'accepte encore nul, pour les événements déjà créés.
+  site_id: z.number({
+    required_error: 'Choisissez le site où se déroule l’événement.',
+    invalid_type_error: 'Choisissez le site où se déroule l’événement.',
+  }),
+  description_html: z.string().optional(),
+  affiche_id: z.string().nullable().optional(),
+  cadrage_x: z.number().min(0).max(100).optional(),
+  cadrage_y: z.number().min(0).max(100).optional(),
+  ville: z.string().optional(),
+  gratuit: z.boolean().optional(),
+  publication: z.enum(['brouillon', 'publie']).optional(),
+  lien_inscription_externe: z
+    .string()
+    .refine((lien) => !lien || /^https:\/\/[^\s/]+\.\S+$/.test(lien), {
+      message: 'Le lien doit commencer par https://',
+    })
+    .optional(),
+});
+
+/**
+ * Miroir de ScreeningEvent.clean : le serveur refuse une fin avant le début.
+ * Le formulaire l'acceptait, et l'erreur revenait sans champ désigné.
+ */
+export function verifierHoraires(
+  data: {
+    date_event: string;
+    date_fin?: string | null;
+    heure_debut: string;
+    heure_fin: string;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    data.heure_debut &&
+    data.heure_fin &&
+    data.heure_fin <= data.heure_debut
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['heure_fin'],
+      message: "L'heure de fin doit être après l'heure de début",
+    });
+  }
+  if (data.date_fin && data.date_event && data.date_fin < data.date_event) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['date_fin'],
+      message: 'La date de fin ne peut pas précéder la date de début',
+    });
+  }
+}
+
+export const EventCreateInputSchema =
+  ChampsEvenementSchema.superRefine(verifierHoraires);
 
 export type EventCreateInput = z.infer<typeof EventCreateInputSchema>;
 

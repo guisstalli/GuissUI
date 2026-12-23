@@ -4,6 +4,7 @@ import { env } from '@/config/env';
 import type {
   EventPublic,
   EventStaff,
+  ImageEvenement,
   InscriptionConfirmation,
   PaginatedEvents,
   PatientExistant,
@@ -19,6 +20,16 @@ export const champsPublication = {
   gratuit: false,
   publication: 'publie' as const,
   lien_inscription_externe: '',
+};
+
+export const mockImageEvenement: ImageEvenement = {
+  id: '6f1d2c3b-0000-4000-8000-000000000001',
+  url_1600: `${env.API_URL}/events/images/6f1d2c3b-0000-4000-8000-000000000001/1600.webp`,
+  url_640: `${env.API_URL}/events/images/6f1d2c3b-0000-4000-8000-000000000001/640.webp`,
+  alt: 'Des patients devant la mairie',
+  credit: 'Awa Ndiaye',
+  largeur: 1600,
+  hauteur: 900,
 };
 
 export const mockPublicEvents: EventPublic[] = [
@@ -191,6 +202,7 @@ export const eventsHandlers = [
     const created: EventStaff = {
       id: 99,
       ...champsPublication,
+      publication: body.publication === 'brouillon' ? 'brouillon' : 'publie',
       numero_evenement: 'EVT-2024-099',
       titre: String(body.titre ?? ''),
       description: String(body.description ?? ''),
@@ -208,6 +220,34 @@ export const eventsHandlers = [
     };
     return HttpResponse.json(created, { status: 201 });
   }),
+
+  http.post(`${env.API_URL}/events/images/`, () =>
+    HttpResponse.json(mockImageEvenement, { status: 201 }),
+  ),
+
+  http.put(`${env.API_URL}/events/:id/modifier/`, async ({ params, request }) =>
+    HttpResponse.json({
+      ...mockStaffEvents[0],
+      ...((await request.json()) as Partial<EventStaff>),
+      id: Number(params.id),
+    }),
+  ),
+
+  http.post(`${env.API_URL}/events/:id/publier/`, ({ params }) =>
+    HttpResponse.json({
+      ...mockStaffEvents[0],
+      id: Number(params.id),
+      publication: 'publie',
+    }),
+  ),
+
+  http.post(`${env.API_URL}/events/:id/depublier/`, ({ params }) =>
+    HttpResponse.json({
+      ...mockStaffEvents[0],
+      id: Number(params.id),
+      publication: 'brouillon',
+    }),
+  ),
 
   http.get(`${env.API_URL}/events/:id/`, ({ params }) => {
     const id = Number(params.id);

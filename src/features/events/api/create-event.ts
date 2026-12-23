@@ -2,10 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-import type { EventCreateInput } from '../types/schemas';
+import type { EventCreateInput, EventStaff } from '../types/schemas';
 
-export const createEvent = (data: EventCreateInput) =>
-  api.post('/events/creer/', data);
+export const createEvent = (data: EventCreateInput): Promise<EventStaff> =>
+  api.post<EventStaff>('/events/creer/', data);
 
 export const useCreateEvent = ({
   onSuccess,
