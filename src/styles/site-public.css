@@ -148,6 +148,11 @@
   line-height: 1.45;
   color: var(--g6);
 }
+/* Un lien dans une phrase doit se voir sans la couleur. */
+.site-public p a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .site-public .mu {
   color: var(--g6);
 }
@@ -386,12 +391,41 @@ a.affiche-lien:hover .ph img {
   line-height: 1.15;
   margin-top: 40px !important;
 }
+.texte-riche h3 {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.2;
+  margin-top: 30px !important;
+}
+.texte-riche h2 + h3 {
+  margin-top: 16px !important;
+}
+.texte-riche h3 + * {
+  margin-top: 14px !important;
+}
+.texte-riche > :first-child {
+  margin-top: 0 !important;
+}
+/* Tailwind retire les puces et les numéros : ils portent du sens ici. */
+.texte-riche ul {
+  list-style: disc outside;
+}
+.texte-riche ol {
+  list-style: decimal outside;
+}
 .texte-riche ul,
 .texte-riche ol {
   padding-left: 22px !important;
 }
-.texte-riche li + li {
+.texte-riche li ul,
+.texte-riche li ol,
+.texte-riche li + li,
+.texte-riche li > p + p {
   margin-top: 8px;
+}
+.texte-riche blockquote > * + * {
+  margin-top: 12px;
 }
 .texte-riche blockquote {
   margin: 0;
@@ -830,6 +864,8 @@ a.affiche-lien:hover .ph img {
     flex: 1 1 100%;
   }
   .affiche {
+    /* Sans largeur, les marges automatiques la réduisent à rien. */
+    width: 100%;
     max-width: 170mm;
     margin: 0 auto;
     break-inside: avoid;
