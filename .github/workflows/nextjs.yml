@@ -178,7 +178,12 @@ jobs:
       - name: Declencher le deploy infrastructure
         uses: actions/github-script@v9
         with:
-          github-token: ${{ secrets.DEPLOY_TOKEN }}
+          # Un jeton par usage : production et staging sont deux dépôts distincts, chaque jeton n'en atteint qu'un.
+          # DEPLOY_TOKEN n'est qu'un repli : le supprimer dès que les deux autres existent.
+          github-token: >-
+            ${{ (github.ref_name == 'main' || startsWith(github.ref_name, 'v'))
+            && (secrets.DEPLOY_PROD_TOKEN || secrets.DEPLOY_TOKEN)
+            || (secrets.DEPLOY_STAGING_TOKEN || secrets.DEPLOY_TOKEN) }}
           # Routage par branche :
           #   develop/stage → Kamal-Fils/infrastructure (serveur staging mutualisé),
           #     type DEDIE deploy-guiss-frontend (deploy-frontend y est deja consomme
