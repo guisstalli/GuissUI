@@ -5,9 +5,16 @@ import { env } from '@/config/env';
 import { appointmentsHandlers } from '@/testing/mocks/handlers/appointments';
 import { server } from '@/testing/mocks/server';
 import { QueryWrapper } from '@/testing/query-wrapper';
-import { rtlRender, screen, userEvent, waitFor } from '@/testing/test-utils';
+import {
+  cleanup,
+  rtlRender,
+  screen,
+  userEvent,
+  waitFor,
+} from '@/testing/test-utils';
 import { plusJours } from '@/utils/dates-fr';
 
+import AnnulerRendezVousPage from '../annuler/[token]/page';
 import RendezVousLayout from '../layout';
 import RendezVousPage from '../page';
 
@@ -18,7 +25,7 @@ const DELAI = 20000;
 const URL_SEMAINE = `${env.API_URL}/rendez-vous/disponibilites/semaine/`;
 const URL_JOUR = `${env.API_URL}/rendez-vous/disponibilites/`;
 const URL_RESERVER = `${env.API_URL}/rendez-vous/reserver/`;
-const URL_ANNULER = `${env.API_URL}/rendez-vous/annuler/:token/`;
+const URL_CHANGER = `${env.API_URL}/rendez-vous/changer/:token/`;
 
 /** Mercredi 6 janvier 2027 : la semaine affichée commence le lundi 4. */
 const MAINTENANT = new Date('2027-01-06T08:00:00');
@@ -111,6 +118,7 @@ async function remplir(user: Utilisateur) {
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   vi.useFakeTimers({ toFake: ['Date'], now: MAINTENANT });
   server.use(...appointmentsHandlers);
   servirSemaine();
@@ -322,52 +330,214 @@ describe('page Prendre rendez-vous', () => {
 });
 
 describe('changer l’heure après l’envoi', () => {
-  async function changer(user: Utilisateur) {
+  /** Le serveur déplace la MÊME demande : même numéro, même jeton. */
+  function deplacer() {
+    const recus: Corps[] = [];
+    server.use(
+      http.post(URL_CHANGER, async ({ request, params }) => {
+        const corps = (await request.json()) as Corps;
+        recus.push({ jeton: params.token, ...corps });
+        return HttpResponse.json({
+          numero_rdv: 'RDV-1',
+          date: corps.date,
+          heure_debut: `${String(corps.heure_debut)}:00`,
+          heure_fin: '14:30:00',
+          statut: 'en_attente',
+          token_annulation: 'jeton-1',
+        });
+      }),
+    );
+    return recus;
+  }
+
+  const recharger = () => {
+    cleanup();
+    return ouvrir();
+  };
+
+  async function demander(user: Utilisateur) {
     await remplir(user);
     await user.click(envoi());
-    await user.click(
-      await screen.findByRole('button', { name: 'Changer l’heure' }),
-    );
+    await screen.findByRole('heading', { name: 'Demande envoyée' });
+  }
+
+  async function prendreQuatorzeHeures(user: Utilisateur) {
+    await user.click(bouton('Changer l’heure'));
     expect(
-      screen.getByRole('heading', { name: 'Prendre rendez-vous' }),
+      screen.getByRole('heading', { name: 'Changer l’heure' }),
     ).toHaveFocus();
-    expect(screen.getByLabelText('Prénom')).toHaveValue('Fatou');
     await user.click(await screen.findByRole('button', { name: /^14\sh$/ }));
-    await user.click(envoi());
-    await screen.findByText('RDV-2');
+    await user.click(bouton('Prendre cette heure'));
   }
 
   test(
-    'prend la nouvelle heure PUIS annule l’ancienne',
+    'déplace la même demande, sans en créer une autre',
     async () => {
-      const recus = accepter();
-      const annules: [unknown, number][] = [];
-      server.use(
-        http.delete(URL_ANNULER, ({ params }) => {
-          annules.push([params.token, recus.length]);
-          return new HttpResponse(null, { status: 204 });
-        }),
-      );
-      await changer(ouvrir());
-      expect(annules).toEqual([['jeton-1', 2]]);
-      expect(recus[1]).toMatchObject({ heure_debut: '14:00' });
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      const crees = accepter();
+      const deplaces = deplacer();
+      const user = ouvrir();
+      await demander(user);
+      await prendreQuatorzeHeures(user);
+
+      expect(
+        await screen.findByRole('heading', { name: 'Demande envoyée' }),
+      ).toBeVisible();
+      expect(deplaces).toEqual([
+        { jeton: 'jeton-1', date: '2027-01-08', heure_debut: '14:00' },
+      ]);
+      expect(crees).toHaveLength(1);
+      expect(screen.getByText('RDV-1')).toBeVisible();
+      expect(screen.getByText('Fatou Diallo')).toBeVisible();
+      expect(screen.getByText(/14\sh/)).toBeVisible();
     },
     DELAI,
   );
 
   test(
-    'prévient quand l’ancienne demande n’a pas pu être annulée',
+    '« Garder ma première heure » réaffiche la confirmation',
     async () => {
       accepter();
-      server.use(http.delete(URL_ANNULER, () => HttpResponse.error()));
-      await changer(ouvrir());
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'n’a pas pu être annulée',
-      );
+      const deplaces = deplacer();
+      const user = ouvrir();
+      await demander(user);
+      await user.click(bouton('Changer l’heure'));
+      await user.click(bouton('Garder ma première heure'));
+
       expect(
-        screen.getByRole('link', { name: 'Annuler la première demande' }),
-      ).toHaveAttribute('href', '/public/rendez-vous/annuler/jeton-1');
+        screen.getByRole('heading', { name: 'Demande envoyée' }),
+      ).toBeVisible();
+      expect(screen.getByText('RDV-1')).toBeVisible();
+      expect(screen.getByText(/10\sh\s30/)).toBeVisible();
+      expect(deplaces).toEqual([]);
+    },
+    DELAI,
+  );
+
+  test(
+    'un refus s’affiche, et la première heure reste à portée',
+    async () => {
+      accepter();
+      server.use(
+        http.post(URL_CHANGER, () =>
+          HttpResponse.json(
+            { message: 'Ce rendez-vous est déjà confirmé.' },
+            { status: 400 },
+          ),
+        ),
+      );
+      const user = ouvrir();
+      await demander(user);
+      await prendreQuatorzeHeures(user);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Ce rendez-vous est déjà confirmé.',
+      );
+      await user.click(bouton('Garder ma première heure'));
+      expect(screen.getByText('RDV-1')).toBeVisible();
+    },
+    DELAI,
+  );
+
+  test(
+    'sans réponse du serveur, le dit en français',
+    async () => {
+      accepter();
+      server.use(http.post(URL_CHANGER, () => HttpResponse.error()));
+      const user = ouvrir();
+      await demander(user);
+      await prendreQuatorzeHeures(user);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Le serveur n’a pas répondu. Vérifiez la connexion, puis réessayez.',
+      );
+    },
+    DELAI,
+  );
+
+  test(
+    'la demande survit à un rechargement, sans nom, téléphone ni motif gardés',
+    async () => {
+      accepter();
+      const deplaces = deplacer();
+      await demander(ouvrir());
+      const garde = JSON.stringify({ ...window.sessionStorage });
+      expect(garde).toContain('RDV-1');
+      expect(garde).not.toMatch(/Fatou|Diallo|77|Consultation|visite/i);
+
+      const user = recharger();
+      expect(
+        await screen.findByRole('heading', { name: 'Demande envoyée' }),
+      ).toBeVisible();
+      expect(screen.getByText('RDV-1')).toBeVisible();
+      expect(screen.queryByText('Pour')).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/un message au numéro que vous avez donné/),
+      ).toBeVisible();
+
+      // Changer l'heure ne redemande ni le motif, ni le nom.
+      await prendreQuatorzeHeures(user);
+      await screen.findByRole('heading', { name: 'Demande envoyée' });
+      expect(deplaces).toEqual([
+        { jeton: 'jeton-1', date: '2027-01-08', heure_debut: '14:00' },
+      ]);
+
+      recharger();
+      expect(await screen.findByText(/14\sh/)).toBeVisible();
+    },
+    DELAI,
+  );
+
+  test(
+    'une demande passée est oubliée au rechargement',
+    async () => {
+      accepter();
+      await demander(ouvrir());
+      vi.setSystemTime(new Date('2027-01-09T08:00:00Z'));
+      recharger();
+      expect(
+        screen.getByRole('heading', { name: 'Prendre rendez-vous' }),
+      ).toBeVisible();
+      expect(window.sessionStorage).toHaveLength(0);
+    },
+    DELAI,
+  );
+
+  test(
+    'une demande annulée est oubliée',
+    async () => {
+      accepter();
+      server.use(
+        http.delete(
+          `${env.API_URL}/rendez-vous/annuler/jeton-1/`,
+          () => new HttpResponse(null, { status: 204 }),
+        ),
+      );
+      await demander(ouvrir());
+      cleanup();
+      rtlRender(
+        <QueryWrapper>
+          <AnnulerRendezVousPage params={{ token: 'jeton-1' }} />
+        </QueryWrapper>,
+      );
+      await userEvent.click(bouton('Annuler ce rendez-vous'));
+      await screen.findByText('Rendez-vous annulé');
+      expect(window.sessionStorage).toHaveLength(0);
+    },
+    DELAI,
+  );
+
+  test(
+    'une autre demande reste possible, sur un formulaire vide',
+    async () => {
+      accepter();
+      const user = ouvrir();
+      await demander(user);
+      await user.click(bouton('Demander un autre rendez-vous'));
+      expect(
+        screen.getByRole('heading', { name: 'Prendre rendez-vous' }),
+      ).toHaveFocus();
+      expect(screen.queryByLabelText('Prénom')).not.toBeInTheDocument();
+      expect(
+        screen.getByText('Dites d’abord pourquoi vous venez.'),
+      ).toBeVisible();
     },
     DELAI,
   );

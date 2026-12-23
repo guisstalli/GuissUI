@@ -105,6 +105,16 @@ export const appointmentsHandlers = [
     HttpResponse.json(mockConfirmation, { status: 201 }),
   ),
 
+  http.post(
+    `${env.API_URL}/rendez-vous/changer/:token/`,
+    async ({ params, request }) =>
+      HttpResponse.json({
+        ...mockConfirmation,
+        ...((await request.json()) as Partial<RendezVousConfirmation>),
+        token_annulation: String(params.token),
+      }),
+  ),
+
   http.patch(`${env.API_URL}/rendez-vous/:id/confirmer/`, ({ params }) =>
     HttpResponse.json({
       ...mockRdvList[0],

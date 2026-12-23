@@ -19,13 +19,15 @@ const PHOTO = {
 interface DemandeEnvoyeeProps {
   demande: Demande;
   onChangerHeure: () => void;
+  onAutreDemande: () => void;
 }
 
 export function DemandeEnvoyee({
   demande,
   onChangerHeure,
+  onAutreDemande,
 }: DemandeEnvoyeeProps) {
-  const { confirmation, saisie, motif, ancienneRestante } = demande;
+  const { confirmation, saisie } = demande;
   const adresse = `${CENTRE_PUBLIC.nom}, ${CENTRE_PUBLIC.adresse}`;
 
   const ajouterAgenda = () =>
@@ -45,16 +47,13 @@ export function DemandeEnvoyee({
         <TitreFocus className="se d">Demande envoyée</TitreFocus>
         <p className="le">
           Le centre doit encore la confirmer. Vous recevrez un message au{' '}
-          <span className="whitespace-nowrap">{saisie.patient_phone}</span>.
+          {saisie ? (
+            <span className="whitespace-nowrap">{saisie.telephone}</span>
+          ) : (
+            'numéro que vous avez donné'
+          )}
+          .
         </p>
-        {ancienneRestante ? (
-          <p className="alerte" role="alert">
-            Votre première demande n’a pas pu être annulée.{' '}
-            <Link href={paths.rdv.publicCancel.getHref(ancienneRestante)}>
-              Annuler la première demande
-            </Link>
-          </p>
-        ) : null}
         <dl className="fa w-full">
           <div>
             <dt>Numéro</dt>
@@ -62,12 +61,12 @@ export function DemandeEnvoyee({
               <strong>{confirmation.numero_rdv}</strong>, à garder
             </dd>
           </div>
-          <div>
-            <dt>Pour</dt>
-            <dd>
-              {saisie.patient_prenom} {saisie.patient_nom}
-            </dd>
-          </div>
+          {saisie ? (
+            <div>
+              <dt>Pour</dt>
+              <dd>{saisie.nom}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Adresse</dt>
             <dd>{CENTRE_PUBLIC.adresse}</dd>
@@ -95,10 +94,13 @@ export function DemandeEnvoyee({
         >
           Annuler ce rendez-vous
         </Link>
+        <button type="button" className="ln" onClick={onAutreDemande}>
+          Demander un autre rendez-vous
+        </button>
       </div>
       <div style={{ flex: '0 1 420px', minWidth: 'min(100%, 300px)' }}>
         <Affiche
-          titre={motif}
+          titre={saisie?.motif ?? 'Rendez-vous au centre'}
           date={confirmation.date}
           heureDebut={confirmation.heure_debut}
           image={PHOTO}

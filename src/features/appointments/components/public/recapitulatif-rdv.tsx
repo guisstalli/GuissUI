@@ -10,10 +10,12 @@ import {
 } from '@/utils/dates-fr';
 
 import type { ChoixRdv } from '../../utils/demande-rdv';
-import { motifAffiche } from '../../utils/demande-rdv';
 
 interface RecapitulatifRdvProps {
   choix: ChoixRdv;
+  /** Vide quand on ne le connaît plus, après un rechargement. */
+  motif: string;
+  action: string;
   /** La prochaine chose à faire ; vide quand tout est prêt. */
   manque: string;
   erreur: string;
@@ -24,6 +26,8 @@ interface RecapitulatifRdvProps {
 /** La carte noire : ce qui est choisi, et le bouton d'envoi. */
 export function RecapitulatifRdv({
   choix,
+  motif,
+  action,
   manque,
   erreur,
   enCours,
@@ -59,7 +63,7 @@ export function RecapitulatifRdv({
           className="grid gap-1.5 pt-[18px] text-[15px]"
           style={{ borderTop: '1px solid #444', overflowWrap: 'anywhere' }}
         >
-          <span>{motifAffiche(choix)}</span>
+          {motif ? <span>{motif}</span> : null}
           <span className="clair">
             {CENTRE_PUBLIC.nom}, {CENTRE_PUBLIC.lieu}
           </span>
@@ -78,7 +82,7 @@ export function RecapitulatifRdv({
           className="envoi"
           disabled={Boolean(manque) || enCours}
         >
-          {enCours ? 'Envoi…' : 'Demander ce rendez-vous'}
+          {enCours ? 'Envoi…' : action}
         </button>
         <p className="clair sm min-h-[42px]" aria-live="polite">
           {manque || 'Le centre vous confirmera l’heure par message.'}

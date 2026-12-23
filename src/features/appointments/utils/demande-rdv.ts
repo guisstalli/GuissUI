@@ -38,14 +38,20 @@ export function motifAffiche(choix: ChoixRdv): string {
   return motifEnvoye(choix) || raison.titre;
 }
 
+/** Ce qui manque pour avoir un jour et une heure. */
+export function ceQuiManqueAuCreneau({ date, heure }: ChoixRdv): string {
+  if (!date) return 'Choisissez un jour.';
+  return heure ? '' : 'Choisissez une heure.';
+}
+
 /** La prochaine chose à faire, ou une chaîne vide quand tout est prêt. */
 export function ceQuiManque(choix: ChoixRdv, identite: IdentiteRdv): string {
   if (!choix.raison) return 'Dites d’abord pourquoi vous venez.';
   if (choix.raison === 'examen' && !choix.examen)
     return 'Choisissez l’examen demandé.';
   if (!motifEnvoye(choix)) return 'Précisez l’examen demandé.';
-  if (!choix.date) return 'Choisissez un jour.';
-  if (!choix.heure) return 'Choisissez une heure.';
+  const creneau = ceQuiManqueAuCreneau(choix);
+  if (creneau) return creneau;
   if (!identite.prenom.trim() && !identite.nom.trim())
     return 'Il manque le prénom et le nom.';
   const lu = IdentiteRdvSchema.safeParse(identite);

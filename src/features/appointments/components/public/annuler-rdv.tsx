@@ -6,10 +6,13 @@ import { TitreFocus } from '@/components/public/titre-focus/titre-focus';
 import { paths } from '@/config/paths';
 
 import { useCancelRdvPublic } from '../../api/cancel-rdv-public';
+import { oublierDemande } from '../../utils/demande-gardee';
 
 /** Rien n'est annulé à l'ouverture du lien : il faut appuyer sur le bouton. */
 export function AnnulerRdv({ token }: { token: string }) {
-  const annulation = useCancelRdvPublic();
+  const annulation = useCancelRdvPublic({
+    onSuccess: () => oublierDemande(token),
+  });
   const reprendre = paths.rdv.publicBooking.getHref();
 
   if (annulation.isSuccess) {
