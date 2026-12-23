@@ -124,7 +124,8 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL }}
             NEXT_PUBLIC_URL=${{ secrets.NEXT_PUBLIC_URL }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # mode=min : mode=max depassait le quota de cache GitHub (10 Go).
+          cache-to: type=gha,mode=min
 
   # ================================================================
   # JOB 3 : Declenchement du deploy cote infra
