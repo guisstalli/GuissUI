@@ -1,15 +1,53 @@
 name: Tests GuissUI
 
+# Sur push, les tests unitaires tournent dans nextjs.yml (ils conditionnent
+# l'image et le deploiement) : pas de declencheur push ici.
 on:
-  push:
-    branches: [main, develop]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, stage]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
+  # Equivalent de `paths-ignore`, mais au niveau des jobs : « Vitest Unit Tests »
+  # est un check requis sur main, et un workflow non declenche le laisserait en
+  # attente indefiniment, alors qu'un job saute compte comme reussi.
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ignorer les changements limites a la documentation
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if [ -n "$BASE_SHA" ]; then
+            files=$(git diff --name-only "$BASE_SHA...HEAD")
+            if ! grep -qvE '^docs/|\.md$' <<< "$files"; then code=false; fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   frontend-unit:
     name: Vitest Unit Tests
+    needs: [changes]
+    # `!= 'false'` : si la detection echoue, on teste quand meme.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +74,17 @@ jobs:
   frontend-e2e:
     name: Playwright E2E Tests
     runs-on: ubuntu-latest
-    needs: [frontend-unit]
+    timeout-minutes: 45
+    needs: [changes, frontend-unit]
+    # Suite complete sur les PR vers main et a la demande seulement.
+    # Ce job lit le depot prive GuissAPI avec un secret : jamais pour un fork.
+    if: >-
+      ${{ !cancelled() && needs.frontend-unit.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository)) }}
+    permissions:
+      contents: read
 
     services:
       postgres:
@@ -100,9 +148,13 @@ jobs:
           repository: guisstalli/GuissAPI
           ref: develop            # branche compatible (route /api/v1/health/, Daphne…)
           path: GuissAPI
-          # Le GITHUB_TOKEN par défaut est limité à ce repo ; il faut un PAT
-          # (scope repo) pour cloner le repo privé GuissAPI.
-          token: ${{ secrets.DEPLOY_TOKEN }}
+          # Le GITHUB_TOKEN par défaut est limité à ce repo. Ce dépôt est PUBLIC :
+          # BACKEND_READ_TOKEN doit être un jeton « fine-grained » en LECTURE SEULE
+          # limité à GuissAPI. DEPLOY_TOKEN n'est qu'un repli tant qu'il n'existe pas.
+          token: ${{ secrets.BACKEND_READ_TOKEN || secrets.DEPLOY_TOKEN }}
+          # Ne pas laisser le jeton dans .git/config pendant que s'exécutent
+          # les scripts d'installation des dépendances.
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v7
