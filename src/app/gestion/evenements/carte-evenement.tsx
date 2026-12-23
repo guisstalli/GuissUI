@@ -33,12 +33,6 @@ function etatDe(event: EventStaff): { libelle: string; classe: string } {
 
 function Remplissage({ event }: { event: EventStaff }) {
   const { capacite_max: places, places_restantes: restantes } = event;
-  if (event.statut === 'planifie' && event.publication === 'brouillon')
-    return (
-      <p className="text-sm text-muted-foreground">
-        Pas encore visible sur le site
-      </p>
-    );
   // Sans limite de places, la liste ne connaît pas le nombre d'inscrits.
   if (!places || restantes === null)
     return (
@@ -122,6 +116,11 @@ export function CarteEvenement({ event }: { event: EventStaff }) {
           ))}
         </ul>
         <Remplissage event={event} />
+        {event.publication === 'brouillon' && (
+          <p className="text-sm text-muted-foreground">
+            Non visible sur le site
+          </p>
+        )}
         <div className="mt-auto pt-1">
           <EventActions event={event} />
         </div>

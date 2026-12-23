@@ -89,7 +89,7 @@ describe('Liste des événements', () => {
   test.each([
     [/^En cours/, 'Gare de Dakar', 'Sans limite de places'],
     [/^Passés/, 'Marché de Touba', 'Terminé'],
-    [/^Brouillons/, 'Projet Saint-Louis', 'Pas encore visible sur le site'],
+    [/^Brouillons/, 'Projet Saint-Louis', 'Non visible sur le site'],
     [/^Annulés/, 'École de Fatick', 'Annulé'],
   ])('filtre %s', async (filtre, titre, detail) => {
     servir(EVENEMENTS);
@@ -100,6 +100,24 @@ describe('Liste des événements', () => {
 
     expect(titres()).toEqual([titre]);
     expect(screen.getByText(detail)).toBeVisible();
+  });
+
+  test('un événement retiré du site garde son nombre d’inscrits', async () => {
+    servir([
+      ev(7, {
+        titre: 'Journée retirée',
+        publication: 'brouillon',
+        capacite_max: 150,
+        places_restantes: 42,
+      }),
+    ]);
+    rendre();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Brouillons/ }),
+    );
+
+    expect(await screen.findByText('Non visible sur le site')).toBeVisible();
+    expect(screen.getByText('108 inscrits')).toBeVisible();
   });
 
   test('cherche par titre ou lieu, sans tenir compte des accents', async () => {

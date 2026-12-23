@@ -199,7 +199,7 @@ describe('Annuler un événement', () => {
     return envois;
   };
 
-  test('exige une raison et dit combien d’inscrits sont concernés', async () => {
+  test('dit combien d’inscrits sont concernés, et garde la raison pour l’équipe', async () => {
     const envois = suivreAnnulation();
     rendre(evenement('planifie'));
     const user = await ouvrirLeMenu();
@@ -207,15 +207,22 @@ describe('Annuler un événement', () => {
     await user.click(screen.getByText(/Annuler l.événement/));
 
     expect(
-      await screen.findByText(/Les inscrits seront prévenus/),
+      await screen.findByText(
+        /Les inscrits recevront un message, ou passeront dans la liste « À appeler »/,
+      ),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Facultatif. Pour l’équipe : les inscrits ne la lisent pas.',
+      ),
+    ).toBeVisible();
     expect(
       await screen.findByText('2 inscrits sont concernés.'),
     ).toBeInTheDocument();
     const confirmer = screen.getByRole('button', {
       name: /Oui, annuler l.événement/,
     });
-    expect(confirmer).toBeDisabled();
+    expect(confirmer).toBeEnabled();
 
     await user.type(
       screen.getByLabelText('Raison de l’annulation'),
@@ -224,6 +231,17 @@ describe('Annuler un événement', () => {
     await user.click(confirmer);
 
     await waitFor(() => expect(envois).toEqual([{ raison: 'Pluie annoncée' }]));
+  });
+
+  test('la raison est facultative', async () => {
+    const envois = suivreAnnulation();
+    rendre(evenement('planifie'));
+    const user = await ouvrirLeMenu();
+    await user.click(screen.getByText(/Annuler l.événement/));
+    await user.click(
+      await screen.findByRole('button', { name: /Oui, annuler l.événement/ }),
+    );
+    await waitFor(() => expect(envois).toEqual([{ raison: '' }]));
   });
 
   test("renoncer ne touche pas à l'événement", async () => {
@@ -238,7 +256,7 @@ describe('Annuler un événement', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByText(/Les inscrits seront prévenus/),
+        screen.queryByText(/Les inscrits recevront un message/),
       ).not.toBeInTheDocument(),
     );
     expect(envois).toEqual([]);
@@ -304,4 +322,73 @@ describe('Modifier un événement', () => {
     ).toBeVisible();
     expect(screen.queryByText('Page publique')).not.toBeInTheDocument();
   });
+});
+
+describe('Un événement absent du site', () => {
+  const brouillon = (statut: EventStaff['statut']): EventStaff => ({
+    ...evenement(statut),
+    publication: 'brouillon',
+  });
+
+  const suivre = () => {
+    const appels: string[] = [];
+    server.use(
+      http.patch(`${env.API_URL}/events/:id/demarrer/`, () => {
+        appels.push('demarrer');
+        return HttpResponse.json(brouillon('en_cours'));
+      }),
+      http.post(`${env.API_URL}/events/:id/publier/`, () => {
+        appels.push('publier');
+        return HttpResponse.json(evenement('planifie'));
+      }),
+    );
+    return appels;
+  };
+
+  const demanderLeDemarrage = async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(screen.getByRole('button', { name: /Autres actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Démarrer' }));
+    expect(
+      await screen.findByText(/Cet événement n’est pas visible sur le site/),
+    ).toBeVisible();
+    return user;
+  };
+
+  test('démarrer prévient, et propose de publier d’abord', async () => {
+    const appels = suivre();
+    rendre(brouillon('planifie'));
+    const user = await demanderLeDemarrage();
+    expect(appels).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Publier d’abord' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(appels).toEqual(['publier']);
+  });
+
+  test('démarrer sans publier reste possible', async () => {
+    const appels = suivre();
+    rendre(brouillon('planifie'));
+    const user = await demanderLeDemarrage();
+    await user.click(
+      screen.getByRole('button', { name: 'Démarrer sans publier' }),
+    );
+    await waitFor(() => expect(appels).toEqual(['demarrer']));
+  });
+
+  test.each(['en_cours', 'termine', 'annule'] as const)(
+    '%s : aucun lien vers une page publique qui n’existe pas',
+    async (statut) => {
+      rendre(brouillon(statut));
+      const user = userEvent.setup({ pointerEventsCheck: 0 });
+      await user.click(screen.getByRole('button', { name: /Autres actions/ }));
+      await screen.findByText('Dossier de campagne');
+      expect(screen.queryByText('Page publique')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('menuitem', { name: 'Démarrer' }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });

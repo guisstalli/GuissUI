@@ -35,6 +35,7 @@ import {
 } from '@/features/events/api/event-actions';
 import { AnnulerEvenementDialog } from '@/features/events/components/annuler-evenement-dialog';
 import { CampaignDossierDialog } from '@/features/events/components/campaign-dossier-dialog';
+import { DemarrerBrouillonDialog } from '@/features/events/components/demarrer-brouillon-dialog';
 import { SupprimerEvenementDialog } from '@/features/events/components/supprimer-evenement-dialog';
 import type { EventStaff } from '@/features/events/types/schemas';
 import {
@@ -63,6 +64,7 @@ export function EventActions({ event }: { event: EventStaff }) {
   // peuvent pas vivre DANS le menu, qui se referme.
   const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  const [confirmerDemarrage, setConfirmerDemarrage] = useState(false);
   const { mutate: restore, isPending: restoring } = useRestoreEvent(event.id, {
     onSuccess: () =>
       addNotification({
@@ -95,7 +97,8 @@ export function EventActions({ event }: { event: EventStaff }) {
 
   const isClosed = event.statut === 'annule' || event.statut === 'termine';
   const estPlanifie = event.statut === 'planifie';
-  const estBrouillon = estPlanifie && event.publication === 'brouillon';
+  // Sans lien avec le statut : un événement commencé peut être absent du site.
+  const estBrouillon = event.publication === 'brouillon';
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -174,12 +177,13 @@ export function EventActions({ event }: { event: EventStaff }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
-          {estBrouillon ? (
-            <DropdownMenuItem onSelect={() => start()} disabled={starting}>
+          {estBrouillon && estPlanifie && (
+            <DropdownMenuItem onSelect={() => setConfirmerDemarrage(true)}>
               <Play className="mr-2 size-4" />
               Démarrer
             </DropdownMenuItem>
-          ) : (
+          )}
+          {!estBrouillon && (
             <DropdownMenuItem asChild>
               <Link href={`/public/evenements/${event.slug}`} target="_blank">
                 <ExternalLink className="mr-2 size-4" />
@@ -244,6 +248,12 @@ export function EventActions({ event }: { event: EventStaff }) {
         onOuvertChange={setDossierOuvert}
       />
 
+      {confirmerDemarrage && (
+        <DemarrerBrouillonDialog
+          event={event}
+          onFermer={() => setConfirmerDemarrage(false)}
+        />
+      )}
       {confirmerAnnulation && (
         <AnnulerEvenementDialog
           event={event}
