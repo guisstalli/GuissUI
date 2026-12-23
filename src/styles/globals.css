@@ -388,3 +388,43 @@ body {
     color: var(--info);
   }
 }
+/* Feuille imprimée (liste « À appeler ») : invisible à l'écran, seule sur le
+   papier. Sans feuille dans la page, l'impression reste celle du navigateur. */
+.feuille-impression {
+  display: none;
+}
+
+@media print {
+  body:has(> .feuille-impression) > *:not(.feuille-impression) {
+    display: none !important;
+  }
+
+  .feuille-impression {
+    display: block;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  .feuille-impression h1 {
+    font-size: 16pt;
+    font-weight: 600;
+  }
+
+  .feuille-impression table {
+    width: 100%;
+    margin-top: 12pt;
+    border-collapse: collapse;
+  }
+
+  .feuille-impression th,
+  .feuille-impression td {
+    border: 1px solid #666;
+    padding: 6pt;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .feuille-impression tr {
+    break-inside: avoid;
+  }
+}

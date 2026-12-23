@@ -1,29 +1,21 @@
 'use client';
 
-import { formatDistanceToNow } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge/badge';
 import { Button } from '@/components/ui/button';
+import { Link } from '@/components/ui/link';
 import { Spinner } from '@/components/ui/spinner';
+import { paths } from '@/config/paths';
 
 import { useNotifications } from '../api/get-notifications';
 import { useMarkAllRead } from '../api/mark-all-read';
 import { useMarkRead } from '../api/mark-read';
 import type { AppNotification } from '../types/schemas';
+import { ilYA } from '../utils/dates';
 
-function timeAgo(dateStr: string): string {
-  try {
-    return formatDistanceToNow(new Date(dateStr), {
-      addSuffix: true,
-      locale: fr,
-    });
-  } catch {
-    return '';
-  }
-}
+import { EtatErreur } from './etat-erreur';
 
 function NotificationItem({ notification }: { notification: AppNotification }) {
   const { mutate: markRead, isPending } = useMarkRead();
@@ -57,7 +49,7 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
             {notification.message}
           </p>
           <p className="text-muted-foreground/70 mt-1 text-xs">
-            {timeAgo(notification.created_at)}
+            {ilYA(notification.created_at)}
           </p>
         </div>
       </div>
@@ -96,7 +88,7 @@ function NotificationPermissionPrompt() {
 }
 
 export function NotificationPanel() {
-  const { data, isLoading } = useNotifications({
+  const { data, isLoading, isFetching, refetch } = useNotifications({
     params: { limit: 10 },
   });
   const { mutate: markAllRead, isPending: isMarkingAll } = useMarkAllRead();
@@ -134,6 +126,12 @@ export function NotificationPanel() {
           <div className="flex items-center justify-center py-8">
             <Spinner size="sm" />
           </div>
+        ) : !data ? (
+          <EtatErreur
+            message="Vos notifications n’ont pas pu être chargées."
+            onReessayer={() => void refetch()}
+            enCours={isFetching}
+          />
         ) : notifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 text-center">
             <p className="text-sm text-muted-foreground">Aucune notification</p>
@@ -149,6 +147,12 @@ export function NotificationPanel() {
           </div>
         )}
       </div>
+      <Link
+        href={paths.notifications.getHref()}
+        className="flex min-h-11 items-center justify-center border-t text-sm font-medium text-primary hover:underline"
+      >
+        Voir toutes les notifications
+      </Link>
     </div>
   );
 }

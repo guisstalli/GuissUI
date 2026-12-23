@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  Bell,
   Bot,
   CalendarDays,
   CalendarRange,
@@ -290,6 +291,14 @@ const navGroups: NavGroup[] = [
         permission: 'admin:agent-channels',
       },
       {
+        // Ouvert à tous : chacun y lit ses propres notifications. Les vues
+        // réservées sont masquées dans la page, par permission.
+        title: 'Notifications',
+        url: paths.notifications.getHref(),
+        icon: Bell,
+        permission: null,
+      },
+      {
         title: 'Paramètres',
         url: paths.parametres.getHref(),
         icon: Sliders,
@@ -541,7 +550,7 @@ function isNavItemVisible(
 const DECONNEXION_SANS_ENREGISTRER = {
   titre: 'Se déconnecter sans enregistrer ?',
   description:
-    'Des modifications de cet examen ne sont pas enregistrées. À la déconnexion, elles seront effacées de ce poste.',
+    'Des modifications ne sont pas enregistrées. À la déconnexion, elles seront effacées de ce poste.',
   libelleConfirmer: 'Se déconnecter sans enregistrer',
   efface: true,
 };
