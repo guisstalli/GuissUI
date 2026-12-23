@@ -10,6 +10,7 @@ import { usePublicEvent } from '../../api/get-public-event';
 import type { EventPublic, InscriptionConfirmation } from '../../types/schemas';
 import { afficheDe, etatJournee, lienInscription } from '../../utils/journee';
 
+import { AvisFermeture } from './avis-fermeture';
 import { EtatChargement, LienRetour } from './etat-chargement';
 import { FormulaireInscription } from './formulaire-inscription';
 import { InscriptionFaite } from './inscription-faite';
@@ -32,8 +33,15 @@ export function PageInscription({ slug, regions }: PageInscriptionProps) {
 
   const [autrePersonne, setAutrePersonne] = useState(false);
 
+  // Une fois montré, le formulaire reste : une relecture en arrière-plan ne doit
+  // pas effacer ce que la personne est en train d'écrire.
+  const ouvert = journee !== undefined && formulaireOuvert(journee);
+  const [enSaisie, setEnSaisie] = useState(false);
+  if (ouvert && !confirmation && !enSaisie) setEnSaisie(true);
+
   const inscrit = (recu: InscriptionConfirmation) => {
     setConfirmation(recu);
+    setEnSaisie(false);
     // Une place de moins : la fiche et la liste sont à relire.
     void queryClient.invalidateQueries({ queryKey: ['events', 'public'] });
   };
@@ -59,13 +67,16 @@ export function PageInscription({ slug, regions }: PageInscriptionProps) {
                   setConfirmation(null);
                 }}
               />
-            ) : formulaireOuvert(journee) ? (
-              <FormulaireInscription
-                journee={journee}
-                regions={regions}
-                autrePersonne={autrePersonne}
-                onInscrit={inscrit}
-              />
+            ) : enSaisie ? (
+              <div className="grid gap-6">
+                {ouvert ? null : <AvisFermeture journee={journee} />}
+                <FormulaireInscription
+                  journee={journee}
+                  regions={regions}
+                  autrePersonne={autrePersonne}
+                  onInscrit={inscrit}
+                />
+              </div>
             ) : (
               <div className="grid gap-6">
                 <h1 className="se titre-page">S’inscrire à la journée</h1>

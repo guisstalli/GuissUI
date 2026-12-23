@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, test } from 'vitest';
 
@@ -46,10 +47,21 @@ const refuser = (corps: Corps) =>
     http.post(URL_INSCRIRE, () => HttpResponse.json(corps, { status: 400 })),
   );
 
+/** Rejoue la relecture que fait le navigateur au retour sur l'onglet. */
+function Relire() {
+  const client = useQueryClient();
+  return (
+    <button type="button" onClick={() => void client.invalidateQueries()}>
+      relire
+    </button>
+  );
+}
+
 function ouvrir() {
   rtlRender(
     <QueryWrapper>
       <InscriptionPage params={{ slug: 'quartier' }} />
+      <Relire />
     </QueryWrapper>,
   );
   return userEvent.setup();
@@ -211,6 +223,44 @@ describe('page S’inscrire', () => {
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Prénom')).not.toBeInTheDocument();
   });
+
+  test.each([
+    [{ places_restantes: 0 }, 'Cette journée est complète.'],
+    [{ statut: 'annule' as const }, 'Cette journée est annulée.'],
+    [
+      { lien_inscription_externe: 'https://inscription.exemple.test' },
+      'L’inscription se fait maintenant sur un autre site.',
+    ],
+  ])(
+    'une relecture ne remplace pas un formulaire en cours (%o)',
+    async (champs, avis) => {
+      servir();
+      const user = ouvrir();
+      await user.type(await screen.findByLabelText('Prénom'), 'Fatou');
+      servir(champs);
+      await user.click(screen.getByRole('button', { name: 'relire' }));
+
+      expect(await screen.findByText(avis)).toBeVisible();
+      expect(screen.getByLabelText('Prénom')).toHaveValue('Fatou');
+    },
+  );
+
+  test(
+    'plusieurs jours : la confirmation donne la période entière',
+    async () => {
+      servir({ date_event: '2999-01-16', date_fin: '2999-01-18' });
+      accepter({ numero_inscription: 'INS-9' });
+      const user = ouvrir();
+      await remplir(user);
+      await confirmer(user);
+      expect(
+        await screen.findByText(
+          /à l’accueil, du mercredi 16 janvier au vendredi 18 janvier\./,
+        ),
+      ).toBeVisible();
+    },
+    DELAI,
+  );
 
   test('l’adresse externe remplace le formulaire', async () => {
     servir({ lien_inscription_externe: 'https://inscription.exemple.test' });

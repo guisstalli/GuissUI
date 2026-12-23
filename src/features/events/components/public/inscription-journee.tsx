@@ -5,17 +5,16 @@ import { paths } from '@/config/paths';
 import { telechargerAgenda } from '@/utils/agenda';
 
 import type { EventPublic } from '../../types/schemas';
-import { entreeAgenda, etatJournee, places } from '../../utils/journee';
+import {
+  entreeAgenda,
+  etatJournee,
+  FERMETURE,
+  places,
+} from '../../utils/journee';
 
 import { FaitsJournee } from './faits-journee';
 import { JaugePlaces } from './jauge-places';
 import { LienInscription } from './lien-inscription';
-
-const FERMETURE = {
-  complete: 'Cette journée est complète.',
-  passee: 'Cette journée a déjà eu lieu.',
-  annulee: 'Cette journée est annulée.',
-} as const;
 
 /** Le cadre de la fiche : les faits, les places et l'inscription. */
 export function InscriptionJournee({ journee }: { journee: EventPublic }) {

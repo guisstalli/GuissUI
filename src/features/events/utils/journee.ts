@@ -47,6 +47,23 @@ export function quand(journee: EventPublic): string {
   return `${enMajuscule(dateLongue(debut, { annee: true }))}, de ${de} à ${a}`;
 }
 
+/** « le samedi 16 janvier », ou « du samedi 16 janvier au lundi 18 janvier ». */
+export function datesDe({
+  date_event: debut,
+  date_fin: fin,
+}: EventPublic): string {
+  return fin && estSurPlusieursJours(debut, fin)
+    ? `du ${dateLongue(debut)} au ${dateLongue(fin)}`
+    : `le ${dateLongue(debut)}`;
+}
+
+/** Pourquoi on ne peut plus s'inscrire. */
+export const FERMETURE = {
+  complete: 'Cette journée est complète.',
+  passee: 'Cette journée a déjà eu lieu.',
+  annulee: 'Cette journée est annulée.',
+} as const;
+
 /** Le lieu, suivi de la ville si le lieu ne la dit pas déjà. */
 export function lieuComplet({ lieu, ville }: EventPublic): string {
   if (!ville || lieu.toLowerCase().includes(ville.toLowerCase())) return lieu;

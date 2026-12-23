@@ -4,10 +4,9 @@ import Link from 'next/link';
 import { TitreFocus } from '@/components/public/titre-focus/titre-focus';
 import { paths } from '@/config/paths';
 import { telechargerAgenda } from '@/utils/agenda';
-import { dateLongue } from '@/utils/dates-fr';
 
 import type { EventPublic, InscriptionConfirmation } from '../../types/schemas';
-import { entreeAgenda } from '../../utils/journee';
+import { datesDe, entreeAgenda } from '../../utils/journee';
 
 interface InscriptionFaiteProps {
   journee: EventPublic;
@@ -24,9 +23,7 @@ export function InscriptionFaite({
   return (
     <div className="pile" style={{ gap: 26 }}>
       <TitreFocus className="se titre-page">Votre place est gardée</TitreFocus>
-      <p className="le">
-        Montrez ce numéro à l’accueil, le {dateLongue(journee.date_event)}.
-      </p>
+      <p className="le">Montrez ce numéro à l’accueil, {datesDe(journee)}.</p>
       <p className="numero">{numero}</p>
       <div className="actions">
         <button
