@@ -16,17 +16,8 @@ import {
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { EditEventDialog } from '@/app/gestion/evenements/edit-event-dialog';
 import { Button } from '@/components/ui/button';
 import { ConfirmationDialog } from '@/components/ui/dialog/confirmation-dialog/confirmation-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,15 +26,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown/dropdown';
 import { useNotifications } from '@/components/ui/notifications';
+import { paths } from '@/config/paths';
 import {
-  useCancelEvent,
   useCloseEvent,
-  useDeleteEvent,
   useReopenEvent,
   useRestoreEvent,
   useStartEvent,
 } from '@/features/events/api/event-actions';
+import { AnnulerEvenementDialog } from '@/features/events/components/annuler-evenement-dialog';
 import { CampaignDossierDialog } from '@/features/events/components/campaign-dossier-dialog';
+import { SupprimerEvenementDialog } from '@/features/events/components/supprimer-evenement-dialog';
 import type { EventStaff } from '@/features/events/types/schemas';
 import {
   CAPABILITY,
@@ -65,16 +57,12 @@ import {
 export function EventActions({ event }: { event: EventStaff }) {
   const { addNotification } = useNotifications();
   const [dossierOuvert, setDossierOuvert] = useState(false);
-  const [modificationOuverte, setModificationOuverte] = useState(false);
   const { mutate: start, isPending: starting } = useStartEvent(event.id);
   const { mutate: close, isPending: closing } = useCloseEvent(event.id);
-  // Annulation confirmée dans une fenêtre pilotée par état : ouverte depuis un
-  // élément du menu, elle ne peut pas vivre DANS le menu, qui se referme.
+  // Fenêtres pilotées par état : ouvertes depuis un élément du menu, elles ne
+  // peuvent pas vivre DANS le menu, qui se referme.
   const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
-  const { mutate: cancel, isPending: cancelling } = useCancelEvent(event.id, {
-    onSuccess: () => setConfirmerAnnulation(false),
-  });
-  const { mutate: del } = useDeleteEvent(event.id);
+  const [confirmerSuppression, setConfirmerSuppression] = useState(false);
   const { mutate: restore, isPending: restoring } = useRestoreEvent(event.id, {
     onSuccess: () =>
       addNotification({
@@ -106,23 +94,42 @@ export function EventActions({ event }: { event: EventStaff }) {
   const peutRetablir = hasCapability(capacites, CAPABILITY.CONFIG_MANAGE);
 
   const isClosed = event.statut === 'annule' || event.statut === 'termine';
+  const estPlanifie = event.statut === 'planifie';
+  const estBrouillon = estPlanifie && event.publication === 'brouillon';
 
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {/* Le check-in se fait sur l'écran Inscriptions : on y mène directement. */}
       <Button variant="outline" size="sm" asChild>
-        <Link href={`/gestion/evenements/${event.id}/inscriptions`}>
+        <Link href={paths.events.staff.inscriptions.getHref(event.id)}>
           <Users className="mr-1.5 size-4" />
           Inscrits
         </Link>
       </Button>
 
-      {event.statut === 'planifie' && (
+      {/* Modifiable tant que le dépistage n'a pas commencé : ensuite, la date
+          et le site décrivent ce qui s'est réellement passé. */}
+      {estPlanifie && (
+        <Button
+          variant={estBrouillon ? 'default' : 'outline'}
+          size="sm"
+          asChild
+        >
+          <Link href={paths.events.staff.edit.getHref(event.id)}>
+            <Pencil className="mr-1.5 size-4" />
+            {estBrouillon ? 'Continuer' : 'Modifier'}
+          </Link>
+        </Button>
+      )}
+
+      {/* Un brouillon se démarre aussi, mais depuis le menu : l'action
+          attendue est de le finir. */}
+      {estPlanifie && !estBrouillon && (
         <Button
           size="sm"
           onClick={() => start()}
           disabled={starting}
-          className="bg-emerald-600 hover:bg-emerald-700"
+          className="bg-emerald-700 hover:bg-emerald-800"
         >
           <Play className="mr-1.5 size-4" />
           Démarrer
@@ -167,20 +174,19 @@ export function EventActions({ event }: { event: EventStaff }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
-          {/* Modifiable tant que le dépistage n'a pas commencé : ensuite, la
-              date et le site décrivent ce qui s'est réellement passé. */}
-          {event.statut === 'planifie' && (
-            <DropdownMenuItem onSelect={() => setModificationOuverte(true)}>
-              <Pencil className="mr-2 size-4" />
-              Modifier
+          {estBrouillon ? (
+            <DropdownMenuItem onSelect={() => start()} disabled={starting}>
+              <Play className="mr-2 size-4" />
+              Démarrer
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem asChild>
+              <Link href={`/public/evenements/${event.slug}`} target="_blank">
+                <ExternalLink className="mr-2 size-4" />
+                Page publique
+              </Link>
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem asChild>
-            <Link href={`/public/evenements/${event.slug}`} target="_blank">
-              <ExternalLink className="mr-2 size-4" />
-              Page publique
-            </Link>
-          </DropdownMenuItem>
           {/* Sans ce dossier, le rapport d'activité de la campagne reste
               générique : la justification, les objectifs, la méthodologie et
               l'équipe ne se déduisent d'aucun examen. */}
@@ -220,8 +226,11 @@ export function EventActions({ event }: { event: EventStaff }) {
               </DropdownMenuItem>
             </>
           )}
-          {event.statut === 'planifie' && (
-            <DropdownMenuItem onClick={() => del()} className="text-red-600">
+          {estPlanifie && (
+            <DropdownMenuItem
+              onClick={() => setConfirmerSuppression(true)}
+              className="text-red-600"
+            >
               <Trash2 className="mr-2 size-4" />
               Supprimer
             </DropdownMenuItem>
@@ -235,43 +244,18 @@ export function EventActions({ event }: { event: EventStaff }) {
         onOuvertChange={setDossierOuvert}
       />
 
-      {event.statut === 'planifie' && (
-        <EditEventDialog
+      {confirmerAnnulation && (
+        <AnnulerEvenementDialog
           event={event}
-          ouvert={modificationOuverte}
-          onOuvertChange={setModificationOuverte}
+          onFermer={() => setConfirmerAnnulation(false)}
         />
       )}
-
-      {/* Le 14/09/2026, un clic dans ce menu a annulé un événement par erreur :
-          l'annulation prévient aussi les inscrits, elle doit être délibérée. */}
-      <Dialog open={confirmerAnnulation} onOpenChange={setConfirmerAnnulation}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Annuler « {event.titre} » ?</DialogTitle>
-            <DialogDescription>
-              Les inscrits seront prévenus que l&apos;événement est annulé. Un
-              administrateur pourra le rétablir si c&apos;est une erreur.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setConfirmerAnnulation(false)}
-              disabled={cancelling}
-            >
-              Garder l&apos;événement
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => cancel({})}
-              disabled={cancelling}
-            >
-              Oui, annuler l&apos;événement
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {confirmerSuppression && (
+        <SupprimerEvenementDialog
+          event={event}
+          onFermer={() => setConfirmerSuppression(false)}
+        />
+      )}
     </div>
   );
 }

@@ -6,7 +6,10 @@ import { EventActions } from '@/app/gestion/evenements/event-actions-menu';
 import { env } from '@/config/env';
 import type { EventStaff } from '@/features/events/types/schemas';
 import type { MyCapabilities } from '@/lib/capabilities';
-import { mockStaffEvents } from '@/testing/mocks/handlers/events';
+import {
+  eventsHandlers,
+  mockStaffEvents,
+} from '@/testing/mocks/handlers/events';
 import { server } from '@/testing/mocks/server';
 import { rtlRender, screen, userEvent, waitFor } from '@/testing/test-utils';
 
@@ -24,6 +27,8 @@ const evenement = (statut: EventStaff['statut']): EventStaff => ({
   ...mockStaffEvents[0],
   statut,
 });
+
+beforeEach(() => server.use(...eventsHandlers));
 
 /**
  * Le cache des capacités est prérempli : sans ça, l'absence du bouton pourrait
@@ -183,14 +188,19 @@ describe('Clôturer un événement', () => {
 });
 
 describe('Annuler un événement', () => {
-  test('demande confirmation : le 14/09/2026, un clic dans le menu en a annulé un par erreur', async () => {
-    let annule = false;
+  const suivreAnnulation = () => {
+    const envois: unknown[] = [];
     server.use(
-      http.patch(`${env.API_URL}/events/:id/annuler/`, () => {
-        annule = true;
+      http.patch(`${env.API_URL}/events/:id/annuler/`, async ({ request }) => {
+        envois.push(await request.json());
         return HttpResponse.json({ ...evenement('annule') });
       }),
     );
+    return envois;
+  };
+
+  test('exige une raison et dit combien d’inscrits sont concernés', async () => {
+    const envois = suivreAnnulation();
     rendre(evenement('planifie'));
     const user = await ouvrirLeMenu();
 
@@ -199,23 +209,25 @@ describe('Annuler un événement', () => {
     expect(
       await screen.findByText(/Les inscrits seront prévenus/),
     ).toBeInTheDocument();
-    expect(annule).toBe(false);
+    expect(
+      await screen.findByText('2 inscrits sont concernés.'),
+    ).toBeInTheDocument();
+    const confirmer = screen.getByRole('button', {
+      name: /Oui, annuler l.événement/,
+    });
+    expect(confirmer).toBeDisabled();
 
-    await user.click(
-      screen.getByRole('button', { name: /Oui, annuler l.événement/ }),
+    await user.type(
+      screen.getByLabelText('Raison de l’annulation'),
+      '  Pluie annoncée ',
     );
+    await user.click(confirmer);
 
-    await waitFor(() => expect(annule).toBe(true));
+    await waitFor(() => expect(envois).toEqual([{ raison: 'Pluie annoncée' }]));
   });
 
   test("renoncer ne touche pas à l'événement", async () => {
-    let annule = false;
-    server.use(
-      http.patch(`${env.API_URL}/events/:id/annuler/`, () => {
-        annule = true;
-        return HttpResponse.json({ ...evenement('annule') });
-      }),
-    );
+    const envois = suivreAnnulation();
     rendre(evenement('planifie'));
     const user = await ouvrirLeMenu();
 
@@ -229,6 +241,67 @@ describe('Annuler un événement', () => {
         screen.queryByText(/Les inscrits seront prévenus/),
       ).not.toBeInTheDocument(),
     );
-    expect(annule).toBe(false);
+    expect(envois).toEqual([]);
+  });
+});
+
+describe('Supprimer un événement', () => {
+  test('demande confirmation en nommant l’événement', async () => {
+    let supprime = false;
+    server.use(
+      http.delete(`${env.API_URL}/events/:id/supprimer/`, () => {
+        supprime = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    rendre(evenement('planifie'));
+    const user = await ouvrirLeMenu();
+
+    await user.click(screen.getByText('Supprimer'));
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: `Supprimer « ${mockStaffEvents[0].titre} » ?`,
+      }),
+    ).toBeVisible();
+    expect(supprime).toBe(false);
+
+    await user.click(
+      screen.getByRole('button', { name: /Supprimer l.événement/ }),
+    );
+    await waitFor(() => expect(supprime).toBe(true));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+});
+
+describe('Modifier un événement', () => {
+  test('proposé tant que le dépistage n’a pas commencé', () => {
+    rendre(evenement('planifie'));
+    expect(screen.getByRole('link', { name: 'Modifier' })).toHaveAttribute(
+      'href',
+      '/gestion/evenements/1/modifier',
+    );
+  });
+
+  test('absent ensuite', () => {
+    rendre(evenement('en_cours'));
+    expect(
+      screen.queryByRole('link', { name: 'Modifier' }),
+    ).not.toBeInTheDocument();
+  });
+
+  test('un brouillon se continue, et n’a pas encore de page publique', async () => {
+    rendre({ ...evenement('planifie'), publication: 'brouillon' });
+    expect(screen.getByRole('link', { name: 'Continuer' })).toBeVisible();
+
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(screen.getByRole('button', { name: /Autres actions/ }));
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'Démarrer' }),
+    ).toBeVisible();
+    expect(screen.queryByText('Page publique')).not.toBeInTheDocument();
   });
 });

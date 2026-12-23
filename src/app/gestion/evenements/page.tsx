@@ -1,297 +1,159 @@
 'use client';
 
-import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Calendar,
-  Clock,
-  ExternalLink,
-  MapPin,
-  Plus,
-  Users,
-} from 'lucide-react';
+import { Calendar, ExternalLink, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 
 import { AppShell as Shell } from '@/app/_shell';
-import { EventActions } from '@/app/gestion/evenements/event-actions-menu';
-import { EventFormFields } from '@/app/gestion/evenements/event-form-fields';
-import { Badge } from '@/components/ui/badge/badge';
+import { CarteEvenement } from '@/app/gestion/evenements/carte-evenement';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog/dialog';
-import { Form } from '@/components/ui/form/form';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TruncationNotice } from '@/components/ui/truncation-notice/truncation-notice';
-import { useCreateEvent } from '@/features/events/api/create-event';
-import { useStaffEvents } from '@/features/events/api/get-staff-events';
+import { paths } from '@/config/paths';
+import { useAllStaffEvents } from '@/features/events/api/get-all-staff-events';
 import {
-  EventCreateInputSchema,
-  type EventCreateInput,
-  type EventStaff,
-} from '@/features/events/types/schemas';
-import { estSurPlusieursJours } from '@/features/events/utils/format-periode';
+  FILTRES,
+  type Filtre,
+  lireFiltre,
+  repartir,
+} from '@/features/events/utils/filtres-evenements';
 import { cn } from '@/lib/utils';
 
-function statutBadge(s: string) {
-  switch (s) {
-    case 'planifie':
-      return (
-        <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">
-          Planifié
-        </Badge>
-      );
-    case 'en_cours':
-      return (
-        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
-          En cours
-        </Badge>
-      );
-    case 'termine':
-      return (
-        <Badge className="bg-muted text-muted-foreground hover:bg-muted">
-          Terminé
-        </Badge>
-      );
-    case 'annule':
-      return (
-        <Badge className="bg-red-100 text-red-700 hover:bg-red-100">
-          Annulé
-        </Badge>
-      );
-    default:
-      return <Badge variant="secondary">{s}</Badge>;
-  }
+/** L'adresse garde le filtre : on peut la partager, et y revenir. */
+function noterDansAdresse(filtre: Filtre): void {
+  const url = new URL(window.location.href);
+  url.searchParams.set('statut', filtre);
+  window.history.replaceState(null, '', url);
 }
-
-function formatDate(d: string) {
-  return new Date(d).toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
-function CreateEventDialog() {
-  const [open, setOpen] = useState(false);
-  const form = useForm<EventCreateInput>({
-    resolver: zodResolver(EventCreateInputSchema),
-    defaultValues: {
-      titre: '',
-      date_event: '',
-      date_fin: '',
-      heure_debut: '',
-      heure_fin: '',
-      lieu: '',
-      type_examen: 'adulte',
-      capacite_max: null,
-      description: '',
-      pour_conducteurs: false,
-    },
-  });
-  const { mutate: create, isPending } = useCreateEvent({
-    onSuccess: () => {
-      setOpen(false);
-      form.reset();
-    },
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="gap-2">
-          <Plus className="size-4" />
-          Nouvel événement
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Créer un événement</DialogTitle>
-          <DialogDescription>
-            Créez un nouveau dépistage ophtalmologique.
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit((v) =>
-              // Une chaîne vide n'est pas une date : le serializer attend une
-              // date ou `null`, et `''` serait rejeté. Le champ non rempli
-              // signifie « une seule journée ».
-              create({ ...v, date_fin: v.date_fin || null }),
-            )}
-            className="space-y-4"
-          >
-            <EventFormFields form={form} />
-            <div className="flex justify-end gap-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setOpen(false)}
-              >
-                Annuler
-              </Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? 'Création...' : 'Créer'}
-              </Button>
-            </div>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-const VALID_EVENT_STATUTS = ['planifie', 'en_cours', 'termine', 'annule'];
 
 export default function GestionEvenementsPage() {
   const searchParams = useSearchParams();
-  const initialStatut = searchParams.get('statut') ?? 'all';
-  const safeInitialStatut = VALID_EVENT_STATUTS.includes(initialStatut)
-    ? initialStatut
-    : 'all';
-  const [statutFilter, setStatutFilter] = useState<string>(safeInitialStatut);
-  const { data, isLoading } = useStaffEvents({
-    statut: statutFilter !== 'all' ? statutFilter : undefined,
-    limit: 100,
-  });
-
-  const events: EventStaff[] =
-    (data as { results?: EventStaff[] })?.results ??
-    (Array.isArray(data) ? (data as EventStaff[]) : []);
-
-  const eventsTotal = (data as { count?: number } | undefined)?.count;
-
-  const TABS = [
-    { value: 'all', label: 'Tous' },
-    { value: 'planifie', label: 'Planifiés' },
-    { value: 'en_cours', label: 'En cours' },
-    { value: 'termine', label: 'Terminés' },
-    { value: 'annule', label: 'Annulés' },
-  ];
+  const [filtre, setFiltre] = useState<Filtre>(() =>
+    lireFiltre(searchParams.get('statut')),
+  );
+  const [recherche, setRecherche] = useState('');
+  const { data, isLoading, isError, refetch } = useAllStaffEvents();
+  const listes = repartir(data?.results ?? [], recherche);
+  const events = listes[filtre];
 
   return (
     <Shell title="Événements">
-      <div className="flex flex-1 flex-col gap-6">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Événements</h1>
-            <p className="text-sm text-muted-foreground">
-              Gérez les dépistages ophtalmologiques
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm" asChild>
+      <div className="flex flex-1 flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold text-foreground">Événements</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" asChild>
               <Link
-                href="/public/evenements"
+                href={paths.events.publicList.getHref()}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <ExternalLink className="mr-2 size-4" />
+                <ExternalLink className="size-4" aria-hidden="true" />
                 Page publique
               </Link>
             </Button>
-            <CreateEventDialog />
+            <Button asChild>
+              <Link href={paths.events.staff.create.getHref()}>
+                <Plus className="size-4" aria-hidden="true" />
+                Nouvel événement
+              </Link>
+            </Button>
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1">
-          {TABS.map((tab) => (
-            <button
-              type="button"
-              key={tab.value}
-              onClick={() => setStatutFilter(tab.value)}
-              className={cn(
-                'shrink-0 flex-1 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
-                statutFilter === tab.value
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Events list */}
-        {isLoading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-20 rounded-xl" />
-            ))}
-          </div>
-        ) : events.length === 0 ? (
-          <div className="rounded-xl border-2 border-dashed border-border py-16 text-center">
-            <Calendar className="text-muted-foreground/40 mx-auto mb-3 size-10" />
-            <p className="font-semibold text-muted-foreground">
-              Aucun événement
-            </p>
-            <p className="text-muted-foreground/70 mt-1 text-sm">
-              Créez votre premier événement de dépistage.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <TruncationNotice shown={events.length} total={eventsTotal} />
-            {events.map((event) => (
-              <div
-                key={event.slug}
-                className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 transition-shadow hover:shadow-sm"
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Filtrer les événements"
+            className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1"
+          >
+            {FILTRES.map(({ valeur, libelle }) => (
+              <button
+                type="button"
+                key={valeur}
+                aria-pressed={filtre === valeur}
+                onClick={() => {
+                  setFiltre(valeur);
+                  noterDansAdresse(valeur);
+                }}
+                className={cn(
+                  'h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  filtre === valeur
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
-                    {statutBadge(event.statut)}
-                    {event.pour_conducteurs && (
-                      <span className="bg-primary/10 rounded-full px-2 py-0.5 text-xs font-medium text-primary">
-                        Conducteurs
-                      </span>
-                    )}
-                  </div>
-                  <Link
-                    href={`/gestion/evenements/${event.id}/inscriptions`}
-                    className="truncate font-semibold text-foreground hover:text-primary hover:underline"
-                  >
-                    {event.titre}
-                  </Link>
-                  <div className="mt-1 flex flex-wrap gap-4 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <Calendar className="size-3.5" />
-                      {formatDate(event.date_event)}
-                      {estSurPlusieursJours(
-                        event.date_event,
-                        event.date_fin,
-                      ) && <> → {formatDate(event.date_fin!)}</>}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="size-3.5" />
-                      {event.heure_debut.slice(0, 5)} –{' '}
-                      {event.heure_fin.slice(0, 5)}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="size-3.5" />
-                      {event.lieu}
-                    </span>
-                    {event.capacite_max && (
-                      <span className="flex items-center gap-1">
-                        <Users className="size-3.5" />
-                        {event.places_restantes ?? '?'} / {event.capacite_max}{' '}
-                        places
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <EventActions event={event} />
-              </div>
+                {libelle}
+                {data && (
+                  <span className="ml-1.5 text-xs tabular-nums">
+                    {listes[valeur].length}
+                  </span>
+                )}
+              </button>
             ))}
           </div>
+          <div className="relative w-full sm:w-72">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Chercher un événement"
+              placeholder="Titre ou lieu"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              className="h-10 pl-9"
+            />
+          </div>
+        </div>
+
+        <TruncationNotice
+          shown={data?.results.length ?? 0}
+          total={data?.count}
+        />
+
+        {isLoading && (
+          <div className="grid gap-4" role="status" aria-label="Chargement">
+            {Array.from({ length: 3 }, (_, i) => (
+              <Skeleton key={i} className="h-48 rounded-xl" />
+            ))}
+          </div>
+        )}
+        {isError && (
+          <div
+            role="alert"
+            className="grid justify-items-center gap-3 rounded-xl border border-border py-16"
+          >
+            <p className="font-semibold">
+              Les événements n’ont pas pu être chargés.
+            </p>
+            <Button variant="outline" onClick={() => void refetch()}>
+              Réessayer
+            </Button>
+          </div>
+        )}
+        {data && events.length === 0 && (
+          <div className="rounded-xl border-2 border-dashed border-border py-16 text-center">
+            <Calendar
+              className="text-muted-foreground/40 mx-auto mb-3 size-10"
+              aria-hidden="true"
+            />
+            <p className="font-semibold text-muted-foreground">
+              {recherche.trim()
+                ? 'Aucun événement ne correspond dans cette liste'
+                : 'Aucun événement dans cette liste'}
+            </p>
+          </div>
+        )}
+        {events.length > 0 && (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))] gap-4">
+            {events.map((event) => (
+              <CarteEvenement key={event.id} event={event} />
+            ))}
+          </ul>
         )}
       </div>
     </Shell>
