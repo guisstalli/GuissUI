@@ -2,7 +2,6 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Bell,
   Building2,
   CreditCard,
   Loader2,
@@ -31,8 +30,6 @@ import { useNotifications } from '@/components/ui/notifications';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { paths } from '@/config/paths';
-import { useReminderConfig } from '@/features/appointments/api/get-reminder-config';
-import { ReminderMessageForm } from '@/features/appointments/components/reminder-message-form';
 import { useBillingPreferences } from '@/features/billing/api/get-billing-preferences';
 import { useUpdateBillingPreferences } from '@/features/billing/api/update-billing-preferences';
 import type { BillingPreferences } from '@/features/billing/types/schemas';
@@ -182,13 +179,11 @@ export default function ParametresPage() {
   const [activeTab, setActiveTab] = usePersistentTabState({
     paramKey: 'tab',
     storageKey: 'guiss.tab.parametres',
-    defaultValue: 'rappels',
+    defaultValue: 'facturation',
     allowed: canManage
-      ? ['rappels', 'facturation', 'clinique', 'medicaments']
-      : ['rappels', 'facturation'],
+      ? ['facturation', 'clinique', 'medicaments']
+      : ['facturation'],
   });
-  const { data: reminderConfig, isLoading: loadingReminder } =
-    useReminderConfig();
   const { data: billingPrefs, isLoading: loadingBilling } =
     useBillingPreferences();
   const { data: clinicSettings, isLoading: loadingClinic } =
@@ -203,17 +198,23 @@ export default function ParametresPage() {
             Paramètres
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Rappels de rendez-vous, facturation, informations de la clinique et
-            référentiel des médicaments.
+            Facturation, informations de la clinique et référentiel des
+            médicaments.
           </p>
+          {peutReglerNotifications && (
+            <p className="mt-1 text-sm">
+              <Link
+                href={paths.notifications.reglages.getHref()}
+                className="font-medium text-primary underline underline-offset-2"
+              >
+                Régler les notifications
+              </Link>
+            </p>
+          )}
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>
-            <TabsTrigger value="rappels" className="gap-2">
-              <Bell className="size-4" />
-              Rappels RDV
-            </TabsTrigger>
             <TabsTrigger value="facturation" className="gap-2">
               <CreditCard className="size-4" />
               Facturation
@@ -231,48 +232,6 @@ export default function ParametresPage() {
               </TabsTrigger>
             )}
           </TabsList>
-
-          <TabsContent value="rappels" className="mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">
-                  Rappels automatiques
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <p className="rounded-lg border bg-muted px-4 py-3 text-sm">
-                  Le moment et le moyen d’envoi des rappels se règlent avec les
-                  autres notifications.{' '}
-                  {peutReglerNotifications ? (
-                    <Link
-                      href={paths.notifications.reglages.getHref()}
-                      className="font-medium text-primary underline underline-offset-2"
-                    >
-                      Régler les notifications
-                    </Link>
-                  ) : (
-                    'Demandez à une personne qui a accès à ces réglages.'
-                  )}
-                </p>
-                {loadingReminder ? (
-                  <div className="space-y-4">
-                    {Array.from({ length: 3 }).map((_, i) => (
-                      <Skeleton key={i} className="h-12 rounded-lg" />
-                    ))}
-                  </div>
-                ) : reminderConfig ? (
-                  <ReminderMessageForm
-                    message={reminderConfig.message_template}
-                    readOnly={!canManage}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Impossible de charger la configuration.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
 
           <TabsContent value="facturation" className="mt-4">
             <Card>

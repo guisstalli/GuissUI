@@ -72,17 +72,32 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        // Les rappels se règlent désormais avec les autres notifications.
+        source: '/parametres',
+        has: [{ type: 'query', key: 'tab', value: 'rappels' }],
+        destination: '/parametres/notifications',
+        permanent: false,
+      },
+      {
         source: '/rendez-vous/:path*',
         destination: '/public/rendez-vous/:path*',
         permanent: true,
       },
-      { source: '/rendez-vous', destination: '/public/rendez-vous', permanent: true },
+      {
+        source: '/rendez-vous',
+        destination: '/public/rendez-vous',
+        permanent: true,
+      },
       {
         source: '/evenements/:path*',
         destination: '/public/evenements/:path*',
         permanent: true,
       },
-      { source: '/evenements', destination: '/public/evenements', permanent: true },
+      {
+        source: '/evenements',
+        destination: '/public/evenements',
+        permanent: true,
+      },
       {
         // QR codes deja imprimes (ancienne URL backend erronee)
         source: '/events/public/:slug',

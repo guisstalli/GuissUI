@@ -167,10 +167,10 @@ export const PERMISSIONS = {
   'sites:view': 'Voir les sites',
   'sites:create': 'Créer un site',
   'sites:edit': 'Modifier un site',
-  // Paramètres de la plateforme (rappels, facturation, clinique, médicaments).
+  // Paramètres de la plateforme (facturation, clinique, médicaments).
   // Calqué sur le backend : lecture large, écriture réservée à IsAnyAdmin.
   // Sans ce découpage, l'écran était gaté sur `sites:view` — un STAFF ou un
-  // DOCTEUR pouvait modifier le formulaire des rappels et n'obtenait qu'un 403
+  // DOCTEUR pouvait modifier un formulaire et n'obtenait qu'un 403
   // à l'enregistrement.
   'settings:view': 'Consulter les paramètres de la plateforme',
   'settings:manage': 'Modifier les paramètres de la plateforme',

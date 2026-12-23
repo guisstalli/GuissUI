@@ -142,16 +142,6 @@ export const RdvConfigSchema = z.object({
 
 export type RdvConfig = z.infer<typeof RdvConfigSchema>;
 
-export const ReminderConfigSchema = z.object({
-  rappel_j1_actif: z.boolean(),
-  rappel_j1_heure: z.string(),
-  rappel_h2_actif: z.boolean(),
-  canal: z.enum(['in_app', 'email', 'both']),
-  message_template: z.string(),
-});
-
-export type ReminderConfig = z.infer<typeof ReminderConfigSchema>;
-
 export const JourFermeSchema = z.object({
   id: z.number(),
   date: z.string(),
