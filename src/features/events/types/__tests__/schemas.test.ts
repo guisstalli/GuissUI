@@ -162,6 +162,17 @@ describe('EventCreateInputSchema — cohérence dates et heures', () => {
     ).toContain('heure_fin');
   });
 
+  test('sur plusieurs jours, la fin peut être plus tôt dans la journée', () => {
+    const horaires = { heure_debut: '14:00', heure_fin: '09:00' };
+    expect(champs({ ...BASE, ...horaires, date_fin: '2026-10-07' })).toEqual(
+      [],
+    );
+    // Une date de fin égale à la date de début : c'est une seule journée.
+    expect(
+      champs({ ...BASE, ...horaires, date_fin: BASE.date_event }),
+    ).toContain('heure_fin');
+  });
+
   test('refuse une date de fin avant la date de début', () => {
     expect(champs({ ...BASE, date_fin: '2026-10-01' })).toContain('date_fin');
   });
@@ -171,18 +182,5 @@ describe('EventCreateInputSchema — cohérence dates et heures', () => {
       EventCreateInputSchema.safeParse({ ...BASE, date_fin: '2026-10-07' })
         .success,
     ).toBe(true);
-  });
-
-  test('sur plusieurs jours, les heures peuvent se chevaucher entre journées', () => {
-    // 17h → 8h n'a de sens que sur une nuit : le serveur le refuse aussi,
-    // l'événement décrit les horaires de CHAQUE journée.
-    expect(
-      champs({
-        ...BASE,
-        date_fin: '2026-10-07',
-        heure_debut: '17:00',
-        heure_fin: '08:00',
-      }),
-    ).toContain('heure_fin');
   });
 });

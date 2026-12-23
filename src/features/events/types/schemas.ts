@@ -193,7 +193,10 @@ export function verifierHoraires(
   },
   ctx: z.RefinementCtx,
 ): void {
+  // Sur plusieurs jours, 14:00 le premier jour et 09:00 le dernier se suivent bien.
+  const surUneJournee = !data.date_fin || data.date_fin === data.date_event;
   if (
+    surUneJournee &&
     data.heure_debut &&
     data.heure_fin &&
     data.heure_fin <= data.heure_debut
