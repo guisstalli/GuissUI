@@ -3,6 +3,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { useDicteeRelecturePayload } from '@/components/ui/dictation/use-dictee-relecture-payload';
 import { useNotifications } from '@/components/ui/notifications';
 import { useAdultExam } from '@/features/exams/api/adult/get-adult-exams';
 import {
@@ -30,21 +31,15 @@ import {
   defaultBiomicroscopyPosterior,
 } from '@/features/exams/types/schemas';
 import {
-  mapVisualAcuityApiToForm,
-  mapRefractionApiToForm,
-  mapOcularTensionApiToForm,
-  mapPachymetryApiToForm,
-  mapPlaintesApiToForm,
-  mapBiomicroscopyAnteriorApiToForm,
-  mapBiomicroscopyPosteriorApiToForm,
-  mapPerimetryApiToForm,
-  mapConclusionApiToForm,
-} from '@/features/exams/utils/api-to-form-mappers';
+  BLOCS_ADULTE,
+  BLOCS_TECHNIQUES,
+  BLOCS_VOLET_CLINIQUE,
+  blocsExamenAdulte,
+} from '@/features/exams/utils/blocs-examen';
 import {
   conclusionEstAValider,
   hasFilledConclusion,
 } from '@/features/exams/utils/conclusion-status';
-import { setSectionValues } from '@/features/exams/utils/form-hydration';
 import {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
@@ -59,6 +54,19 @@ import {
   usePersistentTabState,
   useUrlParamMirror,
 } from '@/hooks/use-persistent-tab-state';
+import { useUser } from '@/lib/auth';
+import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
+
+import { useSaisieExamen } from './use-saisie-examen';
+
+const FINALISER_SANS_ENREGISTRER = {
+  titre: 'Finaliser sans enregistrer ?',
+  description:
+    'Des modifications de cet examen ne sont pas enregistrées. Si vous finalisez maintenant, elles seront perdues.',
+  libelleConfirmer: 'Finaliser sans enregistrer',
+  quitte: false,
+  efface: true,
+};
 
 export function useAdultExamPage() {
   const params = useParams();
@@ -132,8 +140,6 @@ export function useAdultExamPage() {
     conclusion: false,
   });
 
-  const hasAnalyticsContext = !isNewExam && numericExamId > 0;
-
   // =====================================================================
   // API Hooks
   // =====================================================================
@@ -143,15 +149,16 @@ export function useAdultExamPage() {
     data: examData,
     isLoading: isLoadingExam,
     isError: isErrorExam,
+    refetch: refetchExam,
   } = useAdultExam({
     id: numericExamId,
     enabled: !isNewExam && numericExamId > 0,
   });
 
   // Mutations
-  const { mutate: addTechnical, isPending: isSavingTechnical } =
+  const { mutateAsync: addTechnical, isPending: isSavingTechnical } =
     useAddTechnicalData();
-  const { mutate: addClinical, isPending: isSavingClinical } =
+  const { mutateAsync: addClinical, isPending: isSavingClinical } =
     useAddClinicalData();
   const { mutate: completeExam, isPending: isCompleting } =
     useCompleteAdultExam();
@@ -289,88 +296,43 @@ export function useAdultExamPage() {
     mode: 'onBlur',
   });
 
-  // Charger les données de l'examen dans le formulaire
+  // Chargement et rechargement du formulaire : la saisie en cours est gardée.
+  const { user } = useUser();
+  const saisie = useSaisieExamen({
+    form,
+    type: 'adulte',
+    examenId: numericExamId,
+    utilisateurId: user?.id,
+    blocs: BLOCS_ADULTE,
+    lireBlocs: blocsExamenAdulte,
+    examen: examData,
+    relire: refetchExam,
+  });
+
+  // Statut des sections, d'après ce que le serveur a enregistré.
   useEffect(() => {
-    if (examData) {
-      // Mettre à jour le statut des sections en fonction des données existantes
-      const hasTechnical = !!examData.technical_examen;
-      const hasClinical = !!examData.clinical_examen;
+    if (!examData) return;
+    const hasTechnical = !!examData.technical_examen;
+    const hasClinical = !!examData.clinical_examen;
 
-      setSectionStatus({
-        technical: {
-          acuity: hasTechnical,
-          refraction: hasTechnical,
-          tension: hasTechnical,
-          pachymetry: hasTechnical,
-        },
-        clinical: {
-          plaintes: hasClinical,
-          biomicroscopy: hasClinical,
-          perimetry: hasClinical,
-          attachments: (attachmentsData?.length ?? 0) > 0,
-        },
-        conclusion:
-          hasFilledConclusion(examData.clinical_examen?.conclusion) &&
-          !conclusionEstAValider(examData.clinical_examen?.conclusion),
-      });
-
-      // Charger les données techniques
-      if (examData.technical_examen) {
-        const tech = examData.technical_examen;
-        const visualAcuity = mapVisualAcuityApiToForm(tech.visual_acuity);
-        const refraction = mapRefractionApiToForm(tech.refraction);
-        const ocularTension = mapOcularTensionApiToForm(tech.ocular_tension);
-        const pachymetry = mapPachymetryApiToForm(tech.pachymetry);
-
-        if (visualAcuity)
-          setSectionValues(form as never, 'visualAcuity', visualAcuity);
-        if (refraction)
-          setSectionValues(form as never, 'refraction', refraction);
-        if (ocularTension)
-          setSectionValues(form as never, 'ocularTension', ocularTension);
-        if (pachymetry)
-          setSectionValues(form as never, 'pachymetry', pachymetry);
-      }
-
-      // Charger les données cliniques
-      if (examData.clinical_examen) {
-        const clin = examData.clinical_examen;
-        const plaintes = mapPlaintesApiToForm(clin.plaintes);
-        const perimetry = mapPerimetryApiToForm(clin.perimetry);
-        const conclusion = mapConclusionApiToForm(clin.conclusion);
-
-        if (plaintes) setSectionValues(form as never, 'plaintes', plaintes);
-        if (perimetry) setSectionValues(form as never, 'perimetry', perimetry);
-
-        if (clin.od) {
-          const odAnterior = mapBiomicroscopyAnteriorApiToForm(
-            clin.od.bp_sg_anterieur,
-          );
-          const odPosterior = mapBiomicroscopyPosteriorApiToForm(
-            clin.od.bp_sg_posterieur,
-          );
-          if (odAnterior)
-            setSectionValues(form as never, 'od.bp_sg_anterieur', odAnterior);
-          if (odPosterior)
-            setSectionValues(form as never, 'od.bp_sg_posterieur', odPosterior);
-        }
-        if (clin.og) {
-          const ogAnterior = mapBiomicroscopyAnteriorApiToForm(
-            clin.og.bp_sg_anterieur,
-          );
-          const ogPosterior = mapBiomicroscopyPosteriorApiToForm(
-            clin.og.bp_sg_posterieur,
-          );
-          if (ogAnterior)
-            setSectionValues(form as never, 'og.bp_sg_anterieur', ogAnterior);
-          if (ogPosterior)
-            setSectionValues(form as never, 'og.bp_sg_posterieur', ogPosterior);
-        }
-        if (conclusion)
-          setSectionValues(form as never, 'conclusion', conclusion);
-      }
-    }
-  }, [examData, attachmentsData, form, hasAnalyticsContext]);
+    setSectionStatus({
+      technical: {
+        acuity: hasTechnical,
+        refraction: hasTechnical,
+        tension: hasTechnical,
+        pachymetry: hasTechnical,
+      },
+      clinical: {
+        plaintes: hasClinical,
+        biomicroscopy: hasClinical,
+        perimetry: hasClinical,
+        attachments: (attachmentsData?.length ?? 0) > 0,
+      },
+      conclusion:
+        hasFilledConclusion(examData.clinical_examen?.conclusion) &&
+        !conclusionEstAValider(examData.clinical_examen?.conclusion),
+    });
+  }, [examData, attachmentsData]);
 
   // =====================================================================
   // Handlers
@@ -386,103 +348,156 @@ export function useAdultExamPage() {
     [addNotification],
   );
 
+  const signalerRien = useCallback(() => {
+    addNotification({
+      type: 'info',
+      title: 'Aucune modification à enregistrer',
+      message: 'Cette section est identique à ce qui est déjà enregistré.',
+    });
+  }, [addNotification]);
+
+  const { enregistrer } = saisie;
+  const relecture = useDicteeRelecturePayload();
+  const aRelire = Object.keys(relecture).length > 0;
+
   const handleSaveTechnical = useCallback(async () => {
-    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
-    // sans valider (constate en prod sur l'examen enfant, 17/09/2026).
-    if (
-      !(await validerSection(
-        form,
-        ['visualAcuity', 'refraction', 'ocularTension', 'pachymetry'],
-        signalerSaisie,
-      ))
-    )
-      return;
-    const formData = {
-      visualAcuity: form.getValues('visualAcuity'),
-      refraction: form.getValues('refraction'),
-      ocularTension: form.getValues('ocularTension'),
-      pachymetry: form.getValues('pachymetry'),
-    };
-
-    // Mapper les données du formulaire vers le format API
-    // Les noms de champs sont convertis (ex: od_sphere → od_s)
-    const apiData = mapTechnicalFormToApi(formData);
-
-    addTechnical(
-      { id: numericExamId, data: apiData },
-      {
-        onSuccess: () => {
-          // The mutation already invalidates the exam detail query
-          // (['exams', 'adult', id]); no manual refetch needed.
-          setSectionStatus((prev) => ({
-            ...prev,
-            technical: {
-              acuity: true,
-              refraction: true,
-              tension: true,
-              pachymetry: true,
-            },
-          }));
-        },
+    const resultat = await enregistrer({
+      blocs: BLOCS_TECHNIQUES,
+      // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
+      // sans valider (constate en prod sur l'examen enfant, 17/09/2026).
+      valider: () =>
+        validerSection(
+          form,
+          ['visualAcuity', 'refraction', 'ocularTension', 'pachymetry'],
+          signalerSaisie,
+        ),
+      envoyer: (aEnvoyer, version) => {
+        // Les noms de champs sont convertis (ex: od_sphere → od_s)
+        const complet = mapTechnicalFormToApi(form.getValues());
+        return addTechnical({
+          id: numericExamId,
+          version,
+          data: {
+            ...(aEnvoyer.has('visualAcuity') && {
+              visual_acuity: complet.visual_acuity,
+            }),
+            ...(aEnvoyer.has('refraction') && {
+              refraction: complet.refraction,
+            }),
+            ...(aEnvoyer.has('ocularTension') && {
+              ocular_tension: complet.ocular_tension,
+            }),
+            ...(aEnvoyer.has('pachymetry') && {
+              pachymetry: complet.pachymetry,
+            }),
+          },
+        });
       },
-    );
-  }, [addTechnical, form, numericExamId, signalerSaisie]);
-
-  const handleSaveClinical = useCallback(async () => {
-    if (
-      !(await validerSection(
-        form,
-        ['plaintes', 'perimetry', 'od', 'og', 'conclusion'],
-        signalerSaisie,
-      ))
-    )
-      return;
-    const data = {
-      plaintes: form.getValues('plaintes'),
-      perimetry: form.getValues('perimetry'),
-      od: form.getValues('od'),
-      og: form.getValues('og'),
-      conclusion: form.getValues('conclusion'),
-    };
-
-    // Mapper les données du formulaire vers le format API
-    const apiData = mapClinicalFormToApi(data);
-
-    addClinical(
-      { id: numericExamId, data: apiData },
-      {
-        onSuccess: (resultat) => {
-          // The mutation already invalidates the exam detail query
-          // (['exams', 'adult', id]); no manual refetch needed.
-          setSectionStatus((prev) => ({
-            ...prev,
-            clinical: {
-              ...prev.clinical,
-              plaintes: true,
-              biomicroscopy: true,
-              perimetry: true,
-            },
-            // Une conclusion à valider n'est pas « faite » (PRE-8).
-            conclusion: !conclusionEstAValider(
-              resultat?.clinical_examen?.conclusion,
-            ),
-          }));
-        },
+    });
+    if (resultat.statut === 'rien') signalerRien();
+    if (resultat.statut !== 'enregistre') return;
+    // The mutation already invalidates the exam detail query
+    // (['exams', 'adult', id]); no manual refetch needed.
+    setSectionStatus((prev) => ({
+      ...prev,
+      technical: {
+        acuity: true,
+        refraction: true,
+        tension: true,
+        pachymetry: true,
       },
-    );
-  }, [addClinical, form, numericExamId, signalerSaisie]);
+    }));
+  }, [
+    addTechnical,
+    enregistrer,
+    form,
+    numericExamId,
+    signalerRien,
+    signalerSaisie,
+  ]);
+
+  const handleSaveClinical = useCallback(
+    async (section: 'clinical' | 'conclusion') => {
+      const resultat = await enregistrer({
+        blocs: [...BLOCS_VOLET_CLINIQUE, 'conclusion'],
+        // Un médecin valide une conclusion préparée en l'enregistrant, même
+        // sans la changer (PRE-8).
+        toujours: section === 'conclusion' ? ['conclusion'] : [],
+        forcer: aRelire,
+        valider: () =>
+          validerSection(
+            form,
+            ['plaintes', 'perimetry', 'od', 'og', 'conclusion'],
+            signalerSaisie,
+          ),
+        envoyer: (aEnvoyer, version) => {
+          const complet = mapClinicalFormToApi(form.getValues());
+          const oeil = (cote: 'od' | 'og') => {
+            const segments = {
+              ...(aEnvoyer.has(`${cote}.bp_sg_anterieur`) && {
+                bp_sg_anterieur: complet[cote].bp_sg_anterieur,
+              }),
+              ...(aEnvoyer.has(`${cote}.bp_sg_posterieur`) && {
+                bp_sg_posterieur: complet[cote].bp_sg_posterieur,
+              }),
+            };
+            return Object.keys(segments).length > 0 && { [cote]: segments };
+          };
+          return addClinical({
+            id: numericExamId,
+            version,
+            data: {
+              ...(aEnvoyer.has('plaintes') && { plaintes: complet.plaintes }),
+              ...(aEnvoyer.has('perimetry') && {
+                perimetry: complet.perimetry,
+              }),
+              ...oeil('od'),
+              ...oeil('og'),
+              ...(aEnvoyer.has('conclusion') && {
+                conclusion: complet.conclusion,
+              }),
+            },
+          });
+        },
+      });
+      if (resultat.statut === 'rien') signalerRien();
+      if (resultat.statut !== 'enregistre') return;
+      setSectionStatus((prev) => ({
+        ...prev,
+        clinical: {
+          ...prev.clinical,
+          plaintes: true,
+          biomicroscopy: true,
+          perimetry: true,
+        },
+        // Une conclusion à valider n'est pas « faite » (PRE-8).
+        conclusion: !conclusionEstAValider(
+          resultat.examen.clinical_examen?.conclusion,
+        ),
+      }));
+    },
+    [
+      aRelire,
+      addClinical,
+      enregistrer,
+      form,
+      numericExamId,
+      signalerRien,
+      signalerSaisie,
+    ],
+  );
 
   const handleSaveSection = useCallback(
-    (section: Section) => {
+    async (section: Section) => {
       // Un examen finalisé est en lecture seule : il doit être explicitement
       // rouvert avant toute modification (intégrité du dossier médical).
       if (examData?.is_completed) {
         return;
       }
       if (section === 'technical') {
-        handleSaveTechnical();
+        await handleSaveTechnical();
       } else if (section === 'clinical' || section === 'conclusion') {
-        handleSaveClinical();
+        await handleSaveClinical(section);
       }
     },
     [handleSaveTechnical, handleSaveClinical, examData?.is_completed],
@@ -493,6 +508,7 @@ export function useAdultExamPage() {
     null,
   );
 
+  const { abandonner } = saisie;
   const finaliser = useCallback(
     (motifs?: MesuresNonFaites) => {
       setShowSaveDialog(false);
@@ -506,6 +522,8 @@ export function useAdultExamPage() {
         {
           onSuccess: () => {
             setMesuresManquantes(null);
+            // Enregistré, ou abandon confirmé juste avant.
+            abandonner();
             if (patient.hasDriver && patient.driverId) {
               router.push(`/conducteurs/${patient.driverId}`);
             } else {
@@ -520,6 +538,7 @@ export function useAdultExamPage() {
       );
     },
     [
+      abandonner,
       completeExam,
       numericExamId,
       patient.id,
@@ -529,7 +548,12 @@ export function useAdultExamPage() {
     ],
   );
 
-  const handleFinalizeExam = useCallback(() => finaliser(), [finaliser]);
+  const handleFinalizeExam = useCallback(() => {
+    setShowSaveDialog(false);
+    useGardeNavigationStore
+      .getState()
+      .demanderAvant(() => finaliser(), FINALISER_SANS_ENREGISTRER);
+  }, [finaliser]);
 
   const handleUncompleteExam = useCallback(() => {
     uncompleteExam({ id: numericExamId });
@@ -582,6 +606,7 @@ export function useAdultExamPage() {
     mesuresManquantes,
     numericExamId,
     patient,
+    saisie,
     sectionStatus,
     setActiveSection,
     setClinicalSubsection,

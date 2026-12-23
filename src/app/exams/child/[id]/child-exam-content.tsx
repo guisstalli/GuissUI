@@ -22,6 +22,7 @@ import {
   useDownloadOrdonnance,
   useExamOrdonnances,
 } from '@/features/exams/api/ordonnances';
+import { BrouillonBandeau } from '@/features/exams/components/brouillon-bandeau';
 import { ChildExamClinicalPanel } from '@/features/exams/components/child-exam-clinical-panel';
 import { ChildExamComplementaryPanel } from '@/features/exams/components/child-exam-complementary-panel';
 import { ChildExamConclusionPanel } from '@/features/exams/components/child-exam-conclusion-panel';
@@ -32,6 +33,7 @@ import {
   OrdonnanceFormDialog,
   type PrescriptionData,
 } from '@/features/exams/components/ordonnance-form-dialog';
+import type { SaisieExamen } from '@/features/exams/hooks/use-saisie-examen';
 import type { ConclusionApi } from '@/features/exams/types/api-schemas';
 import { type ChildExamFormValues } from '@/features/exams/types/child-exam';
 import {
@@ -61,6 +63,7 @@ interface ChildExamContentProps {
     medicalRecordNumber: string;
   };
   form: ReturnType<typeof useForm<ChildExamFormValues>>;
+  saisie: SaisieExamen;
   activeSection: Section;
   setActiveSection: (s: Section) => void;
   technicalSubsection: TechnicalSubsection;
@@ -99,6 +102,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
     numericExamId,
     patient,
     form,
+    saisie,
     activeSection,
     setActiveSection,
     technicalSubsection,
@@ -315,6 +319,14 @@ export function ChildExamContent(props: ChildExamContentProps) {
                         modifier.
                       </p>
                     </div>
+                  )}
+
+                  {!isComplete && (
+                    <BrouillonBandeau
+                      date={saisie.brouillonPropose}
+                      onReprendre={saisie.reprendreBrouillon}
+                      onSupprimer={saisie.supprimerBrouillon}
+                    />
                   )}
 
                   <fieldset disabled={isComplete} className="min-w-0">

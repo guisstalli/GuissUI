@@ -2,6 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { signIn, signOut, useSession } from 'next-auth/react';
 import { useCallback } from 'react';
 
+import { effacerTousLesBrouillons } from './brouillons-examen';
+
 export { useSession, signIn, signOut };
 
 export interface AuthUser {
@@ -50,6 +52,16 @@ export const useLogin = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
   return { login };
 };
 
+/**
+ * Déconnexion volontaire. Les brouillons ne s'effacent qu'une fois la session
+ * fermée : si le réseau coupe, on reste sur la page et la saisie doit rester
+ * protégée.
+ */
+export const deconnecter = async (): Promise<void> => {
+  await signOut({ callbackUrl: '/auth/login' });
+  effacerTousLesBrouillons();
+};
+
 export const useLogout = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
   const queryClient = useQueryClient();
 
@@ -58,6 +70,7 @@ export const useLogout = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
     // Purge le cache TanStack Query : sans rechargement de page, les données
     // patients resteraient en mémoire après déconnexion (poste partagé).
     queryClient.clear();
+    effacerTousLesBrouillons();
     onSuccess?.();
   }, [onSuccess, queryClient]);
 
@@ -65,7 +78,7 @@ export const useLogout = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
     logout,
     logoutWithRedirect: () => {
       queryClient.clear();
-      return signOut({ callbackUrl: '/auth/login' });
+      return deconnecter();
     },
   };
 };

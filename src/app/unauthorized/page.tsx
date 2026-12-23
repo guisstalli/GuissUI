@@ -12,10 +12,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { effacerTousLesBrouillons } from '@/lib/brouillons-examen';
 
 export default function UnauthorizedPage() {
   const handleLogout = async () => {
     await signOut({ callbackUrl: '/' });
+    effacerTousLesBrouillons();
   };
 
   return (

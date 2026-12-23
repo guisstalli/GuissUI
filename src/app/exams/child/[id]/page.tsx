@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation';
 import { AppSidebar } from '@/components/layouts/sidebar';
 import { Button } from '@/components/ui/button';
 import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-context';
+import { GardeNavigationDialog } from '@/components/ui/garde-navigation/garde-navigation-dialog';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { ConflitsSaisieDialog } from '@/features/exams/components/conflits-saisie-dialog';
 import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import { useChildExamPage } from '@/features/exams/hooks/use-child-exam-page';
 
@@ -48,6 +50,7 @@ function ChildExamPageInner() {
     mesuresManquantes,
     numericExamId,
     patient,
+    saisie,
     sectionStatus,
     setActiveSection,
     setClinicalSubsection,
@@ -97,6 +100,7 @@ function ChildExamPageInner() {
         numericExamId={numericExamId}
         patient={patient}
         form={form}
+        saisie={saisie}
         activeSection={activeSection}
         setActiveSection={setActiveSection}
         technicalSubsection={technicalSubsection}
@@ -126,6 +130,11 @@ function ChildExamPageInner() {
         handleFinalizeExam={handleFinalizeExam}
         handleUncompleteExam={handleUncompleteExam}
       />
+      <ConflitsSaisieDialog
+        conflits={saisie.conflits}
+        onResoudre={saisie.resoudre}
+      />
+      <GardeNavigationDialog />
       {mesuresManquantes && (
         <MesuresNonFaitesDialog
           mesures={mesuresManquantes}

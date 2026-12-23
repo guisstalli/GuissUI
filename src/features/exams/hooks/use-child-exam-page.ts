@@ -3,6 +3,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { useDicteeRelecturePayload } from '@/components/ui/dictation/use-dictee-relecture-payload';
 import { useNotifications } from '@/components/ui/notifications';
 import { useChildExam } from '@/features/exams/api/child/get-child-exams';
 import {
@@ -31,23 +32,16 @@ import {
   defaultBiomicroscopyPosterior,
 } from '@/features/exams/types/schemas';
 import {
-  mapBiomicroscopyAnteriorApiToForm,
-  mapBiomicroscopyPosteriorApiToForm,
-  mapClinicalCheckChildApiToForm,
-  mapConclusionApiToForm,
-  mapOcularTensionApiToForm,
-  mapPachymetryApiToForm,
-  mapPerimetryApiToForm,
-  mapPlaintesApiToForm,
-  mapRefractionApiToForm,
-  mapVisualAcuityApiToForm,
-  mapVisionBinoculaireApiToForm,
-} from '@/features/exams/utils/api-to-form-mappers';
+  BLOCS_CLINIQUES_ENFANT,
+  BLOCS_ENFANT,
+  BLOCS_TECHNIQUES,
+  BLOCS_VOLET_CLINIQUE,
+  blocsExamenEnfant,
+} from '@/features/exams/utils/blocs-examen';
 import {
   conclusionEstAValider,
   hasFilledConclusion,
 } from '@/features/exams/utils/conclusion-status';
-import { setSectionValues } from '@/features/exams/utils/form-hydration';
 import {
   mapBiomicroscopyAnteriorFormToApi,
   mapBiomicroscopyPosteriorFormToApi,
@@ -69,6 +63,25 @@ import {
   usePersistentTabState,
   useUrlParamMirror,
 } from '@/hooks/use-persistent-tab-state';
+import { useUser } from '@/lib/auth';
+import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
+
+import { useSaisieExamen } from './use-saisie-examen';
+
+/** Volet clinique allégé : affiché, et enregistré, seulement s'il est activé. */
+const BLOCS_VOLET_ALLEGE: readonly string[] = [
+  ...BLOCS_VOLET_CLINIQUE,
+  'conclusion',
+];
+
+const FINALISER_SANS_ENREGISTRER = {
+  titre: 'Finaliser sans enregistrer ?',
+  description:
+    'Des modifications de cet examen ne sont pas enregistrées. Si vous finalisez maintenant, elles seront perdues.',
+  libelleConfirmer: 'Finaliser sans enregistrer',
+  quitte: false,
+  efface: true,
+};
 
 export function useChildExamPage() {
   const params = useParams();
@@ -159,16 +172,28 @@ export function useChildExamPage() {
 
   const [simplifiedClinicalExam, setSimplifiedClinicalExam] = useState(false);
 
-  // Sync toggle from server data on load
-  useEffect(() => {
-    if (examData) {
-      setSimplifiedClinicalExam(examData.simplified_clinical_exam ?? false);
-    }
-  }, [examData]);
+  // Le bouton suit le serveur, sauf s'il vient d'être changé ici sans être
+  // encore enregistré. Des refs : un envoi en file doit lire l'état du moment.
+  const simplifieRef = useRef(false);
+  const simplifieServeurRef = useRef(false);
+  const changerSimplifie = useCallback((actif: boolean) => {
+    simplifieRef.current = actif;
+    setSimplifiedClinicalExam(actif);
+  }, []);
+  const suivreSimplifie = useCallback(
+    (examen: { simplified_clinical_exam?: boolean | null }) => {
+      const serveur = examen.simplified_clinical_exam ?? false;
+      if (simplifieRef.current === simplifieServeurRef.current) {
+        changerSimplifie(serveur);
+      }
+      simplifieServeurRef.current = serveur;
+    },
+    [changerSimplifie],
+  );
 
-  const { mutate: saveTechnical, isPending: isSavingTechnical } =
+  const { mutateAsync: saveTechnical, isPending: isSavingTechnical } =
     useUpdateTechnicalData();
-  const { mutate: saveClinical, isPending: isSavingClinical } =
+  const { mutateAsync: saveClinical, isPending: isSavingClinical } =
     useUpdateClinicalData();
 
   const [showFinalizeDialog, setShowFinalizeDialog] = useState(false);
@@ -179,12 +204,15 @@ export function useChildExamPage() {
     null,
   );
 
+  const abandonnerRef = useRef<() => void>(() => {});
   const { mutate: finalizeExam, isPending: isCompleting } =
     useCompleteChildExam({
       mutationConfig: {
         onSuccess: () => {
           setShowFinalizeDialog(false);
           setMesuresManquantes(null);
+          // Enregistré, ou abandon confirmé juste avant.
+          abandonnerRef.current();
         },
       },
     });
@@ -207,8 +235,14 @@ export function useChildExamPage() {
     useUncompleteChildExam();
 
   const handleFinalizeExam = useCallback(() => {
-    if (numericExamId > 0)
-      finalizeExam({ id: numericExamId }, ouvrirMotifsSiExiges);
+    if (numericExamId <= 0) return;
+    setShowFinalizeDialog(false);
+    useGardeNavigationStore
+      .getState()
+      .demanderAvant(
+        () => finalizeExam({ id: numericExamId }, ouvrirMotifsSiExiges),
+        FINALISER_SANS_ENREGISTRER,
+      );
   }, [finalizeExam, numericExamId, ouvrirMotifsSiExiges]);
 
   const handleFinalizeWithMotifs = useCallback(
@@ -227,30 +261,6 @@ export function useChildExamPage() {
   }, [uncompleteExam, numericExamId]);
 
   const clinicalExamId = examData?.clinical_examen?.id;
-
-  const handleToggleSimplifiedClinicalExam = useCallback(
-    (enabled: boolean) => {
-      setSimplifiedClinicalExam(enabled);
-      if (!enabled) {
-        // Immediately persist the OFF state so the backend clears the ClinicalExamen
-        saveClinical(
-          { id: numericExamId, data: { simplified_clinical_exam: false } },
-          {
-            onSuccess: () => {
-              refetchExam();
-              setSectionStatus((prev) => ({
-                ...prev,
-                complementary: false,
-                conclusion: false,
-              }));
-              setActiveSection('clinical');
-            },
-          },
-        );
-      }
-    },
-    [saveClinical, numericExamId, refetchExam, setActiveSection],
-  );
 
   const patient = examData?.patient
     ? {
@@ -391,92 +401,60 @@ export function useChildExamPage() {
     mode: 'onBlur',
   });
 
+  // Chargement et rechargement du formulaire : la saisie en cours est gardée.
+  const { user } = useUser();
+  const saisie = useSaisieExamen({
+    form,
+    type: 'enfant',
+    examenId: numericExamId,
+    utilisateurId: user?.id,
+    blocs: BLOCS_ENFANT,
+    lireBlocs: blocsExamenEnfant,
+    examen: examData,
+    relire: refetchExam,
+    surExamen: suivreSimplifie,
+    blocVisible: (bloc) =>
+      simplifieRef.current || !BLOCS_VOLET_ALLEGE.includes(bloc),
+    autreModification: () =>
+      simplifieRef.current !== simplifieServeurRef.current,
+  });
+  const { abandonner, enregistrer, reprendreBrouillon } = saisie;
   useEffect(() => {
-    if (examData) {
-      const hasTechnical = !!(
+    abandonnerRef.current = () => {
+      changerSimplifie(simplifieServeurRef.current);
+      abandonner();
+    };
+  }, [abandonner, changerSimplifie]);
+
+  /** Un brouillon du volet allégé n'est visible que si ce volet est activé. */
+  const reprendreBrouillonEnfant = useCallback(() => {
+    const repris = reprendreBrouillon();
+    if (repris.some((bloc) => BLOCS_VOLET_ALLEGE.includes(bloc))) {
+      changerSimplifie(true);
+    }
+    return repris;
+  }, [reprendreBrouillon, changerSimplifie]);
+
+  // Statut des sections, d'après ce que le serveur a enregistré.
+  useEffect(() => {
+    if (!examData) return;
+    setSectionStatus({
+      technical: !!(
         examData.visual_acuity ||
         examData.refraction ||
         examData.ocular_tension
-      );
-      const hasClinical = !!(
+      ),
+      clinical: !!(
         examData.reflet_pupillaire ||
         examData.fo ||
         examData.vision_binoculaire
-      );
-      const hasComplementary = !!examData.clinical_examen;
-      const hasConclusion =
+      ),
+      complementary: !!examData.clinical_examen,
+      conclusion:
         hasFilledConclusion(examData.clinical_examen?.conclusion) &&
-        !conclusionEstAValider(examData.clinical_examen?.conclusion);
-
-      setSectionStatus({
-        technical: hasTechnical,
-        clinical: hasClinical,
-        complementary: hasComplementary,
-        conclusion: hasConclusion,
-      });
-
-      if (examData.visual_acuity) {
-        const v = mapVisualAcuityApiToForm(examData.visual_acuity);
-        if (v) setSectionValues(form as never, 'visualAcuity', v);
-      }
-      if (examData.refraction) {
-        const r = mapRefractionApiToForm(examData.refraction);
-        if (r) setSectionValues(form as never, 'refraction', r);
-      }
-      if (examData.ocular_tension) {
-        const t = mapOcularTensionApiToForm(examData.ocular_tension);
-        if (t) setSectionValues(form as never, 'ocularTension', t);
-        const pachy = mapPachymetryApiToForm(examData.pachymetry);
-        if (pachy) setSectionValues(form as never, 'pachymetry', pachy);
-      }
-      if (examData.vision_binoculaire) {
-        const vb = mapVisionBinoculaireApiToForm(examData.vision_binoculaire);
-        if (vb) setSectionValues(form as never, 'visionBinoculaire', vb);
-      }
-      if (
-        examData.reflet_pupillaire !== undefined ||
-        examData.fo !== undefined
-      ) {
-        const cc = mapClinicalCheckChildApiToForm({
-          reflet_pupillaire: examData.reflet_pupillaire,
-          reflet_pupillaire_detail: examData.reflet_pupillaire_detail,
-          fo: examData.fo,
-          fo_detail: examData.fo_detail,
-        });
-        if (cc) setSectionValues(form as never, 'clinicalCheck', cc);
-      }
-      if (examData.clinical_examen) {
-        const clin = examData.clinical_examen;
-        const plaintes = mapPlaintesApiToForm(clin.plaintes);
-        const perimetry = mapPerimetryApiToForm(clin.perimetry);
-        const conclusion = mapConclusionApiToForm(clin.conclusion);
-        if (plaintes) setSectionValues(form as never, 'plaintes', plaintes);
-        if (perimetry) setSectionValues(form as never, 'perimetry', perimetry);
-        if (conclusion)
-          setSectionValues(form as never, 'conclusion', conclusion);
-        if (clin.od) {
-          const odA = mapBiomicroscopyAnteriorApiToForm(
-            clin.od.bp_sg_anterieur,
-          );
-          const odP = mapBiomicroscopyPosteriorApiToForm(
-            clin.od.bp_sg_posterieur,
-          );
-          if (odA) setSectionValues(form as never, 'od.bp_sg_anterieur', odA);
-          if (odP) setSectionValues(form as never, 'od.bp_sg_posterieur', odP);
-        }
-        if (clin.og) {
-          const ogA = mapBiomicroscopyAnteriorApiToForm(
-            clin.og.bp_sg_anterieur,
-          );
-          const ogP = mapBiomicroscopyPosteriorApiToForm(
-            clin.og.bp_sg_posterieur,
-          );
-          if (ogA) setSectionValues(form as never, 'og.bp_sg_anterieur', ogA);
-          if (ogP) setSectionValues(form as never, 'og.bp_sg_posterieur', ogP);
-        }
-      }
-    }
-  }, [examData, form]);
+        !conclusionEstAValider(examData.clinical_examen?.conclusion),
+    });
+  }, [examData]);
 
   /** Dit QUEL champ corriger, au lieu d'un refus du serveur sans contexte. */
   const { addNotification } = useNotifications();
@@ -515,164 +493,253 @@ export function useChildExamPage() {
     [],
   );
 
+  const signalerRien = useCallback(() => {
+    addNotification({
+      type: 'info',
+      title: 'Aucune modification à enregistrer',
+      message: 'Cette section est identique à ce qui est déjà enregistré.',
+    });
+  }, [addNotification]);
+
+  const relecture = useDicteeRelecturePayload();
+  const aRelire = Object.keys(relecture).length > 0;
+
+  const handleToggleSimplifiedClinicalExam = useCallback(
+    async (enabled: boolean) => {
+      changerSimplifie(enabled);
+      if (enabled) return;
+      // Immediately persist the OFF state so the backend clears the ClinicalExamen
+      const resultat = await enregistrer({
+        blocs: [],
+        forcer: true,
+        efface: BLOCS_VOLET_ALLEGE,
+        envoyer: (_, version) =>
+          saveClinical({
+            id: numericExamId,
+            version,
+            data: { simplified_clinical_exam: false },
+          }),
+      });
+      if (resultat.statut !== 'enregistre') {
+        // Rien n'a été effacé : le bouton ne doit pas dire le contraire.
+        changerSimplifie(simplifieServeurRef.current);
+        return;
+      }
+      setSectionStatus((prev) => ({
+        ...prev,
+        complementary: false,
+        conclusion: false,
+      }));
+      setActiveSection('clinical');
+    },
+    [
+      changerSimplifie,
+      enregistrer,
+      numericExamId,
+      saveClinical,
+      setActiveSection,
+    ],
+  );
+
   const handleSaveTechnical = useCallback(async () => {
-    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
-    // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
-    if (
-      !(await validerSection(
-        form,
-        ['visualAcuity', 'refraction', 'ocularTension', 'pachymetry'],
-        signalerSaisie,
-      ))
-    )
-      return;
-    const values = form.getValues();
-    saveTechnical(
-      {
-        id: numericExamId,
-        data: {
-          visual_acuity: mapVisualAcuityFormToApi(values.visualAcuity),
-          refraction: mapRefractionFormToApi(values.refraction),
-          ocular_tension: mapOcularTensionFormToApi(values.ocularTension),
-          pachymetry: mapPachymetryFormToApi(values.pachymetry),
-        },
+    const resultat = await enregistrer({
+      blocs: BLOCS_TECHNIQUES,
+      // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
+      // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
+      valider: () =>
+        validerSection(
+          form,
+          ['visualAcuity', 'refraction', 'ocularTension', 'pachymetry'],
+          signalerSaisie,
+        ),
+      envoyer: (aEnvoyer, version) => {
+        const values = form.getValues();
+        return saveTechnical({
+          id: numericExamId,
+          version,
+          data: {
+            ...(aEnvoyer.has('visualAcuity') && {
+              visual_acuity: mapVisualAcuityFormToApi(values.visualAcuity),
+            }),
+            ...(aEnvoyer.has('refraction') && {
+              refraction: mapRefractionFormToApi(values.refraction),
+            }),
+            ...(aEnvoyer.has('ocularTension') && {
+              ocular_tension: mapOcularTensionFormToApi(values.ocularTension),
+            }),
+            ...(aEnvoyer.has('pachymetry') && {
+              pachymetry: mapPachymetryFormToApi(values.pachymetry),
+            }),
+          },
+        });
       },
-      {
-        onSuccess: () => {
-          refetchExam();
-          setSectionStatus((prev) => ({ ...prev, technical: true }));
-        },
-      },
-    );
-  }, [saveTechnical, form, numericExamId, refetchExam, signalerSaisie]);
+    });
+    if (resultat.statut === 'rien') signalerRien();
+    if (resultat.statut !== 'enregistre') return;
+    setSectionStatus((prev) => ({ ...prev, technical: true }));
+  }, [
+    enregistrer,
+    saveTechnical,
+    form,
+    numericExamId,
+    signalerRien,
+    signalerSaisie,
+  ]);
 
   const handleSaveClinical = useCallback(async () => {
-    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
-    // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
-    if (
-      !(await validerSection(
-        form,
-        ['visionBinoculaire', 'clinicalCheck'],
-        signalerSaisie,
-      ))
-    )
+    // VB + reflet/FO go to the technical endpoint, the simplified flag to the clinical one.
+    const technique = await enregistrer({
+      blocs: BLOCS_CLINIQUES_ENFANT,
+      valider: () =>
+        validerSection(
+          form,
+          ['visionBinoculaire', 'clinicalCheck'],
+          signalerSaisie,
+        ),
+      envoyer: (aEnvoyer, version) => {
+        const values = form.getValues();
+        return saveTechnical({
+          id: numericExamId,
+          version,
+          data: {
+            ...(aEnvoyer.has('visionBinoculaire') && {
+              vision_binoculaire: buildVisionBinoculairePayload(
+                values.visionBinoculaire,
+              ),
+            }),
+            ...(aEnvoyer.has('clinicalCheck') && {
+              reflet_pupillaire: values.clinicalCheck.reflet_pupillaire,
+              reflet_pupillaire_detail:
+                values.clinicalCheck.reflet_pupillaire_detail,
+              fo: values.clinicalCheck.fond_oeil,
+              fo_detail: values.clinicalCheck.fo_detail,
+            }),
+          },
+        });
+      },
+    });
+    if (technique.statut === 'echec') return;
+
+    const clinique = await enregistrer({
+      blocs: [],
+      // Une ancienne API (sans version) reçoit toujours les deux appels.
+      forcer:
+        aRelire ||
+        simplifieRef.current !== simplifieServeurRef.current ||
+        (technique.statut === 'enregistre' &&
+          technique.examen.version === undefined),
+      envoyer: (_, version) =>
+        saveClinical({
+          id: numericExamId,
+          version,
+          data: { simplified_clinical_exam: simplifieRef.current },
+        }),
+    });
+    if (clinique.statut === 'echec') return;
+    if (technique.statut === 'rien' && clinique.statut === 'rien') {
+      signalerRien();
       return;
-    const values = form.getValues();
-    // Save VB + reflet/FO fields to technical endpoint, simplified flag to clinical endpoint
-    saveTechnical(
-      {
-        id: numericExamId,
-        data: {
-          vision_binoculaire: buildVisionBinoculairePayload(
-            values.visionBinoculaire,
-          ),
-          reflet_pupillaire: values.clinicalCheck.reflet_pupillaire,
-          reflet_pupillaire_detail:
-            values.clinicalCheck.reflet_pupillaire_detail,
-          fo: values.clinicalCheck.fond_oeil,
-          fo_detail: values.clinicalCheck.fo_detail,
-        },
-      },
-      {
-        onSuccess: () => {
-          saveClinical(
-            {
-              id: numericExamId,
-              data: {
-                simplified_clinical_exam: simplifiedClinicalExam,
-              },
-            },
-            {
-              onSuccess: () => {
-                refetchExam();
-                setSectionStatus((prev) => ({ ...prev, clinical: true }));
-              },
-            },
-          );
-        },
-      },
-    );
+    }
+    setSectionStatus((prev) => ({ ...prev, clinical: true }));
   }, [
+    aRelire,
+    enregistrer,
     saveTechnical,
     saveClinical,
     form,
     numericExamId,
-    simplifiedClinicalExam,
     buildVisionBinoculairePayload,
-    refetchExam,
+    signalerRien,
     signalerSaisie,
   ]);
 
   const handleSaveComplementary = useCallback(async () => {
-    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
-    // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
-    if (
-      !(await validerSection(
-        form,
-        ['plaintes', 'perimetry', 'od', 'og'],
-        signalerSaisie,
-      ))
-    )
-      return;
-    const values = form.getValues();
-    saveClinical(
-      {
-        id: numericExamId,
-        data: {
-          simplified_clinical_exam: true,
-          plaintes: mapPlaintesFormToApi(values.plaintes),
-          perimetry: mapPerimetryFormToApi(values.perimetry),
-          biomicro_ant_od: mapBiomicroscopyAnteriorFormToApi(
-            values.od.bp_sg_anterieur,
-          ),
-          biomicro_post_od: mapBiomicroscopyPosteriorFormToApi(
-            values.od.bp_sg_posterieur,
-          ),
-          biomicro_ant_og: mapBiomicroscopyAnteriorFormToApi(
-            values.og.bp_sg_anterieur,
-          ),
-          biomicro_post_og: mapBiomicroscopyPosteriorFormToApi(
-            values.og.bp_sg_posterieur,
-          ),
-        },
+    const resultat = await enregistrer({
+      blocs: BLOCS_VOLET_CLINIQUE,
+      forcer: aRelire,
+      valider: () =>
+        validerSection(
+          form,
+          ['plaintes', 'perimetry', 'od', 'og'],
+          signalerSaisie,
+        ),
+      envoyer: (aEnvoyer, version) => {
+        const values = form.getValues();
+        return saveClinical({
+          id: numericExamId,
+          version,
+          data: {
+            simplified_clinical_exam: true,
+            ...(aEnvoyer.has('plaintes') && {
+              plaintes: mapPlaintesFormToApi(values.plaintes),
+            }),
+            ...(aEnvoyer.has('perimetry') && {
+              perimetry: mapPerimetryFormToApi(values.perimetry),
+            }),
+            ...(aEnvoyer.has('od.bp_sg_anterieur') && {
+              biomicro_ant_od: mapBiomicroscopyAnteriorFormToApi(
+                values.od.bp_sg_anterieur,
+              ),
+            }),
+            ...(aEnvoyer.has('od.bp_sg_posterieur') && {
+              biomicro_post_od: mapBiomicroscopyPosteriorFormToApi(
+                values.od.bp_sg_posterieur,
+              ),
+            }),
+            ...(aEnvoyer.has('og.bp_sg_anterieur') && {
+              biomicro_ant_og: mapBiomicroscopyAnteriorFormToApi(
+                values.og.bp_sg_anterieur,
+              ),
+            }),
+            ...(aEnvoyer.has('og.bp_sg_posterieur') && {
+              biomicro_post_og: mapBiomicroscopyPosteriorFormToApi(
+                values.og.bp_sg_posterieur,
+              ),
+            }),
+          },
+        });
       },
-      {
-        onSuccess: () => {
-          refetchExam();
-          setSectionStatus((prev) => ({ ...prev, complementary: true }));
-        },
-      },
-    );
-  }, [saveClinical, form, numericExamId, refetchExam, signalerSaisie]);
+    });
+    if (resultat.statut === 'rien') signalerRien();
+    if (resultat.statut !== 'enregistre') return;
+    setSectionStatus((prev) => ({ ...prev, complementary: true }));
+  }, [
+    aRelire,
+    enregistrer,
+    saveClinical,
+    form,
+    numericExamId,
+    signalerRien,
+    signalerSaisie,
+  ]);
 
   const handleSaveConclusion = useCallback(async () => {
-    // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
-    // sans valider (Sentry GUISSAPI-17/-N, prod 17/09/2026).
-    if (!(await validerSection(form, ['conclusion'], signalerSaisie))) return;
-    const values = form.getValues();
-    saveClinical(
-      {
-        id: numericExamId,
-        data: {
-          simplified_clinical_exam: true,
-          conclusion: mapConclusionFormToApi(values.conclusion),
-        },
-      },
-      {
-        onSuccess: (resultat) => {
-          refetchExam();
-          // Une conclusion à valider n'est pas « faite » (PRE-8).
-          setSectionStatus((prev) => ({
-            ...prev,
-            conclusion: !conclusionEstAValider(
-              resultat?.clinical_examen?.conclusion,
-            ),
-          }));
-          setShowSaveDialog(false);
-        },
-      },
-    );
-  }, [saveClinical, form, numericExamId, refetchExam, signalerSaisie]);
+    const resultat = await enregistrer({
+      blocs: ['conclusion'],
+      // Un médecin valide une conclusion préparée en l'enregistrant, même sans
+      // la changer (PRE-8).
+      toujours: ['conclusion'],
+      valider: () => validerSection(form, ['conclusion'], signalerSaisie),
+      envoyer: (_, version) =>
+        saveClinical({
+          id: numericExamId,
+          version,
+          data: {
+            simplified_clinical_exam: true,
+            conclusion: mapConclusionFormToApi(form.getValues('conclusion')),
+          },
+        }),
+    });
+    if (resultat.statut !== 'enregistre') return;
+    // Une conclusion à valider n'est pas « faite » (PRE-8).
+    setSectionStatus((prev) => ({
+      ...prev,
+      conclusion: !conclusionEstAValider(
+        resultat.examen.clinical_examen?.conclusion,
+      ),
+    }));
+    setShowSaveDialog(false);
+  }, [enregistrer, saveClinical, form, numericExamId, signalerSaisie]);
 
   const isSaving = isSavingTechnical || isSavingClinical;
 
@@ -702,6 +769,7 @@ export function useChildExamPage() {
     mesuresManquantes,
     numericExamId,
     patient,
+    saisie: { ...saisie, reprendreBrouillon: reprendreBrouillonEnfant },
     sectionStatus,
     setActiveSection,
     setClinicalSubsection,
