@@ -77,6 +77,7 @@ const mockInscriptionConfirmation: InscriptionConfirmation = {
   phone_number: '+221 77 111 22 33',
   statut: 'inscrit',
   inscrit_at: '2024-06-20T10:30:00Z',
+  token_annulation: 'jeton-inscription',
 };
 
 // ─── Inscriptions ────────────────────────────────────────────────────────────
@@ -172,6 +173,10 @@ export const eventsHandlers = [
     if (!event) return new HttpResponse(null, { status: 404 });
     return HttpResponse.json(event);
   }),
+
+  http.post(`${env.API_URL}/events/public/inscription/annuler/:token/`, () =>
+    HttpResponse.json({ statut: 'annule' }),
+  ),
 
   http.post(`${env.API_URL}/events/public/:slug/inscrire/`, () =>
     HttpResponse.json(mockInscriptionConfirmation, { status: 201 }),

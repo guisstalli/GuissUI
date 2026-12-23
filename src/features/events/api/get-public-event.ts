@@ -5,7 +5,7 @@ import { api } from '@/lib/api-client';
 import type { EventPublic } from '../types/schemas';
 
 export const getPublicEvent = (slug: string): Promise<EventPublic> =>
-  api.get(`/events/public/${slug}/`);
+  api.get(`/events/public/${slug}/`, { silentErrors: true });
 
 export const usePublicEvent = (slug: string) =>
   useQuery({

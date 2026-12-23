@@ -131,6 +131,8 @@ export const InscriptionPubliqueInputSchema = z.object({
   phone_number: optionalPhoneSchema,
   date_de_naissance: z.string().min(1, 'Date de naissance requise'),
   sex: z.enum(['H', 'F', 'A'], { message: 'Sexe requis' }),
+  /** Accord explicite pour WhatsApp : jamais coché d'avance. */
+  accord_whatsapp: z.boolean().default(false),
   /** Renseigné uniquement quand l'événement est `pour_conducteurs`. */
   driver_data: DriverEssentialsSchema.optional(),
 });
@@ -162,6 +164,8 @@ export const InscriptionConfirmationSchema = z.object({
   phone_number: z.string().nullable(),
   statut: z.string(),
   inscrit_at: z.string(),
+  /** Lien d'annulation du visiteur ; absent d'une API plus ancienne. */
+  token_annulation: z.string().optional(),
 });
 
 export type InscriptionConfirmation = z.infer<
