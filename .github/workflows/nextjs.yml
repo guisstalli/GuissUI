@@ -197,7 +197,9 @@ jobs:
               owner,
               repo: 'infrastructure',
               event_type,
-              client_payload: { tag, ref, sha }
+              // image_tag : version exacte, poussee par metadata-action (sha court). L'infra la
+              // prefere a `tag` des qu'elle sait deployer chaque application separement.
+              client_payload: { tag, ref, sha, image_tag: `sha-${sha.substring(0, 7)}` }
             })
 
             console.log(`Deploy frontend declenche — ${owner}/infrastructure [${event_type}] tag: ${tag}`)
