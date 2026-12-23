@@ -16,6 +16,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { paths } from '@/config/paths';
+import { messageEchecPdf } from '@/utils/download-pdf';
 
 import { useDownloadFacturePdf } from '../api/facture-pdf';
 import type { Facture } from '../types/schemas';
@@ -36,11 +37,14 @@ export function FacturesTable({ factures }: FacturesTableProps) {
     setDownloadingId(facture.id);
     try {
       await download(facture.id, facture.numero);
-    } catch {
+    } catch (erreur) {
       useNotifications.getState().addNotification({
         type: 'error',
         title: 'Téléchargement échoué',
-        message: `Impossible de télécharger la facture ${facture.numero}.`,
+        message: messageEchecPdf(
+          erreur,
+          `Impossible de télécharger la facture ${facture.numero}.`,
+        ),
       });
     } finally {
       setDownloadingId(null);

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { DELAIS } from '@/config/delais';
 import { api } from '@/lib/api-client';
 
 import type { ReportDetail } from '../types';
@@ -16,10 +17,11 @@ export const deliverReport = ({
   channels: DeliverChannels;
   recipients?: { email?: string[]; whatsapp?: string[] };
 }): Promise<ReportDetail> =>
-  api.post(`/ai-reports/${reportId}/deliver/`, {
-    channels,
-    recipients: recipients ?? {},
-  });
+  api.post(
+    `/ai-reports/${reportId}/deliver/`,
+    { channels, recipients: recipients ?? {} },
+    { delaiMs: DELAIS.PDF_MS },
+  );
 
 export const useDeliverReport = ({
   mutationConfig,

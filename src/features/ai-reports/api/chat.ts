@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { DELAIS } from '@/config/delais';
 import { api } from '@/lib/api-client';
 
 import type { ChatResponse } from '../types';
@@ -44,6 +45,7 @@ export const postChat = ({
     return api.upload('/ai-reports/chat/', formData, {
       silentStatusCodes: [429],
       signal,
+      delaiMs: DELAIS.IA_MS,
     });
   }
 
@@ -54,7 +56,7 @@ export const postChat = ({
       filters: filters ?? {},
       ...(conversation_id !== undefined ? { conversation_id } : {}),
     },
-    { silentStatusCodes: [429], signal },
+    { silentStatusCodes: [429], signal, delaiMs: DELAIS.IA_MS },
   );
 };
 

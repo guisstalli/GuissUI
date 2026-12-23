@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { getSession } from 'next-auth/react';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { DELAIS } from '@/config/delais';
 import { env } from '@/config/env';
+import { avecDelai } from '@/lib/delai';
 import { downloadPdf } from '@/utils/download-pdf';
 
 /**
@@ -16,23 +18,26 @@ export async function getFacturePdfBlob(factureId: number): Promise<string> {
   const session = await getSession();
   const token = session?.accessToken ?? null;
 
-  const response = await fetch(
-    `${env.API_URL}/billing/factures/${factureId}/pdf/`,
-    {
-      headers: {
-        Accept: 'application/pdf',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  return avecDelai(DELAIS.PDF_MS, async (signal) => {
+    const response = await fetch(
+      `${env.API_URL}/billing/factures/${factureId}/pdf/`,
+      {
+        signal,
+        headers: {
+          Accept: 'application/pdf',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        credentials: 'include',
       },
-      credentials: 'include',
-    },
-  );
+    );
 
-  if (!response.ok) {
-    throw new Error(`Erreur chargement PDF (${response.status})`);
-  }
+    if (!response.ok) {
+      throw new Error(`Erreur chargement PDF (${response.status})`);
+    }
 
-  const blob = await response.blob();
-  return URL.createObjectURL(blob);
+    const blob = await response.blob();
+    return URL.createObjectURL(blob);
+  });
 }
 
 export const facturePdfQueryKey = (factureId: number) =>

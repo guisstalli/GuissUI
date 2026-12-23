@@ -1,28 +1,16 @@
 import { NextAuthOptions } from 'next-auth';
-import { JWT } from 'next-auth/jwt';
 import CredentialsProvider from 'next-auth/providers/credentials';
 
-import { clientEnv } from '@/config/env';
-
-const API_URL = clientEnv.API_URL;
-
-/**
- * URL utilisee par CE serveur pour joindre l'API.
- *
- * `clientEnv.API_URL` est publique (`NEXT_PUBLIC_*`) : le navigateur s'en sert
- * aussi, c'est donc l'adresse EXTERNE. Un appel serveur-a-serveur qui l'emprunte
- * ressort par Traefik, qui ajoute un saut a `X-Forwarded-For` — Django lit alors
- * l'adresse de sortie de Next.js et journalisait la passerelle Docker pour
- * CHAQUE connexion.
- *
- * En passant par le reseau interne il n'y a plus de proxy intermediaire : la
- * chaine qu'on envoie arrive intacte. On y gagne aussi un aller-retour reseau.
- *
- * Repli sur l'URL publique si la variable n'est pas posee : le comportement
- * reste alors celui d'avant, degrade mais fonctionnel — jamais une panne
- * d'authentification.
- */
-const API_URL_INTERNE = process.env.INTERNAL_API_URL || API_URL;
+import { API_URL_INTERNE, enTetesProxyInterne } from '@/config/api-interne';
+import { REGLAGES_SESSION } from '@/config/session-serveur';
+import { avecDelai } from '@/lib/delai';
+import { SERVICE_INDISPONIBLE, codeLimite } from '@/lib/erreurs-connexion';
+import {
+  decodeJwtExpMs,
+  doitRenouveler,
+  renouvelerJeton,
+} from '@/lib/session-refresh';
+import { secondesAvantReprise } from '@/utils/limite-debit';
 
 /**
  * Nombre de proxys de confiance devant CE serveur (append-mode), qui
@@ -73,94 +61,6 @@ function clientIpDepuisEnTetes(
   return headers['x-real-ip'] ?? null;
 }
 
-/**
- * En-tetes obligatoires pour tout appel serveur-a-serveur vers l'API.
- *
- * Django tourne avec `SECURE_SSL_REDIRECT=True` et
- * `SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https")`. En clair sur
- * le reseau interne, une requete dont le Host est AUTORISE recoit donc un 301
- * vers `https://<host>:8000/...`. Le client suit la redirection, tente une
- * poignee de main TLS contre Daphne — qui ne parle que HTTP — et attend
- * indefiniment : `UND_ERR_CONNECT_TIMEOUT`.
- *
- * Le piege de diagnostic : par ADRESSE IP, le Host n'est pas dans
- * ALLOWED_HOSTS, Django repond 400 AVANT d'arriver a la redirection. Ce 400
- * ressemble a une preuve que la liaison fonctionne, alors qu'il prouve
- * l'inverse — la requete n'atteint jamais le reste de la pile.
- *
- * Le trafic public ne rencontre pas ce probleme : Traefik termine le TLS et
- * pose lui-meme cet en-tete. Ici, personne ne le pose a notre place.
- */
-function enTetesProxyInterne(): Record<string, string> {
-  return { 'X-Forwarded-Proto': 'https' };
-}
-
-function decodeJwtExpMs(accessToken: string | undefined): number {
-  if (!accessToken) return Date.now() + 60 * 60 * 1000;
-  try {
-    const parts = accessToken.split('.');
-    if (parts.length < 2) return Date.now() + 60 * 60 * 1000;
-    const payload = JSON.parse(
-      Buffer.from(parts[1], 'base64url').toString('utf8'),
-    );
-    if (typeof payload.exp === 'number') {
-      return payload.exp * 1000;
-    }
-  } catch {
-    // repli 60 min
-  }
-  return Date.now() + 60 * 60 * 1000;
-}
-
-const inFlightRefreshes = new Map<string, Promise<JWT>>();
-
-async function refreshAccessToken(token: JWT): Promise<JWT> {
-  const key = token.refreshToken ?? '';
-  const existing = key ? inFlightRefreshes.get(key) : undefined;
-  if (existing) return existing;
-
-  const task = (async (): Promise<JWT> => {
-    try {
-      // Egalement serveur-a-serveur : meme raison de passer par le reseau interne.
-      const response = await fetch(`${API_URL_INTERNE}/auth/jwt/refresh/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...enTetesProxyInterne(),
-        },
-        body: JSON.stringify({ refresh: token.refreshToken }),
-      });
-
-      if (!response.ok) {
-        const text = await response.text().catch(() => '');
-        throw new Error(`HTTP ${response.status}: ${text.slice(0, 200)}`);
-      }
-
-      const data = await response.json();
-
-      return {
-        ...token,
-        accessToken: data.access,
-        // Refresh token rotation: use new refresh if provided, keep old otherwise
-        refreshToken: data.refresh ?? token.refreshToken,
-        expiresAt: decodeJwtExpMs(data.access),
-        error: undefined,
-      };
-    } catch (error) {
-      console.error('[auth] Token refresh failed:', error);
-      return {
-        ...token,
-        error: 'RefreshAccessTokenError',
-      };
-    } finally {
-      if (key) inFlightRefreshes.delete(key);
-    }
-  })();
-
-  if (key) inFlightRefreshes.set(key, task);
-  return task;
-}
-
 export const authOptions: NextAuthOptions = {
   debug: process.env.NODE_ENV === 'development',
 
@@ -178,7 +78,7 @@ export const authOptions: NextAuthOptions = {
 
         const ipClient = clientIpDepuisEnTetes(req?.headers);
 
-        const response = await fetch(`${API_URL_INTERNE}/auth/jwt/login/`, {
+        const requete: RequestInit = {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -194,13 +94,32 @@ export const authOptions: NextAuthOptions = {
             email: credentials.email,
             password: credentials.password,
           }),
+        };
+
+        const { status, attente, data } = await avecDelai(
+          REGLAGES_SESSION.DELAI_MS,
+          async (signal) => {
+            const response = await fetch(`${API_URL_INTERNE}/auth/jwt/login/`, {
+              ...requete,
+              signal,
+            });
+            return {
+              status: response.status,
+              attente: response.headers.get('Retry-After'),
+              data: response.ok ? await response.json() : null,
+            };
+          },
+        ).catch(() => {
+          throw new Error(SERVICE_INDISPONIBLE);
         });
 
-        if (!response.ok) {
-          return null;
+        // `return null` s'affiche « Identifiants incorrects » : trompeur quand
+        // l'API limite les tentatives ou ne repond pas.
+        if (status === 429) {
+          throw new Error(codeLimite(secondesAvantReprise(attente)));
         }
-
-        const data = await response.json();
+        if (status >= 500) throw new Error(SERVICE_INDISPONIBLE);
+        if (!data) return null;
 
         return {
           id: String(data.user.id),
@@ -227,15 +146,11 @@ export const authOptions: NextAuthOptions = {
         token.accessToken = user.accessToken;
         token.refreshToken = user.refreshToken;
         token.role = user.role;
-        token.expiresAt = Date.now() + 60 * 60 * 1000;
+        token.expiresAt = decodeJwtExpMs(user.accessToken);
         return token;
       }
 
-      if (Date.now() < (token.expiresAt as number) - 10_000) {
-        return token;
-      }
-
-      return refreshAccessToken(token);
+      return doitRenouveler(token) ? renouvelerJeton(token) : token;
     },
 
     async session({ session, token }) {

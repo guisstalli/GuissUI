@@ -1,11 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { api } from '@/lib/api-client';
+import { useCleEnvoi } from '@/hooks/use-cle-envoi';
+import { annoncerEchecSansReponse } from '@/lib/echec-sans-reponse';
+import { posterUneFois } from '@/lib/envoi-unique';
 
 import type { Driver, DriverCreate } from '../types/schemas';
 
-const createDriver = (data: DriverCreate): Promise<Driver> =>
-  api.post('/conducteurs/create/', data);
+/** Crée le conducteur ET sa fiche patient : même protection que `createPatient`. */
+const createDriver = (data: DriverCreate, cle: string): Promise<Driver> =>
+  posterUneFois('/conducteurs/create/', data, cle);
 
 export const useCreateDriver = ({
   mutationConfig,
@@ -13,9 +16,12 @@ export const useCreateDriver = ({
   mutationConfig?: { onSuccess?: (driver: Driver) => void };
 } = {}) => {
   const queryClient = useQueryClient();
+  const { clePour, oublier } = useCleEnvoi();
   return useMutation({
-    mutationFn: createDriver,
+    mutationFn: (data: DriverCreate) => createDriver(data, clePour(data)),
+    onError: annoncerEchecSansReponse,
     onSuccess: (driver) => {
+      oublier();
       queryClient.invalidateQueries({ queryKey: ['drivers'] });
       mutationConfig?.onSuccess?.(driver);
     },

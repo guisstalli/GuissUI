@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { DELAIS } from '@/config/delais';
 import { env } from '@/config/env';
+import { avecDelai } from '@/lib/delai';
 
 /**
  * Erreur typée du téléchargement public d'un dossier partagé.
@@ -39,27 +41,30 @@ function parseFilename(header: string | null): string {
 export async function fetchSharedDocument(
   token: string,
 ): Promise<SharedDocument> {
-  const response = await fetch(`${env.API_URL}/share/${token}/`, {
-    method: 'GET',
-    headers: { Accept: 'application/pdf, */*' },
+  return avecDelai(DELAIS.PDF_MS, async (signal) => {
+    const response = await fetch(`${env.API_URL}/share/${token}/`, {
+      signal,
+      method: 'GET',
+      headers: { Accept: 'application/pdf, */*' },
+    });
+
+    if (!response.ok) {
+      throw new SharedDocumentError(
+        response.status === 410
+          ? "Ce lien de partage a expiré ou n'est plus valide."
+          : response.status === 404
+            ? 'Lien de partage introuvable.'
+            : 'Une erreur est survenue lors du chargement du dossier.',
+        response.status,
+      );
+    }
+
+    const blob = await response.blob();
+    return {
+      blobUrl: URL.createObjectURL(blob),
+      filename: parseFilename(response.headers.get('Content-Disposition')),
+    };
   });
-
-  if (!response.ok) {
-    throw new SharedDocumentError(
-      response.status === 410
-        ? "Ce lien de partage a expiré ou n'est plus valide."
-        : response.status === 404
-          ? 'Lien de partage introuvable.'
-          : 'Une erreur est survenue lors du chargement du dossier.',
-      response.status,
-    );
-  }
-
-  const blob = await response.blob();
-  return {
-    blobUrl: URL.createObjectURL(blob),
-    filename: parseFilename(response.headers.get('Content-Disposition')),
-  };
 }
 
 export const sharedDocumentQueryKey = (token: string) =>

@@ -1,17 +1,21 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useNotifications } from '@/components/ui/notifications';
-import { api } from '@/lib/api-client';
+import { useCleEnvoi } from '@/hooks/use-cle-envoi';
+import { annoncerEchecSansReponse } from '@/lib/echec-sans-reponse';
+import { posterUneFois } from '@/lib/envoi-unique';
 import { MutationConfig } from '@/lib/react-query';
 
 import type { Patient, PatientCreate } from '../types/types';
 
 /**
- * Créer un nouveau patient
+ * Créer un nouveau patient. Renvoyer la même `cle` rend la fiche déjà créée.
  */
-export const createPatient = (data: PatientCreate): Promise<Patient> => {
-  return api.post<Patient>('/depistage/patients/create/', data);
-};
+export const createPatient = (
+  data: PatientCreate,
+  cle: string,
+): Promise<Patient> =>
+  posterUneFois<Patient>('/depistage/patients/create/', data, cle);
 
 type UseCreatePatientOptions = {
   mutationConfig?: MutationConfig<typeof createPatient>;
@@ -25,12 +29,14 @@ export const useCreatePatient = ({
 }: UseCreatePatientOptions = {}) => {
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
+  const { clePour, oublier } = useCleEnvoi();
 
   const { onSuccess, ...restConfig } = mutationConfig;
 
   return useMutation({
-    mutationFn: createPatient,
+    mutationFn: (data: PatientCreate) => createPatient(data, clePour(data)),
     onSuccess: (data, ...args) => {
+      oublier();
       queryClient.invalidateQueries({
         queryKey: ['patients'],
         exact: false,
@@ -42,13 +48,7 @@ export const useCreatePatient = ({
       });
       onSuccess?.(data, ...args);
     },
-    onError: () => {
-      addNotification({
-        type: 'error',
-        title: 'Erreur',
-        message: 'Impossible de créer le patient.',
-      });
-    },
+    onError: annoncerEchecSansReponse,
     ...restConfig,
   });
 };

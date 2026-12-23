@@ -2,7 +2,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSession } from 'next-auth/react';
 
+import { DELAIS } from '@/config/delais';
 import { env } from '@/config/env';
+import { avecDelai } from '@/lib/delai';
 
 /**
  * Le QR code est servi en PNG par un endpoint protégé JWT côté Django.
@@ -13,14 +15,17 @@ import { env } from '@/config/env';
 async function fetchQRCodeBlob(eventId: number): Promise<string> {
   const session = await getSession();
   const token = session?.accessToken;
-  const res = await fetch(`${env.API_URL}/events/${eventId}/qr-code/`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  return avecDelai(DELAIS.ECRAN_MS, async (signal) => {
+    const res = await fetch(`${env.API_URL}/events/${eventId}/qr-code/`, {
+      signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      throw new Error(`QR code unavailable (HTTP ${res.status})`);
+    }
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
   });
-  if (!res.ok) {
-    throw new Error(`QR code unavailable (HTTP ${res.status})`);
-  }
-  const blob = await res.blob();
-  return URL.createObjectURL(blob);
 }
 
 export const useEventQRCode = (eventId: number, enabled = false) =>

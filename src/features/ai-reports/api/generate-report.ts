@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { DELAIS } from '@/config/delais';
 import { api } from '@/lib/api-client';
 
 import type { GenerateReportResponse } from '../types';
@@ -31,11 +32,15 @@ export const generateReport = (
     return api.upload('/ai-reports/generate/', formData);
   }
 
-  return api.post('/ai-reports/generate/', {
-    report_type: input.report_type || undefined,
-    prompt: input.prompt || undefined,
-    filters: input.filters ?? {},
-  });
+  return api.post(
+    '/ai-reports/generate/',
+    {
+      report_type: input.report_type || undefined,
+      prompt: input.prompt || undefined,
+      filters: input.filters ?? {},
+    },
+    { delaiMs: DELAIS.IA_MS },
+  );
 };
 
 export const useGenerateReport = ({
