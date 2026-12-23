@@ -24,7 +24,8 @@ permissions:
 jobs:
   # ================================================================
   # JOB 1 : Qualite du code
-  # Lint + TypeScript + Build check
+  # Lint + TypeScript. Le build standalone ne tourne que sur les PR :
+  # sur push, c'est le build Docker (JOB 2) qui fait foi.
   # ================================================================
   lint-and-typecheck:
     runs-on: ubuntu-24.04
@@ -41,19 +42,7 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 #v7.0.0
         with:
           node-version: '22'
-
-      - name: Install yarn
-        run: npm install -g yarn
-        # npm est toujours disponible avec Node.
-        # Simple, fiable, compatible avec act et GitHub Actions.
-
-      - name: Cache yarn
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 #v6.1.0
-        with:
-          path: /.cache/yarn
-          key: yarn-${{ hashFiles('yarn.lock') }}
-          restore-keys: |
-            yarn-
+          cache: yarn
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -65,6 +54,7 @@ jobs:
         run: yarn check-types
 
       - name: Build Next.js
+        if: github.event_name == 'pull_request'
         # NEXT_PUBLIC_* bakes into the client bundle — must be present here.
         # NEXTAUTH_URL/SECRET are server-only at runtime but env.ts validates
         # them at module import time during `next build`. Provide them from
