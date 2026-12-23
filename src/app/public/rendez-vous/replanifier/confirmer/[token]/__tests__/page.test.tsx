@@ -65,20 +65,45 @@ describe('page Prendre la nouvelle heure', () => {
     expect(screen.queryByText(/doit encore/)).not.toBeInTheDocument();
   });
 
-  test('explique le refus et dit que l’ancienne heure reste', async () => {
+  test('un refus donne la raison, sans affirmer l’heure du rendez-vous', async () => {
     server.use(
       http.post(CONFIRM_URL, () =>
-        HttpResponse.json(
-          { message: 'Ce lien de confirmation a déjà été utilisé.' },
-          { status: 400 },
-        ),
+        HttpResponse.json({ message: 'Ce lien a expiré.' }, { status: 400 }),
       ),
     );
     await userEvent.click(ouvrir());
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Ce lien de confirmation a déjà été utilisé.',
+      'Ce lien a expiré.',
     );
-    expect(screen.getByText('L’heure n’a pas changé')).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeEnabled();
+    expect(screen.getByText('Ce lien n’a pas marché')).toHaveFocus();
+    expect(screen.queryByText(/ancienne heure/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/n’a pas changé/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Pour connaître l’heure de votre rendez-vous/),
+    ).toBeVisible();
+    // Réessayer un lien refusé ne sert à rien.
+    expect(
+      screen.queryByRole('button', { name: 'Réessayer' }),
+    ).not.toBeInTheDocument();
   });
+
+  test.each([
+    ['réseau coupé', () => HttpResponse.error()],
+    ['panne du serveur', () => new HttpResponse(null, { status: 502 })],
+  ])(
+    '%s : dit qu’on ne sait pas, et propose de réessayer',
+    async (_, panne) => {
+      server.use(http.post(CONFIRM_URL, panne));
+      await userEvent.click(ouvrir());
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Nous ne savons pas si l’heure a changé.',
+      );
+      expect(screen.queryByText(/ancienne heure/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Réessayez, ou appelez le centre/)).toBeVisible();
+
+      server.use(http.post(CONFIRM_URL, () => HttpResponse.json(RDV)));
+      await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+      expect(await screen.findByText('Nouvelle heure prise')).toBeVisible();
+    },
+  );
 });

@@ -6,6 +6,7 @@ import { TitreFocus } from '@/components/public/titre-focus/titre-focus';
 import { heureCourte } from '@/components/ui/affiche/affiche';
 import { paths } from '@/config/paths';
 import { CENTRE_PUBLIC } from '@/config/site-public';
+import { refusServeur } from '@/lib/refus-serveur';
 import { dateLongue, enMajuscule } from '@/utils/dates-fr';
 
 import { useConfirmReschedulePublic } from '../../api/confirm-reschedule-public';
@@ -46,6 +47,7 @@ function NouvelleHeure({ rdv }: { rdv: RendezVousConfirmation }) {
 /** Rien n'est déplacé à l'ouverture du lien : il faut appuyer sur le bouton. */
 export function ConfirmerNouvelleHeure({ token }: { token: string }) {
   const { mutate, data, isPending, error } = useConfirmReschedulePublic(token);
+  const refus = refusServeur(error);
 
   if (data) {
     return (
@@ -60,14 +62,17 @@ export function ConfirmerNouvelleHeure({ token }: { token: string }) {
         {error ? (
           <>
             <TitreFocus className="se titre-page">
-              L’heure n’a pas changé
+              {refus ? 'Ce lien n’a pas marché' : 'Pas de réponse du serveur'}
             </TitreFocus>
             <p className="alerte max-w-[620px]" role="alert">
-              {error.message}
+              {refus
+                ? refus.message
+                : 'Nous ne savons pas si l’heure a changé.'}
             </p>
             <p className="mu">
-              Votre rendez-vous garde son ancienne heure. Pour en changer,
-              appelez le centre au{' '}
+              {refus
+                ? 'Pour connaître l’heure de votre rendez-vous ou en changer, appelez le centre au'
+                : 'Réessayez, ou appelez le centre au'}{' '}
               <a href={CENTRE_PUBLIC.telephoneHref}>
                 {CENTRE_PUBLIC.telephone}
               </a>
@@ -84,19 +89,21 @@ export function ConfirmerNouvelleHeure({ token }: { token: string }) {
           </>
         )}
         <div className="actions">
-          <button
-            type="button"
-            className="bt"
-            disabled={isPending || !token}
-            onClick={() => mutate()}
-          >
-            {isPending
-              ? 'Envoi…'
-              : error
-                ? 'Réessayer'
-                : 'Prendre la nouvelle heure'}
-          </button>
-          {error ? (
+          {!refus || refus.reessayable ? (
+            <button
+              type="button"
+              className="bt"
+              disabled={isPending || !token}
+              onClick={() => mutate()}
+            >
+              {isPending
+                ? 'Envoi…'
+                : error
+                  ? 'Réessayer'
+                  : 'Prendre la nouvelle heure'}
+            </button>
+          ) : null}
+          {refus ? (
             <Link className="bt s" href={paths.rdv.publicBooking.getHref()}>
               Prendre un autre rendez-vous
             </Link>
