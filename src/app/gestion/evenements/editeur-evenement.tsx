@@ -19,6 +19,7 @@ import { paths } from '@/config/paths';
 import { useUnpublishEvent } from '@/features/events/api/publish-event';
 import { ApercuEvenement } from '@/features/events/components/apercu-evenement';
 import { ChampPhoto } from '@/features/events/components/champ-photo';
+import { RetirerEvenementDialog } from '@/features/events/components/retirer-evenement-dialog';
 import {
   type Resultat,
   useEnregistrerEvenement,
@@ -28,7 +29,11 @@ import {
   FormulaireEvenementSchema,
 } from '@/features/events/types/formulaire';
 import type { EventStaff } from '@/features/events/types/schemas';
-import { photoDe, valeursDe } from '@/features/events/utils/valeurs-formulaire';
+import {
+  photoApresEnvoi,
+  saisiDepuis,
+  valeursDe,
+} from '@/features/events/utils/valeurs-formulaire';
 import { useGardeNavigation } from '@/hooks/use-garde-navigation';
 
 const EditeurDescription = dynamic(
@@ -87,15 +92,33 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
     form.setValue(champ, valeur as never, { shouldDirty: true });
 
   const enregistrement = useEnregistrerEvenement({
-    onPhotoEnvoyee: (image) => changer('photo', photoDe(image)),
+    onPhotoEnvoyee: (image, envoyee) =>
+      changer(
+        'photo',
+        photoApresEnvoi(form.getValues('photo'), envoyee, image),
+      ),
   });
   const retrait = useUnpublishEvent();
+  const [confirmerRetrait, setConfirmerRetrait] = useState(false);
   const occupe = enregistrement.isPending || retrait.isPending;
   const estPublie = event?.publication === 'publie';
 
-  const terminer = ({ event: suivant, publicationRefusee }: Resultat) => {
+  /** Repart de ce que le serveur a gardé, sans effacer ce qui a été tapé depuis l'envoi. */
+  const reprendre = (suivant: EventStaff, envoyees: FormulaireEvenement) => {
+    const tapeDepuis = saisiDepuis(envoyees, form.getValues());
     form.reset(valeursDe(suivant));
+    Object.entries(tapeDepuis).forEach(([champ, valeur]) =>
+      changer(champ as keyof FormulaireEvenement, valeur as never),
+    );
     setEvent(suivant);
+  };
+
+  const terminer = ({
+    event: suivant,
+    envoyees,
+    publicationRefusee,
+  }: Resultat) => {
+    reprendre(suivant, envoyees);
     if (!publicationRefusee) {
       const enLigne = suivant.publication === 'publie';
       addNotification({
@@ -103,13 +126,27 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
         title: enLigne ? 'Publié sur le site' : 'Brouillon enregistré',
         message: enLigne
           ? `« ${suivant.titre} » est visible par le public.`
-          : `« ${suivant.titre} » n’est pas encore visible sur le site.`,
+          : `« ${suivant.titre} » n’est pas visible sur le site.`,
       });
     }
   };
 
+  const retirer = (publie: EventStaff) =>
+    retrait.mutate(publie.id, {
+      onSuccess: (retire) => {
+        reprendre(retire, valeursDe(publie));
+        setConfirmerRetrait(false);
+        addNotification({
+          type: 'success',
+          title: 'Retiré du site',
+          message: `« ${retire.titre} » n’est plus visible sur le site. Les inscriptions restent.`,
+        });
+      },
+    });
+
   // Le nouvel événement a maintenant une adresse : recharger la page le retrouve.
-  const nouvelId = initial ? undefined : event?.id;
+  // Changer d'adresse remonte l'écran : on attend que tout soit enregistré.
+  const nouvelId = initial || isDirty ? undefined : event?.id;
   useEffect(() => {
     if (nouvelId) router.replace(paths.events.staff.edit.getHref(nouvelId));
     // Le routeur change d'identité à chaque rendu en test.
@@ -166,12 +203,7 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
                 title={
                   isDirty ? 'Enregistrez d’abord vos modifications' : undefined
                 }
-                onClick={() =>
-                  retrait.mutate(event.id, {
-                    onSuccess: (retire) =>
-                      terminer({ event: retire, publicationRefusee: false }),
-                  })
-                }
+                onClick={() => setConfirmerRetrait(true)}
               >
                 Retirer du site
               </Button>
@@ -250,6 +282,14 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
           </div>
         </div>
       </Form>
+      {event && confirmerRetrait && (
+        <RetirerEvenementDialog
+          event={event}
+          enCours={retrait.isPending}
+          onConfirmer={() => retirer(event)}
+          onFermer={() => setConfirmerRetrait(false)}
+        />
+      )}
       <GardeNavigationDialog />
     </Shell>
   );

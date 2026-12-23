@@ -56,7 +56,6 @@ export function valeursDe(event?: EventStaff): FormulaireEvenement {
 export function versEnvoi(
   { photo: _photo, ...valeurs }: FormulaireEvenement,
   afficheId: string | null,
-  publication: EventStaff['publication'],
 ): EventCreateInput {
   return {
     ...valeurs,
@@ -64,7 +63,6 @@ export function versEnvoi(
     date_fin: valeurs.date_fin || null,
     description_html: htmlAEnregistrer(valeurs.description_html),
     affiche_id: afficheId,
-    publication,
   };
 }
 
@@ -73,3 +71,38 @@ export const photoAEnvoyer = (photo: PhotoAffiche): boolean =>
   photo.fichier !== null ||
   photo.alt !== photo.image?.alt ||
   photo.credit !== photo.image?.credit;
+
+const egaux = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/** Ce qui a changé à l'écran depuis l'envoi : l'enregistrement ne doit pas l'effacer. */
+export function saisiDepuis(
+  envoyees: FormulaireEvenement,
+  courantes: FormulaireEvenement,
+): Partial<FormulaireEvenement> {
+  return Object.fromEntries(
+    Object.entries(courantes).filter(
+      ([champ, valeur]) =>
+        !egaux(valeur, envoyees[champ as keyof FormulaireEvenement]),
+    ),
+  );
+}
+
+/**
+ * La photo à l'écran une fois l'envoi fini : l'image en ligne, avec les textes
+ * corrigés entre-temps. Une autre photo choisie entre-temps reste en place.
+ */
+export function photoApresEnvoi(
+  courante: PhotoAffiche | null,
+  envoyee: PhotoAffiche | null,
+  image: ImageEvenement,
+): PhotoAffiche | null {
+  if (!courante || courante.apercu !== envoyee?.apercu) return courante;
+  const enLigne = photoDe(image);
+  return {
+    ...enLigne,
+    alt: courante.alt === envoyee.alt ? enLigne.alt : courante.alt,
+    credit:
+      courante.credit === envoyee.credit ? enLigne.credit : courante.credit,
+  };
+}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { HttpResponse, http } from 'msw';
+import { delay, HttpResponse, http } from 'msw';
 
 import ModifierEvenementPage from '@/app/gestion/evenements/[id]/modifier/page';
 import { EditeurEvenement } from '@/app/gestion/evenements/editeur-evenement';
@@ -11,7 +11,13 @@ import {
   mockStaffEvents,
 } from '@/testing/mocks/handlers/events';
 import { server } from '@/testing/mocks/server';
-import { rtlRender, screen, userEvent, waitFor } from '@/testing/test-utils';
+import {
+  rtlRender,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from '@/testing/test-utils';
 
 const routeur = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -56,10 +62,13 @@ const evenement = (partiel: Partial<EventStaff> = {}): EventStaff => ({
   ...partiel,
 });
 
+/** État de publication connu du serveur : une modification ne le change pas. */
+let publication: EventStaff['publication'];
 let envois: { route: string; corps: Record<string, unknown> }[];
 
 beforeEach(() => {
   envois = [];
+  publication = 'publie';
   vi.clearAllMocks();
   URL.createObjectURL = vi.fn(() => 'blob:photo');
   URL.revokeObjectURL = vi.fn();
@@ -89,7 +98,7 @@ beforeEach(() => {
     http.put(`${env.API_URL}/events/:id/modifier/`, async ({ request }) => {
       const corps = (await request.json()) as Record<string, unknown>;
       envois.push({ route: 'modifier', corps });
-      return HttpResponse.json({ ...evenement(), ...corps });
+      return HttpResponse.json({ ...evenement({ publication }), ...corps });
     }),
     http.post(`${env.API_URL}/events/images/`, () => {
       envois.push({ route: 'images', corps: {} });
@@ -165,11 +174,48 @@ describe('Créer un événement', () => {
     ]);
     expect(screen.getByText('Brouillon enregistré')).toBeVisible();
   });
+
+  test('ne change pas d’adresse tant qu’une saisie est en cours', async () => {
+    server.use(
+      http.post(`${env.API_URL}/events/creer/`, async ({ request }) => {
+        const corps = (await request.json()) as Record<string, unknown>;
+        await delay(800);
+        publication = 'brouillon';
+        return HttpResponse.json(
+          { ...evenement(), ...corps, id: 99 },
+          { status: 201 },
+        );
+      }),
+    );
+    const user = rendre(<EditeurEvenement />);
+    const titre = screen.getByLabelText('Titre');
+    await user.type(titre, 'Journée');
+    await user.type(screen.getByLabelText('Date'), '2090-01-10');
+    await user.type(screen.getByLabelText('Début'), '08:00');
+    await user.type(screen.getByLabelText('Fin'), '16:00');
+    await user.click(screen.getByRole('combobox', { name: 'Site' }));
+    await user.click(
+      await screen.findByRole('option', { name: 'Mairie Thiès Nord' }),
+    );
+    await cliquer(user, 'Enregistrer le brouillon');
+    await screen.findByRole('button', { name: 'Enregistrement…' });
+    await user.type(titre, ' 2');
+
+    await screen.findByRole('button', { name: 'Publier sur le site' });
+    expect(titre).toHaveValue('Journée 2');
+    // Changer d'adresse rechargerait l'écran, et perdrait la saisie.
+    expect(routeur.replace).not.toHaveBeenCalled();
+
+    await cliquer(user, 'Enregistrer le brouillon');
+    await waitFor(() => expect(routeur.replace).toHaveBeenCalled());
+  });
 });
 
 describe('Modifier un événement', () => {
-  const brouillon = (partiel: Partial<EventStaff> = {}) =>
-    evenement({ publication: 'brouillon', ...partiel });
+  const brouillon = (partiel: Partial<EventStaff> = {}) => {
+    publication = 'brouillon';
+    return evenement({ publication, ...partiel });
+  };
 
   test('reprend l’événement, ancien texte compris', () => {
     rendre(<EditeurEvenement event={brouillon()} />);
@@ -214,7 +260,6 @@ describe('Modifier un événement', () => {
     expect(routes()).toEqual(['images', 'modifier', 'publier 1']);
     expect(envois[1].corps).toMatchObject({
       affiche_id: mockImageEvenement.id,
-      publication: 'brouillon',
       description_html: '<p>Ancien texte</p>',
     });
   });
@@ -244,22 +289,108 @@ describe('Modifier un événement', () => {
     );
   });
 
-  test('un événement publié s’enregistre sans être retiré, ou se retire', async () => {
+  test('un événement publié s’enregistre sans toucher à sa publication', async () => {
     const user = rendre(<EditeurEvenement event={evenement()} />);
     await user.type(screen.getByLabelText('Titre'), ' 2');
     await cliquer(user, 'Enregistrer');
     await waitFor(() => expect(routes()).toEqual(['modifier']));
-    expect(envois[0].corps).toMatchObject({ publication: 'publie' });
+    expect(envois[0].corps).not.toHaveProperty('publication');
+    expect(await screen.findByText('Publié sur le site')).toBeVisible();
+  });
 
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Retirer du site' }),
-      ).toBeEnabled(),
+  test('retirer du site demande confirmation, avec le nombre d’inscrits', async () => {
+    let retraits = 0;
+    server.use(
+      http.post(`${env.API_URL}/events/:id/depublier/`, () => {
+        retraits += 1;
+        return HttpResponse.json(evenement({ publication: 'brouillon' }));
+      }),
     );
+    const user = rendre(<EditeurEvenement event={evenement()} />);
     await cliquer(user, 'Retirer du site');
+
+    const fenetre = await screen.findByRole('dialog', {
+      name: 'Retirer « Dépistage Thiès » du site ?',
+    });
+    expect(
+      await within(fenetre).findByText('2 inscrits sont concernés.'),
+    ).toBeVisible();
+    expect(retraits).toBe(0);
+
+    await user.click(
+      within(fenetre).getByRole('button', { name: 'Garder sur le site' }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(retraits).toBe(0);
+
+    await cliquer(user, 'Retirer du site');
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Oui, retirer du site',
+      }),
+    );
     expect(
       await screen.findByRole('button', { name: 'Publier sur le site' }),
     ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(retraits).toBe(1);
+  });
+
+  test('ce qui est tapé pendant l’enregistrement est gardé', async () => {
+    server.use(
+      http.put(`${env.API_URL}/events/:id/modifier/`, async ({ request }) => {
+        const corps = (await request.json()) as Record<string, unknown>;
+        envois.push({ route: 'modifier', corps });
+        await delay(envois.length === 1 ? 800 : 0);
+        return HttpResponse.json({ ...evenement(), ...corps });
+      }),
+    );
+    const user = rendre(<EditeurEvenement event={evenement()} />);
+    const titre = screen.getByLabelText('Titre');
+    await user.type(titre, ' A');
+    await cliquer(user, 'Enregistrer');
+    await screen.findByRole('button', { name: 'Enregistrement…' });
+    await user.type(titre, ' B');
+
+    await screen.findByRole('button', { name: 'Enregistrer' });
+    expect(titre).toHaveValue('Dépistage Thiès A B');
+    expect(screen.getByText('Modifications non enregistrées')).toBeVisible();
+
+    await cliquer(user, 'Enregistrer');
+    expect(await screen.findByText('Publié sur le site')).toBeVisible();
+    expect(envois.map((e) => e.corps.titre)).toEqual([
+      'Dépistage Thiès A',
+      'Dépistage Thiès A B',
+    ]);
+  });
+
+  test('un texte de photo corrigé pendant l’envoi est gardé', async () => {
+    server.use(
+      http.post(`${env.API_URL}/events/images/`, async () => {
+        await delay(800);
+        return HttpResponse.json(
+          { ...mockImageEvenement, alt: 'Une file', credit: 'Awa' },
+          { status: 201 },
+        );
+      }),
+    );
+    const user = rendre(<EditeurEvenement event={brouillon()} />);
+    await user.upload(screen.getByLabelText('Fichier de la photo'), PHOTO);
+    await user.type(
+      await screen.findByLabelText('Ce que montre la photo'),
+      'Une file',
+    );
+    const auteur = screen.getByLabelText('Auteur et licence');
+    await user.type(auteur, 'Awa');
+    await cliquer(user, 'Enregistrer le brouillon');
+    await screen.findByRole('button', { name: 'Enregistrement…' });
+    await user.type(auteur, ' Ndiaye');
+
+    await screen.findByRole('button', { name: 'Publier sur le site' });
+    expect(screen.getByLabelText('Auteur et licence')).toHaveValue(
+      'Awa Ndiaye',
+    );
+    expect(screen.getByText('Modifications non enregistrées')).toBeVisible();
   });
 
   test('corrige l’auteur d’une photo sans la renvoyer', async () => {
