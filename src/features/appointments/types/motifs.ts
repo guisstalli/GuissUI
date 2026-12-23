@@ -1,46 +1,53 @@
 /**
- * Motifs de consultation proposés dans le formulaire public de prise de
- * rendez-vous. Source unique : le `<Select>` (MOTIF_GROUPS) et la validation
- * Zod (MOTIF_OPTIONS) dérivent tous deux de ces tableaux.
+ * Motifs proposés à la prise de rendez-vous publique. La `valeur` part à
+ * l'API ; le `libelle` est ce que lit le visiteur.
  */
+export type RaisonVisite = 'premiere' | 'suivi' | 'examen';
 
-/** Valeur sentinelle du choix « Autre » qui ouvre le champ libre. */
-export const MOTIF_AUTRE_VALUE = 'Autre';
-
-const MOTIF_CONSULTATIONS = [
-  'Consultation nouveau malade',
-  'Consultation ancien malade',
-] as const;
-
-const MOTIF_EXPLORATIONS = [
-  'Réfraction / correction',
-  'Champ visuel',
-  'OCT',
-  'V3M',
-  'Bilan orthoptique',
-  'Lancaster',
-  'Topographie cornéenne',
-  'Électrophysiologie',
-  'Meibographie',
-  'Tonométrie / pachymétrie',
-  'Test des couleurs',
-] as const;
-
-/** Toutes les valeurs de motif sélectionnables (hors texte libre « Autre »). */
-export const MOTIF_OPTIONS = [
-  ...MOTIF_CONSULTATIONS,
-  ...MOTIF_EXPLORATIONS,
-  MOTIF_AUTRE_VALUE,
-] as const;
-
-export type MotifOption = (typeof MOTIF_OPTIONS)[number];
-
-/** Groupes affichés dans le `<Select>` du motif (libellé `null` = sans titre). */
-export const MOTIF_GROUPS: {
-  label: string | null;
-  options: readonly string[];
+export const RAISONS_VISITE: readonly {
+  cle: RaisonVisite;
+  titre: string;
+  detail: string;
+  /** Motif envoyé ; vide quand il reste un examen à choisir. */
+  motif: string;
 }[] = [
-  { label: null, options: MOTIF_CONSULTATIONS },
-  { label: 'Explorations', options: MOTIF_EXPLORATIONS },
-  { label: null, options: [MOTIF_AUTRE_VALUE] },
+  {
+    cle: 'premiere',
+    titre: 'Première visite',
+    detail: 'Vous n’êtes jamais venu au centre.',
+    motif: 'Consultation nouveau malade',
+  },
+  {
+    cle: 'suivi',
+    titre: 'Visite de suivi',
+    detail: 'Vous êtes déjà patient du centre.',
+    motif: 'Consultation ancien malade',
+  },
+  {
+    cle: 'examen',
+    titre: 'Un examen précis',
+    detail: 'Un médecin vous l’a demandé.',
+    motif: '',
+  },
 ];
+
+/** Choix « Autre » : le motif est alors écrit par le visiteur. */
+export const EXAMEN_AUTRE = 'Autre';
+
+export const EXAMENS: readonly { valeur: string; libelle: string }[] = [
+  { valeur: 'Réfraction / correction', libelle: 'Réfraction' },
+  { valeur: 'Champ visuel', libelle: 'Champ visuel' },
+  { valeur: 'OCT', libelle: 'OCT' },
+  { valeur: 'Bilan orthoptique', libelle: 'Bilan orthoptique' },
+  { valeur: 'Topographie cornéenne', libelle: 'Topographie cornéenne' },
+  { valeur: 'Tonométrie / pachymétrie', libelle: 'Tonométrie' },
+  { valeur: 'Test des couleurs', libelle: 'Test des couleurs' },
+  { valeur: 'V3M', libelle: 'V3M' },
+  { valeur: 'Lancaster', libelle: 'Lancaster' },
+  { valeur: 'Électrophysiologie', libelle: 'Électrophysiologie' },
+  { valeur: 'Meibographie', libelle: 'Meibographie' },
+  { valeur: EXAMEN_AUTRE, libelle: 'Autre' },
+];
+
+/** Longueur acceptée par l'API pour un motif. */
+export const MOTIF_LONGUEUR_MAX = 255;

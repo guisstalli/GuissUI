@@ -5,7 +5,10 @@ import { api } from '@/lib/api-client';
 import type { Disponibilites } from '../types/schemas';
 
 export const getDisponibilites = (date: string): Promise<Disponibilites> =>
-  api.get('/rendez-vous/disponibilites/', { params: { date } });
+  api.get('/rendez-vous/disponibilites/', {
+    params: { date },
+    silentErrors: true,
+  });
 
 export const getDisponibilitesQueryOptions = (date: string) =>
   queryOptions({
