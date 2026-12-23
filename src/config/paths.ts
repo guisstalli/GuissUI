@@ -272,6 +272,16 @@ export const paths = {
     publicDetail: {
       getHref: (slug: string) => `/public/evenements/${slug}`,
     },
+    publicPast: {
+      getHref: () => '/public/evenements?passees=1',
+    },
+    publicRegister: {
+      getHref: (slug: string) => `/public/evenements/${slug}/inscription`,
+    },
+    publicRegistrationCancel: {
+      getHref: (token: string) =>
+        `/public/evenements/inscription/annuler/${token}`,
+    },
     staff: {
       list: { getHref: () => '/gestion/evenements' },
       detail: { getHref: (id: number | string) => `/gestion/evenements/${id}` },

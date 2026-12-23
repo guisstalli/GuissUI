@@ -538,3 +538,302 @@ a.affiche-lien:hover .ph img {
     #c4c4c4 38.4%
   );
 }
+
+/* Pages Journées et Rendez-vous : ce que la maquette posait en ligne. */
+.site-public {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.site-public > main {
+  flex: 1;
+  width: 100%;
+}
+.site-public > main:focus {
+  outline: none;
+}
+.site-public .evitement {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 20;
+  padding: 12px 20px;
+  background: var(--ink);
+  color: #fff;
+}
+.site-public .evitement:focus {
+  top: 12px;
+}
+.site-public .top .langue {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}
+.site-public .carre {
+  width: 44px;
+  justify-content: center;
+}
+.site-public .menu-telephone {
+  border-top: 1px solid var(--g2);
+  padding: 8px clamp(16px, 4vw, 48px) 20px;
+}
+.site-public .ft a {
+  text-decoration: none;
+}
+.site-public .ft a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.site-public .ft :focus-visible,
+.site-public .carte-noire :focus-visible {
+  outline-color: #fff;
+}
+.site-public .ln[disabled] {
+  color: var(--g5);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.site-public .page {
+  padding-top: clamp(28px, 4vw, 56px);
+}
+.site-public .page-retour {
+  padding-top: 24px;
+}
+.site-public .colonnes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px 72px;
+  align-items: flex-start;
+}
+.site-public .pile {
+  display: grid;
+  gap: 24px;
+  justify-items: start;
+  min-width: 0;
+}
+.site-public .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.site-public .titre-page {
+  font-size: clamp(34px, 3.7vw, 52px);
+}
+.site-public .fa dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.site-public .rang {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.site-public .rang svg {
+  flex: none;
+  margin-top: 1px;
+}
+.site-public .filet {
+  border-top: 2px solid var(--ink);
+  padding-top: 24px;
+}
+.site-public .cadre {
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  padding: clamp(18px, 2vw, 28px);
+  display: grid;
+  gap: 18px;
+}
+.site-public .cadre > .fa {
+  margin-top: -14px;
+}
+.site-public .cadre > .fa > div:first-child {
+  border: 0;
+}
+.site-public .champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 18px;
+}
+.site-public .in[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+.site-public .er svg {
+  flex: none;
+}
+.site-public .accord {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 16px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.site-public .accord input {
+  width: 22px;
+  height: 22px;
+  accent-color: #121212;
+  flex: none;
+  margin: 2px 0 0 4px;
+}
+.site-public .alerte {
+  border: 1px solid #b91c1c;
+  border-radius: 4px;
+  padding: 14px 18px;
+  color: #b91c1c;
+  font-weight: 600;
+  font-size: 15px;
+  white-space: pre-line;
+  width: 100%;
+}
+.site-public .numero {
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 18px 26px;
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.site-public .attente {
+  background: var(--g1);
+  border-radius: 4px;
+}
+/* prise de rendez-vous */
+.site-public .choix {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 104px;
+  padding: 16px 18px;
+  border-radius: 4px;
+  border: 1px solid var(--g3);
+  background: #fff;
+  cursor: pointer;
+}
+.site-public .choix:hover {
+  border-color: var(--ink);
+}
+.site-public .choix strong {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.site-public .choix span {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.site-public .jour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 2px;
+  border-radius: 4px;
+  border: 1px solid var(--g5);
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.site-public .jour .nom {
+  font-size: 14px;
+}
+.site-public .jour .se {
+  font-size: 44px;
+  line-height: 1;
+}
+.site-public .jour:hover {
+  border-color: var(--ink);
+  background: var(--g0);
+}
+.site-public .jour[disabled] {
+  border-color: var(--g2);
+  background: var(--g0);
+  color: var(--g5);
+  cursor: not-allowed;
+}
+.site-public .choix[aria-pressed='true'],
+.site-public .jour[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.site-public .carte-noire {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 4px;
+  padding: 28px;
+  display: grid;
+  gap: 22px;
+}
+.site-public .carte-noire .clair {
+  color: #cfcfcf;
+}
+.site-public .carte-noire .envoi {
+  min-height: 52px;
+  border-radius: 99px;
+  border: 1px solid #fff;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+}
+.site-public .carte-noire .envoi[disabled] {
+  border-color: #555;
+  background: #2a2a2a;
+  color: #bdbdbd;
+  cursor: not-allowed;
+}
+.site-public .recap {
+  flex: 0 1 380px;
+  min-width: min(100%, 300px);
+}
+@media (min-width: 901px) {
+  .site-public .recap {
+    position: sticky;
+    top: 24px;
+  }
+}
+@media (max-width: 900px) {
+  .site-public .recap {
+    flex-basis: 100%;
+  }
+  .site-public .top .menu-telephone nav {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    font-size: 17px;
+  }
+  .site-public .top .menu-telephone nav a {
+    border-bottom: 1px solid var(--g2);
+    padding: 14px 0;
+  }
+}
+@media (max-width: 520px) {
+  .site-public .jour .se {
+    font-size: 34px;
+  }
+}
+/* « Imprimer l'affiche » : l'affiche seule, sur une page. */
+@media print {
+  .site-public:has(.a-imprimer) .top,
+  .site-public:has(.a-imprimer) .ft,
+  .site-public:has(.a-imprimer) .evitement,
+  .site-public .hors-impression {
+    display: none !important;
+  }
+  .site-public .a-imprimer {
+    flex: 1 1 100%;
+  }
+  .affiche {
+    max-width: 170mm;
+    margin: 0 auto;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
