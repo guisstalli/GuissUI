@@ -13,6 +13,7 @@ import {
   type ReportProgress,
 } from '@/stores/report-progress-store';
 
+import { useSocketStatusStore } from '../stores/socket-status-store';
 import type { AppNotification } from '../types/schemas';
 
 const RECONNECT_MIN_MS = 1_000;
@@ -178,6 +179,9 @@ export function useNotificationSocket() {
 
       socket.onopen = () => {
         attemptRef.current = 0;
+        useSocketStatusStore.getState().setConnected(true);
+        // Rattrape ce qui a pu arriver pendant que la socket était coupée.
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
       };
 
       socket.onmessage = (event) => {
@@ -228,6 +232,9 @@ export function useNotificationSocket() {
 
       socket.onclose = (event) => {
         socketRef.current = null;
+        // Après démontage, une fermeture tardive ne doit pas écraser l'état
+        // de la socket qui a pris le relais.
+        if (!isCancelled) useSocketStatusStore.getState().setConnected(false);
         // Auth failure: don't reconnect (token will be refreshed elsewhere).
         if (event.code === 4001 || isCancelled) return;
 
@@ -248,6 +255,7 @@ export function useNotificationSocket() {
 
     return () => {
       isCancelled = true;
+      useSocketStatusStore.getState().setConnected(false);
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = null;
