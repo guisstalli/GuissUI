@@ -217,7 +217,7 @@ describe('destinataires', () => {
     );
 
     expect(
-      screen.getByText('Permission : gérer les journées'),
+      screen.getByText('gérer les journées', { selector: 'p' }),
     ).toBeInTheDocument();
     await userEvent.click(enregistrer());
 

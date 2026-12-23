@@ -88,7 +88,7 @@ export function libelleDestinataires(origine: Regle, regle: Regle): string {
     const choix = regle.permissions_disponibles.find(
       (p) => p.valeur === regle.permission,
     );
-    return `Permission : ${choix?.libelle ?? regle.permission}`;
+    return choix?.libelle ?? regle.permission;
   }
   const { length } = regle.personnes;
   if (length === 0) return 'Personne pour le moment';
