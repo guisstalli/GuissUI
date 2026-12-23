@@ -1,0 +1,253 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowLeft } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+
+import { AppShell as Shell } from '@/app/_shell';
+import { EventFormFields } from '@/app/gestion/evenements/event-form-fields';
+import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form/form';
+import { GardeNavigationDialog } from '@/components/ui/garde-navigation/garde-navigation-dialog';
+import { useNotifications } from '@/components/ui/notifications';
+import { Skeleton } from '@/components/ui/skeleton';
+import { paths } from '@/config/paths';
+import { useUnpublishEvent } from '@/features/events/api/publish-event';
+import { ApercuEvenement } from '@/features/events/components/apercu-evenement';
+import { ChampPhoto } from '@/features/events/components/champ-photo';
+import {
+  type Resultat,
+  useEnregistrerEvenement,
+} from '@/features/events/hooks/use-enregistrer-evenement';
+import {
+  type FormulaireEvenement,
+  FormulaireEvenementSchema,
+} from '@/features/events/types/formulaire';
+import type { EventStaff } from '@/features/events/types/schemas';
+import { photoDe, valeursDe } from '@/features/events/utils/valeurs-formulaire';
+import { useGardeNavigation } from '@/hooks/use-garde-navigation';
+
+const EditeurDescription = dynamic(
+  () => import('@/features/events/components/editeur-description'),
+  { ssr: false, loading: () => <Skeleton className="h-[560px] w-full" /> },
+);
+
+function Section({ titre, children }: { titre: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={titre}
+      className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+    >
+      <h2 className="text-base font-semibold">{titre}</h2>
+      {children}
+    </section>
+  );
+}
+
+function etatEnClair(event: EventStaff | undefined, modifie: boolean): string {
+  if (modifie) return 'Modifications non enregistrées';
+  if (!event) return 'Pas encore enregistré';
+  return event.publication === 'publie'
+    ? 'Publié sur le site'
+    : 'Brouillon enregistré';
+}
+
+const OBLIGATOIRE_POUR_PUBLIER = {
+  alt: 'Dites ce que montre la photo avant de publier.',
+  credit: 'Indiquez l’auteur et la licence avant de publier.',
+} as const;
+
+/** Page de création et de modification d'un événement. */
+export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
+  const router = useRouter();
+  const { addNotification } = useNotifications();
+  const [event, setEvent] = useState(initial);
+  const form = useForm<FormulaireEvenement>({
+    resolver: zodResolver(FormulaireEvenementSchema),
+    defaultValues: valeursDe(initial),
+  });
+  const { isDirty, errors } = form.formState;
+  const valeurs = useWatch({ control: form.control }) as FormulaireEvenement;
+  const { photo } = valeurs;
+
+  useGardeNavigation(useCallback(() => isDirty, [isDirty]));
+
+  const changer = <Champ extends keyof FormulaireEvenement>(
+    champ: Champ,
+    valeur: FormulaireEvenement[Champ],
+  ) =>
+    // Le type d'une clé générique n'est pas résolu par react-hook-form.
+    form.setValue(champ, valeur as never, { shouldDirty: true });
+
+  const enregistrement = useEnregistrerEvenement({
+    onPhotoEnvoyee: (image) => changer('photo', photoDe(image)),
+  });
+  const retrait = useUnpublishEvent();
+  const occupe = enregistrement.isPending || retrait.isPending;
+  const estPublie = event?.publication === 'publie';
+
+  const terminer = ({ event: suivant, publicationRefusee }: Resultat) => {
+    form.reset(valeursDe(suivant));
+    setEvent(suivant);
+    if (!publicationRefusee) {
+      const enLigne = suivant.publication === 'publie';
+      addNotification({
+        type: 'success',
+        title: enLigne ? 'Publié sur le site' : 'Brouillon enregistré',
+        message: enLigne
+          ? `« ${suivant.titre} » est visible par le public.`
+          : `« ${suivant.titre} » n’est pas encore visible sur le site.`,
+      });
+    }
+  };
+
+  // Le nouvel événement a maintenant une adresse : recharger la page le retrouve.
+  const nouvelId = initial ? undefined : event?.id;
+  useEffect(() => {
+    if (nouvelId) router.replace(paths.events.staff.edit.getHref(nouvelId));
+    // Le routeur change d'identité à chaque rendu en test.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nouvelId]);
+
+  const enregistrer = (publier: boolean) =>
+    form.handleSubmit((saisie) => {
+      const manquants = (['alt', 'credit'] as const).filter(
+        (champ) =>
+          (publier || estPublie) && saisie.photo && !saisie.photo[champ].trim(),
+      );
+      manquants.forEach((champ) =>
+        form.setError(`photo.${champ}`, {
+          message: OBLIGATOIRE_POUR_PUBLIER[champ],
+        }),
+      );
+      if (manquants.length) return;
+      enregistrement.mutate(
+        { event, valeurs: saisie, publier },
+        { onSuccess: terminer },
+      );
+    })();
+
+  const erreursPhoto = errors.photo as
+    | Partial<Record<'alt' | 'credit', { message?: string }>>
+    | undefined;
+
+  return (
+    <Shell title="Événements">
+      <Form {...form}>
+        <div className="grid gap-5">
+          <header className="z-10 -mx-6 -mt-6 flex flex-wrap items-center gap-3 border-b border-border bg-background px-6 py-3 sm:sticky sm:-top-6">
+            <Button variant="ghost" size="icon" asChild>
+              <Link
+                href={paths.events.staff.list.getHref()}
+                aria-label="Retour aux événements"
+              >
+                <ArrowLeft className="size-5" />
+              </Link>
+            </Button>
+            <div className="mr-auto min-w-0">
+              <h1 className="truncate text-2xl font-bold">
+                {event ? 'Modifier l’événement' : 'Nouvel événement'}
+              </h1>
+              <p role="status" className="text-sm text-muted-foreground">
+                {etatEnClair(event, isDirty)}
+              </p>
+            </div>
+            {estPublie && (
+              <Button
+                variant="outline"
+                disabled={occupe || isDirty}
+                title={
+                  isDirty ? 'Enregistrez d’abord vos modifications' : undefined
+                }
+                onClick={() =>
+                  retrait.mutate(event.id, {
+                    onSuccess: (retire) =>
+                      terminer({ event: retire, publicationRefusee: false }),
+                  })
+                }
+              >
+                Retirer du site
+              </Button>
+            )}
+            {!estPublie && (
+              <Button
+                variant="outline"
+                disabled={occupe}
+                onClick={() => void enregistrer(false)}
+              >
+                Enregistrer le brouillon
+              </Button>
+            )}
+            <Button
+              disabled={occupe}
+              onClick={() => void enregistrer(!estPublie)}
+            >
+              {enregistrement.isPending
+                ? 'Enregistrement…'
+                : estPublie
+                  ? 'Enregistrer'
+                  : 'Publier sur le site'}
+            </Button>
+          </header>
+
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="grid min-w-0 gap-5">
+              <Section titre="L’essentiel">
+                {event && (
+                  <p className="text-xs text-muted-foreground">
+                    Les patients déjà enregistrés gardent le site qu’ils ont
+                    reçu.
+                  </p>
+                )}
+                <EventFormFields form={form} />
+              </Section>
+              <Section titre="Photo de l’affiche">
+                <ChampPhoto
+                  photo={photo}
+                  cadrage={{ x: valeurs.cadrage_x, y: valeurs.cadrage_y }}
+                  erreurs={{
+                    alt: erreursPhoto?.alt?.message,
+                    credit: erreursPhoto?.credit?.message,
+                  }}
+                  onPhoto={(nouvelle) => {
+                    form.clearErrors('photo');
+                    changer('photo', nouvelle);
+                  }}
+                  onCadrage={({ x, y }) => {
+                    changer('cadrage_x', x);
+                    changer('cadrage_y', y);
+                  }}
+                />
+              </Section>
+              <Section titre="Description">
+                <EditeurDescription
+                  valeur={valeurs.description_html}
+                  onChange={(html) => changer('description_html', html)}
+                />
+              </Section>
+            </div>
+            <aside
+              aria-label="Aperçu"
+              className="mx-auto grid w-full max-w-[420px] gap-3 xl:sticky xl:top-16 xl:max-h-[calc(100vh-10rem)] xl:overflow-y-auto"
+            >
+              <h2 className="text-base font-semibold">Aperçu</h2>
+              <ApercuEvenement
+                valeurs={valeurs}
+                eventId={event?.id}
+                lien={
+                  event &&
+                  `${window.location.origin}${paths.events.publicDetail.getHref(event.slug)}`
+                }
+              />
+            </aside>
+          </div>
+        </div>
+      </Form>
+      <GardeNavigationDialog />
+    </Shell>
+  );
+}

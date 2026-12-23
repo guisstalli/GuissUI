@@ -28,13 +28,22 @@ export const useInscriptions = (
     staleTime: 15_000,
   });
 
-export const getEventStats = (eventId: number) =>
-  api.get(`/events/${eventId}/statistiques/`);
+export type EventStats = {
+  inscrits: number;
+  presents: number;
+  absents: number;
+  annules: number;
+  total: number;
+  taux_presence: number;
+};
 
-export const useEventStats = (eventId: number) =>
+export const getEventStats = (eventId: number): Promise<EventStats> =>
+  api.get<EventStats>(`/events/${eventId}/statistiques/`);
+
+export const useEventStats = (eventId: number, enabled = true) =>
   useQuery({
     queryKey: ['events', eventId, 'stats'],
     queryFn: () => getEventStats(eventId),
-    enabled: !!eventId,
+    enabled: enabled && !!eventId,
     staleTime: 15_000,
   });

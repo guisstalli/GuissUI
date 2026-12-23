@@ -286,6 +286,13 @@ export const paths = {
       list: { getHref: () => '/gestion/evenements' },
       detail: { getHref: (id: number | string) => `/gestion/evenements/${id}` },
       create: { getHref: () => '/gestion/evenements/nouveau' },
+      edit: {
+        getHref: (id: number | string) => `/gestion/evenements/${id}/modifier`,
+      },
+      inscriptions: {
+        getHref: (id: number | string) =>
+          `/gestion/evenements/${id}/inscriptions`,
+      },
     },
   },
 

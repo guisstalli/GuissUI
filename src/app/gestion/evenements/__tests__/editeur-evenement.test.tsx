@@ -1,0 +1,324 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { HttpResponse, http } from 'msw';
+
+import ModifierEvenementPage from '@/app/gestion/evenements/[id]/modifier/page';
+import { EditeurEvenement } from '@/app/gestion/evenements/editeur-evenement';
+import { env } from '@/config/env';
+import type { EventStaff } from '@/features/events/types/schemas';
+import {
+  eventsHandlers,
+  mockImageEvenement,
+  mockStaffEvents,
+} from '@/testing/mocks/handlers/events';
+import { server } from '@/testing/mocks/server';
+import { rtlRender, screen, userEvent, waitFor } from '@/testing/test-utils';
+
+const routeur = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => routeur,
+  useParams: () => ({ id: '1' }),
+}));
+vi.mock('@/app/_shell', () => ({
+  AppShell: ({ children }: { children: React.ReactNode }) => children,
+}));
+// L'éditeur a ses propres tests ; ici, un champ suffit.
+vi.mock('next/dynamic', () => ({
+  default:
+    () =>
+    ({
+      valeur,
+      onChange,
+    }: {
+      valeur: string;
+      onChange: (html: string) => void;
+    }) => (
+      <textarea
+        aria-label="Texte"
+        value={valeur}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    ),
+}));
+
+// Parcours complets au clavier : lents quand la machine est chargée.
+vi.setConfig({ testTimeout: 20_000 });
+
+const evenement = (partiel: Partial<EventStaff> = {}): EventStaff => ({
+  ...mockStaffEvents[0],
+  titre: 'Dépistage Thiès',
+  date_event: '2090-06-03',
+  date_fin: null,
+  heure_debut: '08:00:00',
+  heure_fin: '17:00:00',
+  lieu: 'Mairie',
+  site_id: 7,
+  description: 'Ancien texte',
+  ...partiel,
+});
+
+let envois: { route: string; corps: Record<string, unknown> }[];
+
+beforeEach(() => {
+  envois = [];
+  vi.clearAllMocks();
+  URL.createObjectURL = vi.fn(() => 'blob:photo');
+  URL.revokeObjectURL = vi.fn();
+  vi.stubGlobal('createImageBitmap', () =>
+    Promise.resolve({ width: 1600, height: 900, close: () => undefined }),
+  );
+  server.use(...eventsHandlers);
+  server.use(
+    http.get(`${env.API_URL}/depistage/sites/`, () =>
+      HttpResponse.json({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [
+          { id: 7, libelle: 'Mairie Thiès Nord', code: 'MTN', is_active: true },
+        ],
+      }),
+    ),
+    http.post(`${env.API_URL}/events/creer/`, async ({ request }) => {
+      const corps = (await request.json()) as Record<string, unknown>;
+      envois.push({ route: 'creer', corps });
+      return HttpResponse.json(
+        { ...evenement(), ...corps, id: 99 },
+        { status: 201 },
+      );
+    }),
+    http.put(`${env.API_URL}/events/:id/modifier/`, async ({ request }) => {
+      const corps = (await request.json()) as Record<string, unknown>;
+      envois.push({ route: 'modifier', corps });
+      return HttpResponse.json({ ...evenement(), ...corps });
+    }),
+    http.post(`${env.API_URL}/events/images/`, () => {
+      envois.push({ route: 'images', corps: {} });
+      return HttpResponse.json(mockImageEvenement, { status: 201 });
+    }),
+    http.post(`${env.API_URL}/events/:id/publier/`, ({ params }) => {
+      envois.push({ route: `publier ${String(params.id)}`, corps: {} });
+      return HttpResponse.json(evenement({ publication: 'publie' }));
+    }),
+  );
+});
+
+const rendre = (ui: React.ReactElement) => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  rtlRender(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return userEvent.setup({ pointerEventsCheck: 0 });
+};
+
+const cliquer = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(screen.getByRole('button', { name }));
+const routes = () => envois.map((e) => e.route);
+const PHOTO = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+
+describe('Créer un événement', () => {
+  test('dit ce qui manque et n’envoie rien', async () => {
+    const user = rendre(<EditeurEvenement />);
+    await cliquer(user, 'Enregistrer le brouillon');
+
+    expect(await screen.findByText('Titre requis')).toBeVisible();
+    expect(screen.getByText('Choisissez la date')).toBeVisible();
+    expect(
+      screen.getByText('Choisissez le site où se déroule l’événement.'),
+    ).toBeVisible();
+    expect(envois).toEqual([]);
+  });
+
+  test('enregistre un brouillon, puis donne sa propre adresse à la page', async () => {
+    const user = rendre(<EditeurEvenement />);
+    await user.type(screen.getByLabelText('Titre'), 'Journée');
+    await user.type(screen.getByLabelText('Date'), '2090-01-10');
+    await user.type(screen.getByLabelText('Début'), '08:00');
+    await user.type(screen.getByLabelText('Fin'), '16:00');
+    await user.click(screen.getByRole('combobox', { name: 'Site' }));
+    await user.click(
+      await screen.findByRole('option', { name: 'Mairie Thiès Nord' }),
+    );
+    // Le lieu reprend le nom du site : rien à saisir deux fois.
+    expect(screen.getByLabelText('Lieu précis')).toHaveValue(
+      'Mairie Thiès Nord',
+    );
+    await user.click(screen.getByRole('switch', { name: 'Gratuit' }));
+    await cliquer(user, 'Enregistrer le brouillon');
+
+    await waitFor(() =>
+      expect(routeur.replace).toHaveBeenCalledWith(
+        '/gestion/evenements/99/modifier',
+      ),
+    );
+    expect(envois).toEqual([
+      {
+        route: 'creer',
+        corps: expect.objectContaining({
+          titre: 'Journée',
+          site_id: 7,
+          date_fin: null,
+          gratuit: true,
+          publication: 'brouillon',
+          affiche_id: null,
+        }),
+      },
+    ]);
+    expect(screen.getByText('Brouillon enregistré')).toBeVisible();
+  });
+});
+
+describe('Modifier un événement', () => {
+  const brouillon = (partiel: Partial<EventStaff> = {}) =>
+    evenement({ publication: 'brouillon', ...partiel });
+
+  test('reprend l’événement, ancien texte compris', () => {
+    rendre(<EditeurEvenement event={brouillon()} />);
+    // HH:MM:SS servi par l'API, HH:MM attendu par le champ `time`.
+    expect(screen.getByLabelText('Début')).toHaveValue('08:00');
+    expect(screen.getByLabelText('Texte')).toHaveValue('<p>Ancien texte</p>');
+  });
+
+  test('un événement créé sans site oblige à en choisir un', async () => {
+    const user = rendre(
+      <EditeurEvenement event={brouillon({ site_id: null })} />,
+    );
+    await cliquer(user, 'Enregistrer le brouillon');
+    expect(
+      await screen.findByText('Choisissez le site où se déroule l’événement.'),
+    ).toBeVisible();
+    expect(envois).toEqual([]);
+  });
+
+  test('envoie la photo, l’événement, puis publie', async () => {
+    const user = rendre(<EditeurEvenement event={brouillon()} />);
+    await user.upload(screen.getByLabelText('Fichier de la photo'), PHOTO);
+    await screen.findByLabelText('Ce que montre la photo');
+
+    await cliquer(user, 'Publier sur le site');
+    expect(
+      await screen.findByText('Dites ce que montre la photo avant de publier.'),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Indiquez l’auteur et la licence avant de publier.'),
+    ).toBeVisible();
+    expect(envois).toEqual([]);
+
+    await user.type(
+      screen.getByLabelText('Ce que montre la photo'),
+      'Une file',
+    );
+    await user.type(screen.getByLabelText('Auteur et licence'), 'Awa');
+    await cliquer(user, 'Publier sur le site');
+
+    expect(await screen.findByText('Publié sur le site')).toBeVisible();
+    expect(routes()).toEqual(['images', 'modifier', 'publier 1']);
+    expect(envois[1].corps).toMatchObject({
+      affiche_id: mockImageEvenement.id,
+      publication: 'brouillon',
+      description_html: '<p>Ancien texte</p>',
+    });
+  });
+
+  test('changer l’auteur d’une photo déjà en ligne la renvoie', async () => {
+    server.use(
+      http.get(mockImageEvenement.url_1600, () =>
+        HttpResponse.arrayBuffer(new ArrayBuffer(4)),
+      ),
+    );
+    const user = rendre(
+      <EditeurEvenement event={brouillon({ affiche: mockImageEvenement })} />,
+    );
+    await user.type(screen.getByLabelText('Auteur et licence'), ', CC BY');
+    await cliquer(user, 'Enregistrer le brouillon');
+    await waitFor(() => expect(routes()).toEqual(['images', 'modifier']));
+  });
+
+  test('un refus de publication garde le brouillon enregistré', async () => {
+    server.use(
+      http.post(`${env.API_URL}/events/:id/publier/`, () =>
+        HttpResponse.json({ message: 'Refusé' }, { status: 400 }),
+      ),
+    );
+    const user = rendre(<EditeurEvenement event={brouillon()} />);
+    await user.type(screen.getByLabelText('Titre'), ' Nord');
+    expect(screen.getByText('Modifications non enregistrées')).toBeVisible();
+    await cliquer(user, 'Publier sur le site');
+    expect(await screen.findByText('Brouillon enregistré')).toBeVisible();
+    expect(screen.getByLabelText('Titre')).toHaveValue('Dépistage Thiès Nord');
+  });
+
+  test('refuse une photo trop petite', async () => {
+    vi.stubGlobal('createImageBitmap', () =>
+      Promise.resolve({ width: 800, height: 600, close: () => undefined }),
+    );
+    const user = rendre(<EditeurEvenement event={brouillon()} />);
+    await user.upload(screen.getByLabelText('Fichier de la photo'), PHOTO);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Photo trop petite : il faut au moins 1200 × 675 pixels.',
+    );
+  });
+
+  test('un événement publié s’enregistre sans être retiré, ou se retire', async () => {
+    const user = rendre(<EditeurEvenement event={evenement()} />);
+    await user.type(screen.getByLabelText('Titre'), ' 2');
+    await cliquer(user, 'Enregistrer');
+    await waitFor(() => expect(routes()).toEqual(['modifier']));
+    expect(envois[0].corps).toMatchObject({ publication: 'publie' });
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Retirer du site' }),
+      ).toBeEnabled(),
+    );
+    await cliquer(user, 'Retirer du site');
+    expect(
+      await screen.findByRole('button', { name: 'Publier sur le site' }),
+    ).toBeVisible();
+  });
+
+  test('prévient avant de quitter avec une saisie non enregistrée', async () => {
+    const user = rendre(<EditeurEvenement event={brouillon()} />);
+    await user.type(screen.getByLabelText('Titre'), ' Nord');
+    await user.click(
+      screen.getByRole('link', { name: 'Retour aux événements' }),
+    );
+    expect(
+      await screen.findByText('Des modifications ne sont pas enregistrées.'),
+    ).toBeVisible();
+    expect(routeur.push).not.toHaveBeenCalled();
+    await cliquer(user, 'Quitter sans enregistrer');
+    expect(routeur.push).toHaveBeenCalledWith('/gestion/evenements');
+  });
+});
+
+describe('Page de modification', () => {
+  const servir = (event: EventStaff) =>
+    server.use(
+      http.get(`${env.API_URL}/events/:id/`, () => HttpResponse.json(event)),
+    );
+
+  test('ouvre l’événement planifié', async () => {
+    servir(evenement());
+    rendre(<ModifierEvenementPage />);
+    expect(await screen.findByLabelText('Titre')).toHaveValue(
+      'Dépistage Thiès',
+    );
+  });
+
+  test('un dépistage commencé ne se modifie plus', async () => {
+    servir(evenement({ statut: 'en_cours' }));
+    rendre(<ModifierEvenementPage />);
+    expect(await screen.findByText(/ne se modifie plus/)).toBeVisible();
+  });
+
+  test('un événement absent le dit', async () => {
+    server.use(
+      http.get(
+        `${env.API_URL}/events/:id/`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+    );
+    rendre(<ModifierEvenementPage />);
+    expect(await screen.findByText('Événement introuvable')).toBeVisible();
+  });
+});

@@ -68,8 +68,7 @@ export const useGardeNavigationStore = create<GardeNavigationStore>(
       set({
         demande: {
           titre: 'Quitter sans enregistrer ?',
-          description:
-            'Des modifications de cet examen ne sont pas enregistrées.',
+          description: 'Des modifications ne sont pas enregistrées.',
           libelleConfirmer: 'Quitter sans enregistrer',
           ...textes,
           confirmer: () => {

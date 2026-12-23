@@ -541,7 +541,7 @@ function isNavItemVisible(
 const DECONNEXION_SANS_ENREGISTRER = {
   titre: 'Se déconnecter sans enregistrer ?',
   description:
-    'Des modifications de cet examen ne sont pas enregistrées. À la déconnexion, elles seront effacées de ce poste.',
+    'Des modifications ne sont pas enregistrées. À la déconnexion, elles seront effacées de ce poste.',
   libelleConfirmer: 'Se déconnecter sans enregistrer',
   efface: true,
 };
