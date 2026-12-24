@@ -37,7 +37,9 @@ export function Shell({
               (tableau, graphe) doit defiler DANS cette zone. Avec un
               debordement uniquement vertical, l'excedent horizontal remontait
               jusqu'au <body> et la barre traversait toute la fenetre. */}
-          <main className="min-w-0 flex-1 overflow-auto p-6">{children}</main>
+          <main className="min-w-0 flex-1 overflow-auto p-4 sm:p-6">
+            {children}
+          </main>
           {rightPanel}
         </div>
       </SidebarInset>

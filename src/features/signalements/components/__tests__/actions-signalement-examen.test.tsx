@@ -77,7 +77,8 @@ describe('Signalement depuis la fiche d’examen', () => {
 
     rendre();
 
-    expect(await screen.findByText(/Signalé le 15\/12\/2026/)).toBeVisible();
+    const libelle = await screen.findByText(/Signalé le/);
+    expect(libelle.parentElement).toHaveTextContent('Signalé le 15/12/2026');
   });
 
   test("un signalement d'un examen enfant de même numéro ne s'affiche pas sur l'examen adulte", async () => {

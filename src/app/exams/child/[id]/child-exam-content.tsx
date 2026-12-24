@@ -33,6 +33,10 @@ import {
   OrdonnanceFormDialog,
   type PrescriptionData,
 } from '@/features/exams/components/ordonnance-form-dialog';
+import {
+  LARGEUR_PANNEAU_EXAMEN,
+  PanneauExamenRepliable,
+} from '@/features/exams/components/panneau-examen-repliable';
 import type { SaisieExamen } from '@/features/exams/hooks/use-saisie-examen';
 import type { ConclusionApi } from '@/features/exams/types/api-schemas';
 import { type ChildExamFormValues } from '@/features/exams/types/child-exam';
@@ -144,7 +148,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
   ).length;
   const totalCount = visibleSections.length;
 
-  const isMobile = useIsMobile();
+  const estEtroit = useIsMobile(LARGEUR_PANNEAU_EXAMEN);
 
   const { mutate: downloadReport, isPending: isDownloadingReport } =
     useDownloadChildReport();
@@ -177,6 +181,37 @@ export function ChildExamContent(props: ChildExamContentProps) {
     else if (activeSection === 'complementary') handleSaveComplementary();
     else if (activeSection === 'conclusion') setShowSaveDialog(true);
   };
+
+  const panneau = (
+    <ChildExamSidebar
+      examId={examId}
+      patient={patient}
+      visibleSections={visibleSections}
+      completedCount={completedCount}
+      totalCount={totalCount}
+      activeSection={activeSection}
+      setActiveSection={setActiveSection}
+      sectionStatus={sectionStatus}
+      handleSaveSection={handleSaveSection}
+      isSaving={isSaving}
+      isComplete={isComplete}
+      isCompleting={isCompleting}
+      isUncompleting={isUncompleting}
+      setShowFinalizeDialog={setShowFinalizeDialog}
+      handleUncompleteExam={handleUncompleteExam}
+      isDownloadingReport={isDownloadingReport}
+      downloadReport={downloadReport}
+      isDownloadingConclusion={isDownloadingConclusion}
+      downloadConclusion={downloadConclusion}
+      conclusionAValider={conclusionAValider}
+      canGenerateOrdonnance={canGenerateOrdonnance}
+      medicamentOrdonnance={medicamentOrdonnance}
+      optiqueOrdonnance={optiqueOrdonnance}
+      downloadOrdonnance={downloadOrdonnance}
+      setMedicamentDialogOpen={setMedicamentDialogOpen}
+      setOptiqueDialogOpen={setOptiqueDialogOpen}
+    />
+  );
 
   return (
     <>
@@ -223,7 +258,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
             autoSaveId="guiss.exam.child.layout"
             className="flex-1"
           >
-            {!isMobile && (
+            {!estEtroit && (
               <>
                 {/* Section Navigation */}
                 <ResizablePanel
@@ -234,34 +269,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
                   maxSize={32}
                   className="min-w-0"
                 >
-                  <ChildExamSidebar
-                    examId={examId}
-                    patient={patient}
-                    visibleSections={visibleSections}
-                    completedCount={completedCount}
-                    totalCount={totalCount}
-                    activeSection={activeSection}
-                    setActiveSection={setActiveSection}
-                    sectionStatus={sectionStatus}
-                    handleSaveSection={handleSaveSection}
-                    isSaving={isSaving}
-                    isComplete={isComplete}
-                    isCompleting={isCompleting}
-                    isUncompleting={isUncompleting}
-                    setShowFinalizeDialog={setShowFinalizeDialog}
-                    handleUncompleteExam={handleUncompleteExam}
-                    isDownloadingReport={isDownloadingReport}
-                    downloadReport={downloadReport}
-                    isDownloadingConclusion={isDownloadingConclusion}
-                    downloadConclusion={downloadConclusion}
-                    conclusionAValider={conclusionAValider}
-                    canGenerateOrdonnance={canGenerateOrdonnance}
-                    medicamentOrdonnance={medicamentOrdonnance}
-                    optiqueOrdonnance={optiqueOrdonnance}
-                    downloadOrdonnance={downloadOrdonnance}
-                    setMedicamentDialogOpen={setMedicamentDialogOpen}
-                    setOptiqueDialogOpen={setOptiqueDialogOpen}
-                  />
+                  {panneau}
                 </ResizablePanel>
                 <ResizableHandle withHandle />
               </>
@@ -276,7 +284,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
               className="min-w-0"
             >
               <FormProvider {...form}>
-                <main className="size-full overflow-y-auto p-6">
+                <main className="size-full overflow-y-auto p-4 sm:p-6">
                   {/* Antécédents jamais demandés : visible à chaque ouverture du
                 dossier, jamais bloquant. L'équipe projet a retenu qu'on n'arrête
                 pas une file de cent personnes sur un champ déclaratif —
@@ -284,26 +292,32 @@ export function ChildExamContent(props: ChildExamContentProps) {
                   <div className="mb-4">
                     <BanniereAntecedents patientId={Number(patient.id)} />
                   </div>
-                  {/* Mobile section nav — hidden on md+ */}
-                  {isMobile && (
-                    <div className="mb-4 flex overflow-x-auto rounded-lg border bg-card">
-                      {visibleSections.map((section) => (
-                        <button
-                          key={section.id}
-                          type="button"
-                          onClick={() => setActiveSection(section.id)}
-                          className={cn(
-                            'flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium',
-                            activeSection === section.id
-                              ? 'border-primary text-primary'
-                              : 'border-transparent text-muted-foreground hover:text-foreground',
-                          )}
-                        >
-                          <section.icon className="size-4" aria-hidden="true" />
-                          {section.title}
-                        </button>
-                      ))}
-                    </div>
+                  {/* Écran étroit : sections, puis panneau replié */}
+                  {estEtroit && (
+                    <>
+                      <div className="mb-4 flex flex-wrap rounded-lg border bg-card">
+                        {visibleSections.map((section) => (
+                          <button
+                            key={section.id}
+                            type="button"
+                            onClick={() => setActiveSection(section.id)}
+                            className={cn(
+                              'flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium',
+                              activeSection === section.id
+                                ? 'border-primary text-primary'
+                                : 'border-transparent text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            <section.icon
+                              className="size-4"
+                              aria-hidden="true"
+                            />
+                            {section.title}
+                          </button>
+                        ))}
+                      </div>
+                      <PanneauExamenRepliable>{panneau}</PanneauExamenRepliable>
+                    </>
                   )}
 
                   {/* Examen finalisé = lecture seule tant qu'il n'est pas rouvert */}
@@ -315,8 +329,11 @@ export function ChildExamContent(props: ChildExamContentProps) {
                       />
                       <p>
                         Examen finalisé — lecture seule. Utilisez «&nbsp;Rouvrir
-                        l&apos;examen&nbsp;» dans la barre latérale pour le
-                        modifier.
+                        l&apos;examen&nbsp;»{' '}
+                        {estEtroit
+                          ? 'dans « Actions de l’examen »'
+                          : 'dans la barre latérale'}{' '}
+                        pour le modifier.
                       </p>
                     </div>
                   )}

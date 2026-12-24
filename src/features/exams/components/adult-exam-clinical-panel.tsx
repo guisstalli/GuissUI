@@ -66,7 +66,7 @@ export function AdultExamClinicalPanel({
         value={clinicalSubsection}
         onValueChange={(v) => setClinicalSubsection(v as ClinicalSubsection)}
       >
-        <TabsList className="w-full justify-start overflow-x-auto rounded-none border-b bg-transparent p-0">
+        <TabsList className="w-full justify-start rounded-none border-b bg-transparent p-0">
           <TabsTrigger
             value="plaintes"
             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"

@@ -474,7 +474,7 @@ export default function EventInscriptionsPage() {
             />
           </div>
 
-          <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-muted p-1">
+          <div className="mb-3 flex flex-wrap gap-1 rounded-xl bg-muted p-1">
             {TABS.map((tab) => (
               <button
                 type="button"

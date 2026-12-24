@@ -198,7 +198,7 @@ export default function ConducteursPage() {
       </div>
 
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Liste des conducteurs</h2>
             <p className="text-sm text-muted-foreground">
@@ -206,7 +206,7 @@ export default function ConducteursPage() {
               {totalCount !== 1 ? 's' : ''}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"

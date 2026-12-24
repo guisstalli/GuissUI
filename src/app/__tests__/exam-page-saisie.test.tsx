@@ -60,6 +60,7 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
+  vi.stubGlobal('innerWidth', 1440);
   window.sessionStorage.clear();
   window.localStorage.clear();
   vi.clearAllMocks();
@@ -99,6 +100,21 @@ const resteUneSaisie = () =>
 vi.setConfig({ testTimeout: 30_000 });
 
 describe.each(['adulte', 'enfant'] as const)('page examen %s', (type) => {
+  it('sur écran étroit, « Finaliser » reste accessible et ouvre sa confirmation', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    afficher(type);
+    const bascule = await screen.findByRole('button', {
+      name: "Actions de l'examen",
+    });
+    expect(
+      screen.queryByRole('button', { name: "Finaliser l'examen" }),
+    ).not.toBeInTheDocument();
+
+    await valider(bascule);
+    await valider(screen.getByRole('button', { name: "Finaliser l'examen" }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
   it("ouvrir l'examen ne crée aucune modification", async () => {
     afficher(type);
     await waitFor(() =>

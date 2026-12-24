@@ -268,9 +268,9 @@ export const AnalyticsFiltersBar = ({
 
   return (
     <Card className="border-border/60 mb-8 shadow-md">
-      <CardContent className="p-5">
+      <CardContent className="p-5 @container">
         {/* Header */}
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <div className="bg-primary/10 flex size-7 items-center justify-center rounded-md">
               <SlidersHorizontal className="size-3.5 text-primary" />
@@ -282,7 +282,7 @@ export const AnalyticsFiltersBar = ({
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
@@ -307,7 +307,7 @@ export const AnalyticsFiltersBar = ({
         <div className="space-y-4">
           {/* Row 1 — Périmètre */}
           <FilterSection icon={Building2} title="Périmètre">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
               {/* Sites */}
               <div>
                 <FilterLabel>Sites</FilterLabel>
@@ -369,7 +369,7 @@ export const AnalyticsFiltersBar = ({
 
           {/* Row 2 — Population & Paramètres */}
           <FilterSection icon={Filter} title="Population & Paramètres">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 @xs:grid-cols-2 @2xl:grid-cols-4">
               {/* Sexe */}
               <div>
                 <FilterLabel>Sexe</FilterLabel>
@@ -384,7 +384,7 @@ export const AnalyticsFiltersBar = ({
                     onChange({ ...draftFilters, sex });
                   }}
                 >
-                  <SelectTrigger className="h-10">
+                  <SelectTrigger className="h-10 w-full">
                     <SelectValue placeholder="Tous" />
                   </SelectTrigger>
                   <SelectContent>
@@ -412,7 +412,7 @@ export const AnalyticsFiltersBar = ({
                     })
                   }
                 >
-                  <SelectTrigger className="h-10">
+                  <SelectTrigger className="h-10 w-full">
                     <SelectValue placeholder="Toutes" />
                   </SelectTrigger>
                   <SelectContent>
@@ -437,7 +437,7 @@ export const AnalyticsFiltersBar = ({
                     })
                   }
                 >
-                  <SelectTrigger className="h-10">
+                  <SelectTrigger className="h-10 w-full">
                     <SelectValue placeholder="Tous" />
                   </SelectTrigger>
                   <SelectContent>
@@ -468,7 +468,10 @@ export const AnalyticsFiltersBar = ({
                   }
                   disabled={lockDriverOnly}
                 >
-                  <SelectTrigger className="h-10" aria-label="Conducteurs">
+                  <SelectTrigger
+                    className="h-10 w-full"
+                    aria-label="Conducteurs"
+                  >
                     <SelectValue placeholder="Hors conducteurs" />
                   </SelectTrigger>
                   <SelectContent>

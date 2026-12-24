@@ -48,7 +48,7 @@ export default function UnauthorizedPage() {
           <div className="flex flex-col gap-2">
             <Button
               variant="destructive"
-              className="w-full"
+              className="h-auto min-h-9 w-full whitespace-normal"
               onClick={handleLogout}
             >
               <LogOut className="mr-2 size-4" />

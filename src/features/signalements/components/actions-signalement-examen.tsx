@@ -53,15 +53,15 @@ export function ActionsSignalementExamen({
       {dernier && (
         <Badge variant="outline" className="gap-1.5">
           <Flag className="size-3" aria-hidden="true" />
-          Signalé le{' '}
+          <span className="sr-only sm:not-sr-only">Signalé le </span>
           {format(new Date(dernier.created), 'dd/MM/yyyy', { locale: fr })}
         </Badge>
       )}
       {peutSignaler && (
         <>
           <Button variant="outline" size="sm" onClick={() => setOuvert(true)}>
-            <Flag className="mr-1.5 size-3.5" aria-hidden="true" />
-            Signaler à…
+            <Flag className="size-3.5 sm:mr-1.5" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Signaler à…</span>
           </Button>
           <DialogueSignaler
             open={ouvert}

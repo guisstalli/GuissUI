@@ -92,7 +92,7 @@ export default function AssistantIaLayout({
               shell au lieu du seul fil de discussion. La version mobile de
               cette même liste (dans le SheetContent ci-dessous) avait déjà son
               propre scroll — l'aside desktop était le seul à en manquer. */}
-          <aside className="hidden min-h-0 w-64 shrink-0 overflow-y-auto md:flex md:flex-col">
+          <aside className="hidden min-h-0 w-64 shrink-0 overflow-y-auto lg:flex lg:flex-col">
             {asideContent}
           </aside>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -102,7 +102,7 @@ export default function AssistantIaLayout({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mb-3 self-start md:hidden"
+                  className="mb-3 self-start lg:hidden"
                 >
                   <PanelLeft className="size-4" aria-hidden />
                   Conversations

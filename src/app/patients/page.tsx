@@ -276,8 +276,8 @@ export default function PatientsPage() {
       title="Patients"
       headerActions={
         <Button size="sm" onClick={() => setShowNewPatientModal(true)}>
-          <Plus className="mr-1.5 size-4" aria-hidden="true" />
-          Nouveau patient
+          <Plus className="size-4 sm:mr-1.5" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Nouveau patient</span>
         </Button>
       }
     >

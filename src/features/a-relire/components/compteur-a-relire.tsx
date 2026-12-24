@@ -48,7 +48,7 @@ export function CompteurARelire({ enabled = true }: { enabled?: boolean }) {
             <li key={motif}>
               <Link
                 href={paths.aRelire.getHref(motif)}
-                className="rounded-md border px-2 py-1 hover:bg-accent"
+                className="inline-block rounded-md border px-2 py-1 hover:bg-accent"
               >
                 {data.libelles?.[motif] ?? LIBELLES_MOTIF[motif]}
                 <span className="ml-1.5 tabular-nums text-muted-foreground">

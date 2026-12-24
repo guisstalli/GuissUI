@@ -179,7 +179,7 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
     <Shell title="Événements">
       <Form {...form}>
         <div className="grid gap-5">
-          <header className="z-10 -mx-6 -mt-6 flex flex-wrap items-center gap-3 border-b border-border bg-background px-6 py-3 sm:sticky sm:-top-6">
+          <header className="z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3 sm:sticky sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6">
             <Button variant="ghost" size="icon" asChild>
               <Link
                 href={paths.events.staff.list.getHref()}

@@ -72,9 +72,11 @@ export const AppProvider = ({
             <QueryClientProvider client={queryClient}>
               <MotionConfig reducedMotion="user">
                 <TooltipProvider>
-                  {process.env.NODE_ENV === 'development' && (
-                    <ReactQueryDevtools />
-                  )}
+                  {/* À la demande : son bouton flottant couvre ceux de l'application. */}
+                  {process.env.NODE_ENV === 'development' &&
+                    process.env.NEXT_PUBLIC_REACT_QUERY_DEVTOOLS === '1' && (
+                      <ReactQueryDevtools />
+                    )}
                   <Notifications />
                   <NotificationSocketProvider />
                   <InternalAppGuard hoteVitrine={hoteVitrine}>

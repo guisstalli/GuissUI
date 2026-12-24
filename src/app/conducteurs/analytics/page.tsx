@@ -211,21 +211,23 @@ export default function DriverAnalyticsPage() {
         ) : isEmpty ? (
           <AnalyticsEmptyState />
         ) : (
-          <div className="space-y-8 duration-500 animate-in fade-in">
+          <div className="space-y-8 duration-500 animate-in fade-in @container">
             {reqOverview.data && (
               <AnalyticsKpiRow data={reqOverview.data.population} />
             )}
 
-            <div className="grid gap-6 md:grid-cols-12">
+            {/* Hauteur libre, largeur du conteneur : des hauteurs partagées à parts
+                égales faisaient passer une carte sur la suivante. */}
+            <div className="grid gap-6 @5xl:grid-cols-12">
               {/* Colonne gauche (8 colonnes sur Desktop) */}
-              <div className="flex flex-col space-y-6 md:col-span-8">
+              <div className="flex flex-col space-y-6 @5xl:col-span-8">
                 {reqTimeline.data && (
-                  <div className="min-h-[400px] flex-1">
+                  <div className="min-h-[400px]">
                     <TimelineChart data={reqTimeline.data.timeline} />
                   </div>
                 )}
 
-                <div className="grid min-h-[300px] flex-1 gap-6 md:grid-cols-2">
+                <div className="grid min-h-[300px] gap-6 @3xl:grid-cols-2">
                   {reqVA.data && <VisualAcuityBarChart data={reqVA.data} />}
                   {reqTension.data && (
                     <OcularTensionBarChart data={reqTension.data} />
@@ -233,14 +235,14 @@ export default function DriverAnalyticsPage() {
                 </div>
 
                 {reqSymptoms.data && (
-                  <div className="min-h-[350px] flex-1">
+                  <div className="min-h-[350px]">
                     <SymptomsGroupedBar data={reqSymptoms.data} />
                   </div>
                 )}
               </div>
 
               {/* Colonne droite (4 colonnes sur Desktop) */}
-              <div className="flex flex-col space-y-6 md:col-span-4">
+              <div className="flex flex-col space-y-6 @5xl:col-span-4">
                 {reqOverview.data && (
                   <div className="min-h-[300px]">
                     <OverviewDonutChart

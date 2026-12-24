@@ -62,8 +62,8 @@ function CustomToolbar({
   );
 
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2">
+    <div className="sticky left-0 mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -88,7 +88,7 @@ function CustomToolbar({
         >
           <ChevronRight className="size-4" />
         </Button>
-        <h2 className="ml-2 text-base font-semibold capitalize text-foreground">
+        <h2 className="text-base font-semibold text-foreground first-letter:uppercase sm:ml-2">
           {label}
         </h2>
       </div>
@@ -136,10 +136,12 @@ export function RdvCalendar({
   onSelectEvent,
 }: RdvCalendarProps) {
   return (
-    <div className="overflow-x-auto">
+    <div>
       <div
         className={cn(
-          'min-w-[600px] rounded-xl border border-border bg-card p-4',
+          'rounded-xl border border-border bg-card p-4',
+          // Seule la grille des heures défile ; la barre d'outils reste visible.
+          '[&_.rbc-calendar]:overflow-x-auto [&_.rbc-time-view]:min-w-[600px]',
           // Base react-big-calendar tweaks
           '[&_.rbc-calendar]:font-sans',
           '[&_.rbc-event]:border-0',
