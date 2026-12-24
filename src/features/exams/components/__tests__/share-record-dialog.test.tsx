@@ -70,7 +70,7 @@ describe('ShareRecordDialog — partage de dossier', () => {
 
     // Act — générer puis fermer SANS copier
     await openAndGenerate(user);
-    await user.click(screen.getByRole('button', { name: /fermer/i }));
+    await user.click(screen.getByText('Fermer', { selector: 'button' }));
 
     // Assert — l'avertissement « lien non copié » est émis
     const warned = useNotifications
@@ -97,7 +97,7 @@ describe('ShareRecordDialog — partage de dossier', () => {
     // Act — générer, copier, puis fermer
     await openAndGenerate(user);
     await user.click(screen.getByRole('button', { name: /copier le lien/i }));
-    await user.click(screen.getByRole('button', { name: /fermer/i }));
+    await user.click(screen.getByText('Fermer', { selector: 'button' }));
 
     // Assert — aucun avertissement « non copié »
     const warned = useNotifications
