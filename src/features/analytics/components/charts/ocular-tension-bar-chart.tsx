@@ -16,6 +16,7 @@ import type {
 } from '../../types/types';
 
 import { DrilldownHint } from './drilldown-hint';
+import { PetitEffectif } from './pourcentage';
 import { TensionParOeil } from './tension-par-oeil';
 import { UnitesEchantillon } from './unites-echantillon';
 
@@ -44,39 +45,43 @@ export const OcularTensionBarChart = ({
   }
 
   const { kpis } = data;
+  const { pct_to_above_21: pct21, pct_to_above_25: pct25 } = kpis;
+  const estMasque = pct21 == null || pct25 == null;
 
   const chartData: Array<{
     name: string;
     value: number;
     fill: string;
     criterion?: CohortCriterion;
-  }> = [
-    {
-      name: 'Normale (<21)',
-      value: 100 - kpis.pct_to_above_21,
-      fill: '#10b981',
-    }, // green
-    {
-      name: 'Élevée (>21)',
-      value: kpis.pct_to_above_21 - kpis.pct_to_above_25,
-      fill: '#f59e0b',
-      criterion: {
-        type: 'tension',
-        value: 'hypertonie_legere',
-        label: 'Tension oculaire > 21 mmHg (Hypertonie légère)',
-      },
-    }, // amber
-    {
-      name: 'Très élevée (>25)',
-      value: kpis.pct_to_above_25,
-      fill: '#ef4444',
-      criterion: {
-        type: 'tension',
-        value: 'hypertonie_moderee',
-        label: 'Tension oculaire > 25 mmHg (Hypertonie modérée)',
-      },
-    }, // red
-  ];
+  }> = estMasque
+    ? []
+    : [
+        {
+          name: 'Normale (<21)',
+          value: 100 - pct21,
+          fill: '#10b981',
+        }, // green
+        {
+          name: 'Élevée (>21)',
+          value: pct21 - pct25,
+          fill: '#f59e0b',
+          criterion: {
+            type: 'tension',
+            value: 'hypertonie_legere',
+            label: 'Tension oculaire > 21 mmHg (Hypertonie légère)',
+          },
+        }, // amber
+        {
+          name: 'Très élevée (>25)',
+          value: pct25,
+          fill: '#ef4444',
+          criterion: {
+            type: 'tension',
+            value: 'hypertonie_moderee',
+            label: 'Tension oculaire > 25 mmHg (Hypertonie modérée)',
+          },
+        }, // red
+      ];
 
   const handleBarClick = (entry: {
     payload?: { criterion?: CohortCriterion };
@@ -106,38 +111,44 @@ export const OcularTensionBarChart = ({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[250px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={chartData}
-              margin={{ top: 20, right: 0, left: -20, bottom: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis
-                dataKey="name"
-                fontSize={11}
-                interval={0}
-                tickMargin={10}
-              />
-              <YAxis type="number" unit="%" domain={[0, 100]} fontSize={11} />
-              <Tooltip
-                formatter={(value: any) => [
-                  `${Number(value).toFixed(1)}%`,
-                  'Proportion',
-                ]}
-                contentStyle={{ borderRadius: '8px' }}
-              />
-              <Bar
-                dataKey="value"
-                radius={[4, 4, 0, 0]}
-                barSize={40}
-                onClick={onSegmentClick ? handleBarClick : undefined}
-                cursor={onSegmentClick ? 'pointer' : undefined}
-                activeBar={onSegmentClick ? { fillOpacity: 0.8 } : undefined}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        {estMasque ? (
+          <div className="flex h-[250px] items-center justify-center">
+            <PetitEffectif minSample={kpis.min_sample} />
+          </div>
+        ) : (
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData}
+                margin={{ top: 20, right: 0, left: -20, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis
+                  dataKey="name"
+                  fontSize={11}
+                  interval={0}
+                  tickMargin={10}
+                />
+                <YAxis type="number" unit="%" domain={[0, 100]} fontSize={11} />
+                <Tooltip
+                  formatter={(value: any) => [
+                    `${Number(value).toFixed(1)}%`,
+                    'Proportion',
+                  ]}
+                  contentStyle={{ borderRadius: '8px' }}
+                />
+                <Bar
+                  dataKey="value"
+                  radius={[4, 4, 0, 0]}
+                  barSize={40}
+                  onClick={onSegmentClick ? handleBarClick : undefined}
+                  cursor={onSegmentClick ? 'pointer' : undefined}
+                  activeBar={onSegmentClick ? { fillOpacity: 0.8 } : undefined}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
         <div className="mt-4 flex items-center justify-between border-t pt-4 text-sm">
           <span className="text-muted-foreground">Moyenne Globale TO</span>
           <span className="text-lg font-bold">
@@ -146,8 +157,8 @@ export const OcularTensionBarChart = ({
         </div>
         {kpis.count_to_above_21 != null && (
           <p className="mt-1 text-xs text-muted-foreground">
-            &gt; 21 mmHg : {kpis.pct_to_above_21} % ({kpis.count_to_above_21}{' '}
-            yeux sur {kpis.sample_size})
+            &gt; 21 mmHg : {pct21 != null && `${pct21} % `}(
+            {kpis.count_to_above_21} yeux sur {kpis.sample_size})
           </p>
         )}
         {data.by_eye && <TensionParOeil byEye={data.by_eye} />}

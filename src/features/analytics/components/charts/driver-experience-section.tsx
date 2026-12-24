@@ -15,6 +15,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 import type { AnalyticsDriverExperience } from '../../types/types';
 
+import { Pourcentage } from './pourcentage';
+
 const ETAT_COLORS: Record<string, string> = {
   ACTIF: '#22c55e',
   INACTIF: '#f59e0b',
@@ -162,7 +164,9 @@ export const DriverExperienceSection = ({
               <div className="rounded-lg border p-2">
                 <p className="text-muted-foreground">Avec accident</p>
                 <p className="text-base font-bold">
-                  {data.accidents.drivers_with_accident_pct.toFixed(1)} %
+                  <Pourcentage
+                    valeur={data.accidents.drivers_with_accident_pct}
+                  />
                 </p>
               </div>
             </div>

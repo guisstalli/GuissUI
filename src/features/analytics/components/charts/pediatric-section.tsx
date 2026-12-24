@@ -4,7 +4,36 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 import type { AnalyticsPediatric } from '../../types/types';
 
+import { PetitEffectif, Pourcentage } from './pourcentage';
+
 const COLORS = ['#22c55e', '#ef4444', '#f59e0b', '#8b5cf6'];
+
+type CoverTestProps = {
+  resultat: AnalyticsPediatric['cover_test_vl'];
+};
+
+const CoverTest = ({ resultat }: CoverTestProps) => {
+  const lignes = [
+    { label: 'Orthotropie', val: resultat.orthotropie_pct },
+    { label: 'Tropie', val: resultat.tropie_pct },
+    { label: 'Phorie', val: resultat.phorie_pct },
+  ];
+  if (lignes.every(({ val }) => val == null)) {
+    return <PetitEffectif minSample={resultat.min_sample} />;
+  }
+  return (
+    <>
+      {lignes.map(({ label, val }) => (
+        <div key={label} className="flex justify-between text-xs">
+          <span className="text-muted-foreground">{label}</span>
+          <span className="font-medium">
+            <Pourcentage valeur={val} minSample={resultat.min_sample} />
+          </span>
+        </div>
+      ))}
+    </>
+  );
+};
 
 type PediatricSectionProps = {
   data: AnalyticsPediatric;
@@ -44,7 +73,10 @@ export const PediatricSection = ({ data }: PediatricSectionProps) => {
       value: data.alignment.exotropie_pct,
       color: COLORS[2],
     },
-  ].filter((s) => s.value > 0);
+  ].filter(
+    (s): s is typeof s & { value: number } => s.value != null && s.value > 0,
+  );
+  const alignementMasque = data.alignment.orthotropie_pct == null;
 
   return (
     <Card className="col-span-full">
@@ -65,6 +97,7 @@ export const PediatricSection = ({ data }: PediatricSectionProps) => {
             <h4 className="mb-3 text-xs font-semibold uppercase text-muted-foreground">
               Alignement oculaire (Hirschberg)
             </h4>
+            {alignementMasque && <PetitEffectif minSample={data.min_sample} />}
             <div className="h-[140px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -113,13 +146,19 @@ export const PediatricSection = ({ data }: PediatricSectionProps) => {
               <div className="flex items-center justify-between rounded-lg border p-3">
                 <span className="text-muted-foreground">Testés</span>
                 <span className="text-lg font-bold">
-                  {data.stereopsis_lang_ii.tested_pct.toFixed(1)} %
+                  <Pourcentage
+                    valeur={data.stereopsis_lang_ii.tested_pct}
+                    minSample={data.min_sample}
+                  />
                 </span>
               </div>
               <div className="flex items-center justify-between rounded-lg border p-3">
                 <span className="text-muted-foreground">Succès</span>
                 <span className="text-lg font-bold text-green-600">
-                  {data.stereopsis_lang_ii.success_pct.toFixed(1)} %
+                  <Pourcentage
+                    valeur={data.stereopsis_lang_ii.success_pct}
+                    minSample={data.min_sample}
+                  />
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
@@ -139,37 +178,13 @@ export const PediatricSection = ({ data }: PediatricSectionProps) => {
                 <p className="mb-2 font-medium text-foreground">
                   Vision de loin (VL)
                 </p>
-                {[
-                  {
-                    label: 'Orthotropie',
-                    val: data.cover_test_vl.orthotropie_pct,
-                  },
-                  { label: 'Tropie', val: data.cover_test_vl.tropie_pct },
-                  { label: 'Phorie', val: data.cover_test_vl.phorie_pct },
-                ].map(({ label, val }) => (
-                  <div key={label} className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">{label}</span>
-                    <span className="font-medium">{val.toFixed(1)} %</span>
-                  </div>
-                ))}
+                <CoverTest resultat={data.cover_test_vl} />
               </div>
               <div>
                 <p className="mb-2 font-medium text-foreground">
                   Vision de près (VP)
                 </p>
-                {[
-                  {
-                    label: 'Orthotropie',
-                    val: data.cover_test_vp.orthotropie_pct,
-                  },
-                  { label: 'Tropie', val: data.cover_test_vp.tropie_pct },
-                  { label: 'Phorie', val: data.cover_test_vp.phorie_pct },
-                ].map(({ label, val }) => (
-                  <div key={label} className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">{label}</span>
-                    <span className="font-medium">{val.toFixed(1)} %</span>
-                  </div>
-                ))}
+                <CoverTest resultat={data.cover_test_vp} />
               </div>
             </div>
           </div>

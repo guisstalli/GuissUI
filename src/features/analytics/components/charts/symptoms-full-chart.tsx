@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AnalyticsSymptomsFull, CohortCriterion } from '../../types/types';
 
 import { DrilldownHint } from './drilldown-hint';
+import { PetitEffectif, Pourcentage } from './pourcentage';
 
 const SYMPTOM_LABELS: Record<string, string> = {
   BAV: 'BAV',
@@ -48,6 +49,34 @@ type SymptomsFullChartProps = {
   data: AnalyticsSymptomsFull;
   onSegmentClick?: (criterion: CohortCriterion) => void;
 };
+
+type RepartitionDetailProps = {
+  sampleSize: number;
+  minSample?: number;
+  lignes: { label: string; val: number | null }[];
+};
+
+const RepartitionDetail = ({
+  sampleSize,
+  minSample,
+  lignes,
+}: RepartitionDetailProps) => (
+  <div className="space-y-2 text-sm">
+    {lignes.every(({ val }) => val == null) ? (
+      <PetitEffectif minSample={minSample} />
+    ) : (
+      lignes.map(({ label, val }) => (
+        <div key={label} className="flex justify-between">
+          <span className="text-muted-foreground">{label}</span>
+          <span className="font-medium">
+            <Pourcentage valeur={val} minSample={minSample} />
+          </span>
+        </div>
+      ))
+    )}
+    <p className="text-xs text-muted-foreground">n = {sampleSize}</p>
+  </div>
+);
 
 export const SymptomsFullChart = ({
   data,
@@ -158,23 +187,20 @@ export const SymptomsFullChart = ({
                 Diplopie
               </h4>
               {data.diplopie_detail.sample_size > 0 ? (
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Monoculaire</span>
-                    <span className="font-medium">
-                      {data.diplopie_detail.monoculaire_pct.toFixed(1)} %
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Binoculaire</span>
-                    <span className="font-medium">
-                      {data.diplopie_detail.binoculaire_pct.toFixed(1)} %
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    n = {data.diplopie_detail.sample_size}
-                  </p>
-                </div>
+                <RepartitionDetail
+                  sampleSize={data.diplopie_detail.sample_size}
+                  minSample={data.diplopie_detail.min_sample}
+                  lignes={[
+                    {
+                      label: 'Monoculaire',
+                      val: data.diplopie_detail.monoculaire_pct,
+                    },
+                    {
+                      label: 'Binoculaire',
+                      val: data.diplopie_detail.binoculaire_pct,
+                    },
+                  ]}
+                />
               ) : (
                 <p className="text-sm text-muted-foreground">
                   Aucune diplopie.
@@ -187,8 +213,10 @@ export const SymptomsFullChart = ({
                 Strabisme
               </h4>
               {data.strabisme_detail.sample_size > 0 ? (
-                <div className="space-y-2 text-sm">
-                  {[
+                <RepartitionDetail
+                  sampleSize={data.strabisme_detail.sample_size}
+                  minSample={data.strabisme_detail.min_sample}
+                  lignes={[
                     {
                       label: 'Convergent',
                       val: data.strabisme_detail.convergent_pct,
@@ -200,16 +228,8 @@ export const SymptomsFullChart = ({
                     { label: 'OD', val: data.strabisme_detail.od_pct },
                     { label: 'OG', val: data.strabisme_detail.og_pct },
                     { label: 'ODG', val: data.strabisme_detail.odg_pct },
-                  ].map(({ label, val }) => (
-                    <div key={label} className="flex justify-between">
-                      <span className="text-muted-foreground">{label}</span>
-                      <span className="font-medium">{val.toFixed(1)} %</span>
-                    </div>
-                  ))}
-                  <p className="text-xs text-muted-foreground">
-                    n = {data.strabisme_detail.sample_size}
-                  </p>
-                </div>
+                  ]}
+                />
               ) : (
                 <p className="text-sm text-muted-foreground">
                   Aucun strabisme.
@@ -222,7 +242,10 @@ export const SymptomsFullChart = ({
                 Sans symptôme
               </span>
               <span className="text-lg font-bold">
-                {data.no_symptom_pct.toFixed(1)} %
+                <Pourcentage
+                  valeur={data.no_symptom_pct}
+                  minSample={data.min_sample}
+                />
               </span>
             </div>
           </div>

@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AnalyticsRiskFactors } from '../../types/types';
 
 import { AntecedentsCouverture } from './antecedents-couverture';
+import { Pourcentage } from './pourcentage';
 
 type RiskFactorsSectionProps = {
   data: AnalyticsRiskFactors;
@@ -38,13 +39,13 @@ export const RiskFactorsSection = ({ data }: RiskFactorsSectionProps) => {
     { name: 'GPAO', pct: data.family_history.gpao_pct },
     { name: 'Cécité', pct: data.family_history.cecite_pct },
     { name: 'Autre', pct: data.family_history.other_pct },
-  ].filter((d) => d.pct > 0);
+  ].filter((d) => d.pct != null && d.pct > 0);
 
   const addictionData = [
     { name: 'Tabagisme', pct: data.addiction.type_distribution.TABAGISME_pct },
     { name: 'Alcool', pct: data.addiction.type_distribution.ALCOOL_pct },
     { name: 'Autres', pct: data.addiction.type_distribution.AUTRES_pct },
-  ].filter((d) => d.pct > 0);
+  ].filter((d) => d.pct != null && d.pct > 0);
 
   const topOphthalmic = data.medical_antecedents.top_ophthalmic.slice(0, 5);
 
@@ -89,12 +90,14 @@ export const RiskFactorsSection = ({ data }: RiskFactorsSectionProps) => {
               <div key={label} className="space-y-1">
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">{label}</span>
-                  <span className="font-medium">{pct.toFixed(1)} %</span>
+                  <span className="font-medium">
+                    <Pourcentage valeur={pct} minSample={data.min_sample} />
+                  </span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-muted">
                   <div
                     className="h-1.5 rounded-full bg-primary"
-                    style={{ width: `${Math.min(pct, 100)}%` }}
+                    style={{ width: `${Math.min(pct ?? 0, 100)}%` }}
                   />
                 </div>
               </div>

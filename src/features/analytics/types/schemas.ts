@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+// Sous l'effectif minimal (réglage du serveur), l'API remplace les pourcentages
+// d'un bloc par `null` et y joint `min_sample` : `null` veut dire « masqué », pas 0.
+const PourcentageSchema = z.number().nullable();
+const MinSampleSchema = z.number().optional();
+
 export const ANALYTICS_SCOPE_VALUES = [
   'population',
   'patient',
@@ -123,11 +128,12 @@ export const AnalyticsGlaucomaSchema = z.object({
   filters: AnalyticsFiltersSchema,
   kpis: z.object({
     cd_mean: z.number().nullable(),
-    pct_cd_above_03: z.number(),
-    pct_cd_above_06: z.number(),
+    pct_cd_above_03: PourcentageSchema,
+    pct_cd_above_06: PourcentageSchema,
     glaucoma_suspect_count: z.number(),
     glaucoma_high_risk_count: z.number(),
     sample_size: z.number(),
+    min_sample: MinSampleSchema,
   }),
   scatter_to_cd: z.array(AnalyticsGlaucomaItemSchema),
 });
@@ -139,11 +145,11 @@ const _AcuitySummarySchema = z.object({
   av_zero_count: z.number().optional(),
   av_zero_excluded: z.number().optional(),
   count_av_less_than_10: z.number().optional(),
-  pct_av_less_than_10: z.number(),
+  pct_av_less_than_10: PourcentageSchema,
   count_av_less_than_5: z.number().optional(),
-  pct_av_less_than_5: z.number(),
+  pct_av_less_than_5: PourcentageSchema,
   count_av_less_than_3: z.number().optional(),
-  pct_av_less_than_3: z.number(),
+  pct_av_less_than_3: PourcentageSchema,
 });
 
 export const AnalyticsVisualAcuitySchema = z.object({
@@ -157,13 +163,14 @@ export const AnalyticsVisualAcuitySchema = z.object({
     av_logmar_decimal: z.number().nullable().optional(),
     av_zero_count: z.number().optional(),
     av_zero_excluded: z.number().optional(),
-    pct_av_less_than_10: z.number(),
-    pct_av_less_than_5: z.number(),
-    pct_av_less_than_3: z.number(),
+    pct_av_less_than_10: PourcentageSchema,
+    pct_av_less_than_5: PourcentageSchema,
+    pct_av_less_than_3: PourcentageSchema,
     count_av_less_than_10: z.number().optional(),
     count_av_less_than_5: z.number().optional(),
     count_av_less_than_3: z.number().optional(),
     sample_size: z.number(),
+    min_sample: MinSampleSchema,
     patients_count: z.number().optional(),
   }),
   // Second indicateur (C19) : sans correction, meilleur œil, une valeur par examen.
@@ -174,9 +181,9 @@ export const AnalyticsRefractionSchema = z.object({
   filters: AnalyticsFiltersSchema,
   kpis: z.object({
     eqs_mean: z.number().nullable(),
-    pct_myope: z.number(),
-    pct_hypermetrope: z.number(),
-    pct_normal: z.number(),
+    pct_myope: PourcentageSchema,
+    pct_hypermetrope: PourcentageSchema,
+    pct_normal: PourcentageSchema,
     myope_count: z.number().optional(),
     hypermetrope_count: z.number().optional(),
     normal_count: z.number().optional(),
@@ -191,6 +198,7 @@ export const AnalyticsRefractionSchema = z.object({
     astigmatism_eyes_n: z.number().optional(),
     astigmatism_eyes_evaluable: z.number().optional(),
     sample_size: z.number(),
+    min_sample: MinSampleSchema,
     patients_count: z.number().optional(),
   }),
   severity: z
@@ -213,11 +221,12 @@ export const AnalyticsOcularTensionSchema = z.object({
   filters: AnalyticsFiltersSchema,
   kpis: z.object({
     to_mean: z.number().nullable(),
-    pct_to_above_21: z.number(),
-    pct_to_above_25: z.number(),
+    pct_to_above_21: PourcentageSchema,
+    pct_to_above_25: PourcentageSchema,
     count_to_above_21: z.number().optional(),
     count_to_above_25: z.number().optional(),
     sample_size: z.number(),
+    min_sample: MinSampleSchema,
     patients_count: z.number().optional(),
   }),
   by_eye: z
@@ -225,7 +234,7 @@ export const AnalyticsOcularTensionSchema = z.object({
       z.object({
         to_mean: z.number().nullable(),
         count_to_above_21: z.number(),
-        pct_to_above_21: z.number(),
+        pct_to_above_21: PourcentageSchema,
         sample_size: z.number(),
       }),
     )
@@ -237,6 +246,7 @@ export const AnalyticsPachymetrySchema = z.object({
   kpis: z.object({
     pachymetry_mean: z.number().nullable(),
     sample_size: z.number(),
+    min_sample: MinSampleSchema,
   }),
 });
 
@@ -264,41 +274,42 @@ const _NamedCountSchema = z.object({ name: z.string(), count: z.number() });
 export const AnalyticsRiskFactorsSchema = z.object({
   filters: AnalyticsFiltersSchema,
   sample_size: z.number(),
+  min_sample: MinSampleSchema,
   // Couverture (C16) : les % portent sur les fiches renseignées.
   coverage: z
     .object({
       patients_examined: z.number(),
       with_record: z.number(),
       not_recorded: z.number(),
-      coverage_pct: z.number(),
+      coverage_pct: PourcentageSchema,
     })
     .optional(),
   screen_usage: z.object({
-    uses_screen_pct: z.number(),
+    uses_screen_pct: PourcentageSchema,
     mean_hours_per_day: z.number().nullable(),
     screen_users_count: z.number(),
   }),
   family_history: z.object({
-    has_familial_pct: z.number(),
-    cecite_pct: z.number(),
-    gpao_pct: z.number(),
-    other_pct: z.number(),
+    has_familial_pct: PourcentageSchema,
+    cecite_pct: PourcentageSchema,
+    gpao_pct: PourcentageSchema,
+    other_pct: PourcentageSchema,
     other_categories: z
       .array(z.object({ name: z.string(), count: z.number(), pct: z.number() }))
       .optional(),
   }),
   medical_antecedents: z.object({
-    has_medical_pct: z.number(),
-    has_ophthalmic_pct: z.number(),
+    has_medical_pct: PourcentageSchema,
+    has_ophthalmic_pct: PourcentageSchema,
     top_ophthalmic: z.array(_NamedCountSchema),
     top_medical: z.array(_NamedCountSchema).optional(),
   }),
   addiction: z.object({
-    has_addiction_pct: z.number(),
+    has_addiction_pct: PourcentageSchema,
     type_distribution: z.object({
-      TABAGISME_pct: z.number(),
-      ALCOOL_pct: z.number(),
-      AUTRES_pct: z.number(),
+      TABAGISME_pct: PourcentageSchema,
+      ALCOOL_pct: PourcentageSchema,
+      AUTRES_pct: PourcentageSchema,
     }),
   }),
 });
@@ -306,28 +317,32 @@ export const AnalyticsRiskFactorsSchema = z.object({
 export const AnalyticsSymptomsFullSchema = z.object({
   filters: AnalyticsFiltersSchema,
   sample_size: z.number(),
-  no_symptom_pct: z.number(),
+  min_sample: MinSampleSchema,
+  no_symptom_pct: PourcentageSchema,
   symptom_distribution: z.array(
     z.object({ symptom: z.string(), count: z.number(), pct: z.number() }),
   ),
   diplopie_detail: z.object({
     sample_size: z.number(),
-    monoculaire_pct: z.number(),
-    binoculaire_pct: z.number(),
+    min_sample: MinSampleSchema,
+    monoculaire_pct: PourcentageSchema,
+    binoculaire_pct: PourcentageSchema,
   }),
   strabisme_detail: z.object({
     sample_size: z.number(),
-    convergent_pct: z.number(),
-    divergent_pct: z.number(),
-    od_pct: z.number(),
-    og_pct: z.number(),
-    odg_pct: z.number(),
+    min_sample: MinSampleSchema,
+    convergent_pct: PourcentageSchema,
+    divergent_pct: PourcentageSchema,
+    od_pct: PourcentageSchema,
+    og_pct: PourcentageSchema,
+    odg_pct: PourcentageSchema,
   }),
 });
 
 const _SegmentStatsSchema = <T extends z.ZodRawShape>(extraFields: T) =>
   z.object({
     sample_size: z.number(),
+    min_sample: MinSampleSchema,
     distribution: z.record(z.number()),
     ...extraFields,
   });
@@ -339,9 +354,9 @@ export const LesionStructureSchema = z.object({
     z.object({
       value: z.string(),
       eyes: z.number(),
-      eyes_pct: z.number(),
+      eyes_pct: PourcentageSchema,
       patients: z.number(),
-      patients_pct: z.number(),
+      patients_pct: PourcentageSchema,
     }),
   ),
 });
@@ -353,67 +368,69 @@ export const AnalyticsBiomicroscopySchema = z.object({
   anterior: z.object({
     segment_distribution: z.record(z.number()),
     cristallin: _SegmentStatsSchema({
-      normal_pct: z.number(),
-      opaque_pct: z.number(),
-      pseudophakie_pct: z.number(),
-      colobome_pct: z.number(),
-      aphakie_pct: z.number(),
+      normal_pct: PourcentageSchema,
+      opaque_pct: PourcentageSchema,
+      pseudophakie_pct: PourcentageSchema,
+      colobome_pct: PourcentageSchema,
+      aphakie_pct: PourcentageSchema,
     }),
     cornee: _SegmentStatsSchema({
-      normal_pct: z.number(),
-      opacite_axe_pct: z.number(),
-      opacite_peripherie_pct: z.number(),
-      opacite_totale_pct: z.number(),
+      normal_pct: PourcentageSchema,
+      opacite_axe_pct: PourcentageSchema,
+      opacite_peripherie_pct: PourcentageSchema,
+      opacite_totale_pct: PourcentageSchema,
     }),
   }),
   posterior: z.object({
     segment_distribution: z.record(z.number()),
     papille: _SegmentStatsSchema({
-      normale_pct: z.number(),
-      excavation_elargie_pct: z.number(),
-      atrophie_pct: z.number(),
-      oedeme_pct: z.number(),
+      normale_pct: PourcentageSchema,
+      excavation_elargie_pct: PourcentageSchema,
+      atrophie_pct: PourcentageSchema,
+      oedeme_pct: PourcentageSchema,
     }),
     macula: _SegmentStatsSchema({
-      normal_pct: z.number(),
-      dmla_pct: z.number(),
-      oedeme_pct: z.number(),
-      cicatrice_pct: z.number(),
+      normal_pct: PourcentageSchema,
+      dmla_pct: PourcentageSchema,
+      oedeme_pct: PourcentageSchema,
+      cicatrice_pct: PourcentageSchema,
     }),
     vaisseaux_retiniens: _SegmentStatsSchema({
-      normaux_pct: z.number(),
-      arteriosclerose_pct: z.number(),
-      ovr_pct: z.number(),
-      oar_pct: z.number(),
+      normaux_pct: PourcentageSchema,
+      arteriosclerose_pct: PourcentageSchema,
+      ovr_pct: PourcentageSchema,
+      oar_pct: PourcentageSchema,
     }),
     retine_peripherique: _SegmentStatsSchema({
-      normal_pct: z.number(),
-      dehiscence_pct: z.number(),
-      hemorragie_pct: z.number(),
+      normal_pct: PourcentageSchema,
+      dehiscence_pct: PourcentageSchema,
+      hemorragie_pct: PourcentageSchema,
     }),
   }),
 });
 
 const _CoverTestSchema = z.object({
   sample_size: z.number(),
-  orthotropie_pct: z.number(),
-  tropie_pct: z.number(),
-  phorie_pct: z.number(),
+  min_sample: MinSampleSchema,
+  orthotropie_pct: PourcentageSchema,
+  tropie_pct: PourcentageSchema,
+  phorie_pct: PourcentageSchema,
 });
 
 export const AnalyticsPediatricSchema = z.object({
   filters: AnalyticsFiltersSchema,
   sample_size: z.number(),
+  min_sample: MinSampleSchema,
   alignment: z.object({
-    orthotropie_pct: z.number(),
-    esotropie_pct: z.number(),
-    exotropie_pct: z.number(),
+    orthotropie_pct: PourcentageSchema,
+    esotropie_pct: PourcentageSchema,
+    exotropie_pct: PourcentageSchema,
     distribution: z.record(z.number()),
   }),
   stereopsis_lang_ii: z.object({
-    tested_pct: z.number(),
+    tested_pct: PourcentageSchema,
     success_count: z.number(),
-    success_pct: z.number(),
+    success_pct: PourcentageSchema,
   }),
   cover_test_vl: _CoverTestSchema,
   cover_test_vp: _CoverTestSchema,
@@ -442,9 +459,9 @@ export const AnalyticsDriverExperienceSchema = z.object({
   etat_conducteur: z.record(z.object({ count: z.number(), pct: z.number() })),
   accidents: z.object({
     mean_accidents_per_driver: z.number().nullable(),
-    drivers_with_accident_pct: z.number(),
-    corporel_dommage_pct: z.number(),
-    materiel_dommage_pct: z.number(),
+    drivers_with_accident_pct: PourcentageSchema,
+    corporel_dommage_pct: PourcentageSchema,
+    materiel_dommage_pct: PourcentageSchema,
     accident_per_visit: z.array(
       z.object({ visit: z.number(), mean_accidents: z.number().nullable() }),
     ),

@@ -30,7 +30,9 @@ export const AcuiteSansCorrection = ({
     <div className="flex justify-between">
       <span className="text-muted-foreground">&lt; 3/10</span>
       <span>
-        <span className="font-medium">{resume.pct_av_less_than_3} %</span>{' '}
+        {resume.pct_av_less_than_3 != null && (
+          <span className="font-medium">{resume.pct_av_less_than_3} % </span>
+        )}
         <Effectif
           count={resume.count_av_less_than_3}
           total={resume.sample_size}
