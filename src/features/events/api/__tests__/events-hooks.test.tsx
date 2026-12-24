@@ -9,7 +9,14 @@ import {
   eventsHandlers,
 } from '@/testing/mocks/handlers/events';
 import { server } from '@/testing/mocks/server';
-import { rtlRender, screen, waitFor } from '@/testing/test-utils';
+import { QueryWrapper } from '@/testing/query-wrapper';
+import {
+  act,
+  renderHook,
+  rtlRender,
+  screen,
+  waitFor,
+} from '@/testing/test-utils';
 
 vi.mock('next-auth/react', async () => {
   const actual =
@@ -36,11 +43,13 @@ function PublicEventsComponent() {
   if (isError) return <div>erreur events</div>;
   return (
     <ul>
-      {data?.results.map((e) => (
-        <li key={e.numero_evenement}>
-          {e.titre} — {e.lieu}
-        </li>
-      ))}
+      {data?.pages
+        .flatMap((page) => page.results)
+        .map((e) => (
+          <li key={e.numero_evenement}>
+            {e.titre} — {e.lieu}
+          </li>
+        ))}
     </ul>
   );
 }
@@ -76,6 +85,7 @@ function RegisterComponent({
           phone_number: '+221771112233',
           sex: 'F',
           date_de_naissance: '2000-01-01',
+          accord_whatsapp: false,
         })
       }
       disabled={isPending}
@@ -167,46 +177,30 @@ describe('events hooks', () => {
       await screen.findByText('erreur events');
     });
 
-    test('filtre par type_examen adulte', async () => {
-      // Arrange — override pour retourner seulement les adultes
+    test('demande les journées passées, puis la page suivante', async () => {
+      const demandes: string[] = [];
       server.use(
         http.get(`${env.API_URL}/events/public/`, ({ request }) => {
-          const url = new URL(request.url);
-          const type = url.searchParams.get('type_examen');
-          const results =
-            type === 'adulte' ? [mockPublicEvents[0]] : mockPublicEvents;
+          const { searchParams } = new URL(request.url);
+          demandes.push(
+            `${searchParams.get('passes')}-${searchParams.get('offset')}`,
+          );
+          const premiere = searchParams.get('offset') === '0';
           return HttpResponse.json({
-            count: results.length,
-            next: null,
+            count: 2,
+            next: premiere ? 'suite' : null,
             previous: null,
-            results,
+            results: [mockPublicEvents[premiere ? 0 : 1]],
           });
         }),
       );
-
-      wrap(<PublicEventsComponent />);
-
-      // Pour tester le filtre, on utilise un composant dédié
-      function FilteredEvents() {
-        const { data, isLoading } = usePublicEvents({ type_examen: 'adulte' });
-        if (isLoading) return <div>loading</div>;
-        return (
-          <ul>
-            {data?.results.map((e) => (
-              <li key={e.numero_evenement}>{e.titre}</li>
-            ))}
-          </ul>
-        );
-      }
-
-      const queryClient = createQueryClient();
-      rtlRender(
-        <QueryClientProvider client={queryClient}>
-          <FilteredEvents />
-        </QueryClientProvider>,
-      );
-
-      await screen.findByText(/Campagne de dépistage visuel/);
+      const { result } = renderHook(() => usePublicEvents({ passes: true }), {
+        wrapper: QueryWrapper,
+      });
+      await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+      await act(() => result.current.fetchNextPage());
+      await waitFor(() => expect(result.current.hasNextPage).toBe(false));
+      expect(demandes).toEqual(['1-0', '1-1']);
     });
   });
 

@@ -272,10 +272,27 @@ export const paths = {
     publicDetail: {
       getHref: (slug: string) => `/public/evenements/${slug}`,
     },
+    publicPast: {
+      getHref: () => '/public/evenements?passees=1',
+    },
+    publicRegister: {
+      getHref: (slug: string) => `/public/evenements/${slug}/inscription`,
+    },
+    publicRegistrationCancel: {
+      getHref: (token: string) =>
+        `/public/evenements/inscription/annuler/${token}`,
+    },
     staff: {
       list: { getHref: () => '/gestion/evenements' },
       detail: { getHref: (id: number | string) => `/gestion/evenements/${id}` },
       create: { getHref: () => '/gestion/evenements/nouveau' },
+      edit: {
+        getHref: (id: number | string) => `/gestion/evenements/${id}/modifier`,
+      },
+      inscriptions: {
+        getHref: (id: number | string) =>
+          `/gestion/evenements/${id}/inscriptions`,
+      },
     },
   },
 
@@ -300,6 +317,14 @@ export const paths = {
   // Dossier partagé (public — accès via token)
   dossier: {
     getHref: (token: string) => `/dossier/${token}`,
+  },
+
+  // Notifications : à appeler, pour moi, envois
+  notifications: {
+    getHref: () => '/notifications',
+    reglages: {
+      getHref: () => '/parametres/notifications',
+    },
   },
 
   // Paramètres applicatifs
@@ -339,7 +364,9 @@ export const activePaths = [
   '/assistant-ia',
   '/rapports-ia',
   '/sites',
+  '/notifications',
   '/parametres',
+  '/parametres/notifications',
   '/configuration/prestations',
   '/profil',
   '/administration',

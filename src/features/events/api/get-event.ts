@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-export const getEvent = (eventId: number) => api.get(`/events/${eventId}/`);
+import type { EventStaff } from '../types/schemas';
+
+export const getEvent = (eventId: number): Promise<EventStaff> =>
+  api.get<EventStaff>(`/events/${eventId}/`);
 
 export const useEvent = (eventId: number) =>
   useQuery({

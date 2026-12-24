@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import { DOMAINES_VITRINE } from '@/lib/vitrine';
+
 /**
  * Client-side environment variables (available in browser)
  * Must be prefixed with NEXT_PUBLIC_
@@ -7,6 +9,15 @@ import * as z from 'zod';
 const clientEnvSchema = z.object({
   API_URL: z.string(),
   APP_URL: z.string().optional().default('http://localhost:3000'),
+  /** Adresse du site public (CMS), sans barre finale. Vide : premier domaine vitrine. */
+  SITE_PUBLIC_URL: z.preprocess(
+    (valeur) => (valeur === '' ? undefined : valeur),
+    z
+      .string()
+      .url()
+      .default(`https://${Array.from(DOMAINES_VITRINE)[0]}`)
+      .transform((adresse) => adresse.replace(/\/+$/, '')),
+  ),
   /** Durée de vie d'un brouillon de saisie d'examen, en minutes ; 0 le désactive. */
   BROUILLON_EXAMEN_DUREE_MINUTES: z.preprocess(
     // Un ARG Docker non renseigné arrive vide : c'est « non réglé », pas 0.
@@ -28,6 +39,7 @@ const createClientEnv = () => {
   const envVars = {
     API_URL: process.env.NEXT_PUBLIC_API_URL,
     APP_URL: process.env.NEXT_PUBLIC_URL,
+    SITE_PUBLIC_URL: process.env.NEXT_PUBLIC_SITE_PUBLIC_URL,
     BROUILLON_EXAMEN_DUREE_MINUTES:
       process.env.NEXT_PUBLIC_BROUILLON_EXAMEN_DUREE_MINUTES,
   };

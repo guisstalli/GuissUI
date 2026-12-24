@@ -6,6 +6,7 @@ import type {
   RendezVous,
   RendezVousConfirmation,
 } from '@/features/appointments/types/schemas';
+import { plusJours } from '@/utils/dates-fr';
 
 export const mockRdvList: RendezVous[] = [
   {
@@ -58,9 +59,7 @@ const mockConfirmation: RendezVousConfirmation = {
   date: '2024-06-25',
   heure_debut: '14:00',
   heure_fin: '14:30',
-  patient_nom: 'Test',
-  patient_prenom: 'Patient',
-  patient_phone: '+221 77 000 00 00',
+  statut: 'en_attente',
   token_annulation: 'tok-new-999',
 };
 
@@ -86,8 +85,34 @@ export const appointmentsHandlers = [
     }),
   ),
 
+  http.get(
+    `${env.API_URL}/rendez-vous/disponibilites/semaine/`,
+    ({ request }) => {
+      const debut = new URL(request.url).searchParams.get('debut') ?? '';
+      return HttpResponse.json({
+        debut,
+        jours: [0, 1, 2, 3, 4, 5, 6].map((rang) => ({
+          date: plusJours(debut, rang),
+          ferme: rang > 4,
+          heures_libres: rang > 4 ? 0 : 5,
+        })),
+        premiere_libre: { date: plusJours(debut, 1), heure_debut: '09:00' },
+      });
+    },
+  ),
+
   http.post(`${env.API_URL}/rendez-vous/reserver/`, () =>
     HttpResponse.json(mockConfirmation, { status: 201 }),
+  ),
+
+  http.post(
+    `${env.API_URL}/rendez-vous/changer/:token/`,
+    async ({ params, request }) =>
+      HttpResponse.json({
+        ...mockConfirmation,
+        ...((await request.json()) as Partial<RendezVousConfirmation>),
+        token_annulation: String(params.token),
+      }),
   ),
 
   http.patch(`${env.API_URL}/rendez-vous/:id/confirmer/`, ({ params }) =>

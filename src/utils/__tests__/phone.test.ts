@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
-import { optionalPhoneSchema } from '../phone';
+import { normaliserTelephone, optionalPhoneSchema } from '../phone';
 
 const schema = z.object({ phone_number: optionalPhoneSchema });
 
@@ -44,5 +44,18 @@ describe('optionalPhoneSchema', () => {
 
   test('rejects a non-E.164 (missing country code) number', () => {
     expect(schema.safeParse({ phone_number: '771234567' }).success).toBe(false);
+  });
+});
+
+describe('normaliserTelephone', () => {
+  test.each([
+    ['77 123 45 67', '+221771234567'],
+    ['221771234567', '+221771234567'],
+    ['00221 77 123 45 67', '+221771234567'],
+    ['+33 6 12 34 56 78', '+33612345678'],
+    ['  ', ''],
+    ['abc', 'abc'],
+  ])('« %s » donne « %s »', (saisie, attendu) => {
+    expect(normaliserTelephone(saisie)).toBe(attendu);
   });
 });

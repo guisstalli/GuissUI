@@ -30,7 +30,11 @@ const positionHistorique = (): number | undefined =>
  * fermeture ou rechargement de l'onglet, lien interne, bouton Précédent. Les
  * navigations par code (barre latérale) passent par `demanderAvant` du store.
  */
-export function useGardeNavigation(resteUneSaisie: () => boolean): void {
+export function useGardeNavigation(
+  resteUneSaisie: () => boolean,
+  /** Texte de la question, quand la page n'est pas un examen. */
+  description?: string,
+): void {
   const router = useRouter();
   const routerRef = useRef(router);
   const verificateurRef = useRef(resteUneSaisie);
@@ -41,7 +45,10 @@ export function useGardeNavigation(resteUneSaisie: () => boolean): void {
 
   useEffect(() => {
     const garde = useGardeNavigationStore.getState();
-    const arreter = garde.surveiller(() => verificateurRef.current());
+    const arreter = garde.surveiller(
+      () => verificateurRef.current(),
+      description,
+    );
     const cheminPage = window.location.pathname;
     let position = positionHistorique();
     let retourEnCours = false;
@@ -91,5 +98,5 @@ export function useGardeNavigation(resteUneSaisie: () => boolean): void {
       document.removeEventListener('click', auClic, true);
       window.removeEventListener('popstate', auRetour, true);
     };
-  }, []);
+  }, [description]);
 }

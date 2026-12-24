@@ -7,6 +7,9 @@ type Demande = {
   confirmer: () => void;
 };
 
+const DESCRIPTION_EXAMEN =
+  'Des modifications de cet examen ne sont pas enregistrées.';
+
 type GardeNavigationStore = {
   /** Une fonction par formulaire surveillé : dit s'il reste une saisie non enregistrée. */
   verificateurs: (() => boolean)[];
@@ -16,7 +19,9 @@ type GardeNavigationStore = {
   sortieConfirmee: boolean;
   /** Un brouillon retrouvé attend encore une réponse. */
   brouillonEnAttente: boolean;
-  surveiller: (verificateur: () => boolean) => () => void;
+  /** Ce que dit la question par défaut : dépend de la page surveillée. */
+  descriptionPage: string;
+  surveiller: (verificateur: () => boolean, description?: string) => () => void;
   resteUneSaisie: () => boolean;
   /**
    * Exécute `action` tout de suite, ou après confirmation s'il reste une saisie.
@@ -44,8 +49,10 @@ export const useGardeNavigationStore = create<GardeNavigationStore>(
     demande: null,
     sortieConfirmee: false,
     brouillonEnAttente: false,
-    surveiller: (verificateur) => {
+    descriptionPage: DESCRIPTION_EXAMEN,
+    surveiller: (verificateur, description = DESCRIPTION_EXAMEN) => {
       set((etat) => ({
+        descriptionPage: description,
         verificateurs: [...etat.verificateurs, verificateur],
         sortieConfirmee: false,
       }));
@@ -68,8 +75,7 @@ export const useGardeNavigationStore = create<GardeNavigationStore>(
       set({
         demande: {
           titre: 'Quitter sans enregistrer ?',
-          description:
-            'Des modifications de cet examen ne sont pas enregistrées.',
+          description: get().descriptionPage,
           libelleConfirmer: 'Quitter sans enregistrer',
           ...textes,
           confirmer: () => {

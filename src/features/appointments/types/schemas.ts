@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { MOTIF_AUTRE_VALUE } from './motifs';
-
 export const RdvStatutSchema = z.enum([
   'en_attente',
   'confirme',
@@ -17,6 +15,23 @@ export const DisponibilitesSchema = z.object({
 
 export type Disponibilites = z.infer<typeof DisponibilitesSchema>;
 
+export const SemaineDisponibilitesSchema = z.object({
+  debut: z.string(),
+  jours: z.array(
+    z.object({
+      date: z.string(),
+      ferme: z.boolean(),
+      heures_libres: z.number(),
+    }),
+  ),
+  premiere_libre: z
+    .object({ date: z.string(), heure_debut: z.string() })
+    .nullable(),
+});
+
+export type SemaineDisponibilites = z.infer<typeof SemaineDisponibilitesSchema>;
+export type JourDisponible = SemaineDisponibilites['jours'][number];
+
 export const ReservationInputSchema = z.object({
   date: z.string(),
   heure_debut: z.string(),
@@ -25,10 +40,10 @@ export const ReservationInputSchema = z.object({
   patient_phone: z.string().min(9, 'Téléphone invalide'),
   patient_email: z.string().email().optional().or(z.literal('')),
   motif: z.string().min(1, 'Motif requis'),
-  want_reminder: z.boolean().default(true),
+  want_reminder: z.boolean(),
 });
 
-// `motif` est OBLIGATOIRE : soit l'un des MOTIF_OPTIONS, soit le texte saisi
+// `motif` est OBLIGATOIRE : soit un motif proposé, soit le texte saisi
 // via « Autre ». Voir `types/motifs.ts`.
 //
 // Il l'est devenu parce que le modèle WhatsApp de confirmation l'attend comme
@@ -38,26 +53,26 @@ export const ReservationInputSchema = z.object({
 // Le backend le refuse également — cette règle n'est qu'un retour immédiat.
 export type ReservationInput = z.infer<typeof ReservationInputSchema>;
 
-/* ─── motif (formulaire public) ───────────────────────────────────────────── */
-
-/**
- * Schéma du formulaire de réservation : ajoute `motif_autre`, le champ libre
- * affiché lorsque l'utilisateur choisit « Autre ». `motif_autre` n'est jamais
- * envoyé tel quel au backend — il remplace `motif` au moment de la soumission.
- */
-export const ReservationFormSchema = ReservationInputSchema.extend({
-  motif_autre: z.string().optional(),
-}).superRefine((values, ctx) => {
-  if (values.motif === MOTIF_AUTRE_VALUE && !values.motif_autre?.trim()) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['motif_autre'],
-      message: 'Veuillez préciser le motif',
-    });
-  }
+/** Qui vient : la partie saisie au clavier de la page de rendez-vous. */
+export const IdentiteRdvSchema = z.object({
+  prenom: z.string().trim().min(1, 'Il manque le prénom.'),
+  nom: z.string().trim().min(1, 'Il manque le nom.'),
+  telephone: z
+    .string()
+    .trim()
+    .refine((valeur) => valeur.replace(/\D/g, '').length >= 9, {
+      message: 'Il manque un numéro de téléphone à 9 chiffres.',
+    }),
+  email: z
+    .string()
+    .trim()
+    .email('Vérifiez l’adresse e-mail.')
+    .or(z.literal('')),
+  /** Accord explicite pour WhatsApp : jamais coché d'avance. */
+  rappel: z.boolean(),
 });
 
-export type ReservationFormInput = z.infer<typeof ReservationFormSchema>;
+export type IdentiteRdv = z.infer<typeof IdentiteRdvSchema>;
 
 export const RendezVousSchema = z.object({
   id: z.number(),
@@ -80,14 +95,16 @@ export const RendezVousSchema = z.object({
 
 export type RendezVous = z.infer<typeof RendezVousSchema>;
 
+/**
+ * Réponse des routes publiques. L'API n'y rend JAMAIS le patient : le nom et
+ * le téléphone affichés viennent de la saisie.
+ */
 export const RendezVousConfirmationSchema = z.object({
   numero_rdv: z.string(),
   date: z.string(),
   heure_debut: z.string(),
   heure_fin: z.string(),
-  patient_nom: z.string(),
-  patient_prenom: z.string(),
-  patient_phone: z.string(),
+  statut: RdvStatutSchema,
   token_annulation: z.string(),
 });
 
@@ -124,16 +141,6 @@ export const RdvConfigSchema = z.object({
 });
 
 export type RdvConfig = z.infer<typeof RdvConfigSchema>;
-
-export const ReminderConfigSchema = z.object({
-  rappel_j1_actif: z.boolean(),
-  rappel_j1_heure: z.string(),
-  rappel_h2_actif: z.boolean(),
-  canal: z.enum(['in_app', 'email', 'both']),
-  message_template: z.string(),
-});
-
-export type ReminderConfig = z.infer<typeof ReminderConfigSchema>;
 
 export const JourFermeSchema = z.object({
   id: z.number(),

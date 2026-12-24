@@ -4,13 +4,37 @@ import { env } from '@/config/env';
 import type {
   EventPublic,
   EventStaff,
+  ImageEvenement,
   InscriptionConfirmation,
   PaginatedEvents,
   PatientExistant,
 } from '@/features/events/types/schemas';
 
+/** Champs d'affiche et de publication, vides : à surcharger dans un test. */
+export const champsPublication = {
+  description_html: '',
+  affiche: null,
+  cadrage_x: 50,
+  cadrage_y: 50,
+  ville: '',
+  gratuit: false,
+  publication: 'publie' as const,
+  lien_inscription_externe: '',
+};
+
+export const mockImageEvenement: ImageEvenement = {
+  id: '6f1d2c3b-0000-4000-8000-000000000001',
+  url_1600: `${env.API_URL}/events/images/6f1d2c3b-0000-4000-8000-000000000001/1600.webp`,
+  url_640: `${env.API_URL}/events/images/6f1d2c3b-0000-4000-8000-000000000001/640.webp`,
+  alt: 'Des patients devant la mairie',
+  credit: 'Awa Ndiaye',
+  largeur: 1600,
+  hauteur: 900,
+};
+
 export const mockPublicEvents: EventPublic[] = [
   {
+    ...champsPublication,
     numero_evenement: 'EVT-2024-001',
     titre: 'Campagne de dépistage visuel — Thiès',
     description:
@@ -27,6 +51,7 @@ export const mockPublicEvents: EventPublic[] = [
     statut: 'planifie',
   },
   {
+    ...champsPublication,
     numero_evenement: 'EVT-2024-002',
     titre: 'Journée vision enfants — Dakar',
     description: 'Examen ophtalmologique pour les enfants en âge scolaire.',
@@ -63,6 +88,7 @@ const mockInscriptionConfirmation: InscriptionConfirmation = {
   phone_number: '+221 77 111 22 33',
   statut: 'inscrit',
   inscrit_at: '2024-06-20T10:30:00Z',
+  token_annulation: 'jeton-inscription',
 };
 
 // ─── Inscriptions ────────────────────────────────────────────────────────────
@@ -159,6 +185,10 @@ export const eventsHandlers = [
     return HttpResponse.json(event);
   }),
 
+  http.post(`${env.API_URL}/events/public/inscription/annuler/:token/`, () =>
+    HttpResponse.json({ statut: 'annule' }),
+  ),
+
   http.post(`${env.API_URL}/events/public/:slug/inscrire/`, () =>
     HttpResponse.json(mockInscriptionConfirmation, { status: 201 }),
   ),
@@ -176,6 +206,8 @@ export const eventsHandlers = [
     const body = (await request.json()) as Record<string, unknown>;
     const created: EventStaff = {
       id: 99,
+      ...champsPublication,
+      publication: body.publication === 'brouillon' ? 'brouillon' : 'publie',
       numero_evenement: 'EVT-2024-099',
       titre: String(body.titre ?? ''),
       description: String(body.description ?? ''),
@@ -193,6 +225,34 @@ export const eventsHandlers = [
     };
     return HttpResponse.json(created, { status: 201 });
   }),
+
+  http.post(`${env.API_URL}/events/images/`, () =>
+    HttpResponse.json(mockImageEvenement, { status: 201 }),
+  ),
+
+  http.put(`${env.API_URL}/events/:id/modifier/`, async ({ params, request }) =>
+    HttpResponse.json({
+      ...mockStaffEvents[0],
+      ...((await request.json()) as Partial<EventStaff>),
+      id: Number(params.id),
+    }),
+  ),
+
+  http.post(`${env.API_URL}/events/:id/publier/`, ({ params }) =>
+    HttpResponse.json({
+      ...mockStaffEvents[0],
+      id: Number(params.id),
+      publication: 'publie',
+    }),
+  ),
+
+  http.post(`${env.API_URL}/events/:id/depublier/`, ({ params }) =>
+    HttpResponse.json({
+      ...mockStaffEvents[0],
+      id: Number(params.id),
+      publication: 'brouillon',
+    }),
+  ),
 
   http.get(`${env.API_URL}/events/:id/`, ({ params }) => {
     const id = Number(params.id);
