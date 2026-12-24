@@ -1,5 +1,7 @@
 import { HttpResponse, http } from 'msw';
 
+import type { FicheCompte } from '@/features/admin/types/compte';
+
 // ─── Mock data ─────────────────────────────────────────────────────────────────
 
 export const mockAdminUsers = [
@@ -15,7 +17,7 @@ export const mockAdminUsers = [
     user_profile: {
       first_name: 'Alice',
       last_name: 'Dupont',
-      title: 'MRS',
+      title: 'MME',
       avatar: null,
     },
   },
@@ -47,6 +49,33 @@ export const mockAdminUsers = [
     user_profile: null,
   },
 ];
+
+export const mockFicheCompte: FicheCompte = {
+  peut_modifier: true,
+  peut_changer_role_et_email: true,
+  peut_donner_acces: true,
+  roles_possibles: [
+    { code: 'STAFF', libelle: 'Staff' },
+    { code: 'TECHNICIEN', libelle: 'Technicien' },
+  ],
+  compte_unique: {
+    actif: true,
+    lie: true,
+    joignable: true,
+    second_facteur: true,
+  },
+  applications: [
+    {
+      code: 'guiss-cms',
+      nom: 'Administration du site public',
+      acces: null,
+      choix: [
+        { code: 'ceac-r01', libelle: 'Site public : administration complète' },
+        { code: 'ceac-r02', libelle: 'Site public : édition' },
+      ],
+    },
+  ],
+};
 
 export const adminHandlers = [
   // GET /users/ — paginated list with optional email/role/is_active filters
@@ -127,6 +156,39 @@ export const adminHandlers = [
     }
     return new HttpResponse(null, { status: 204 });
   }),
+
+  // Fiche d'un compte
+  http.get('http://localhost:8000/users/:id/compte/', () =>
+    HttpResponse.json(mockFicheCompte),
+  ),
+  http.patch('http://localhost:8000/users/:id/compte/', ({ params }) =>
+    HttpResponse.json(mockAdminUsers.find((u) => u.id === Number(params.id))),
+  ),
+  http.put(
+    'http://localhost:8000/users/:id/compte/applications/:application/',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+  http.post(
+    'http://localhost:8000/users/:id/compte/:action/',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+  http.get('http://localhost:8000/users/:id/sites/', () =>
+    HttpResponse.json({ site_ids: [1] }),
+  ),
+  http.put('http://localhost:8000/users/:id/sites/', () =>
+    HttpResponse.json({ site_ids: [1, 2] }),
+  ),
+  http.get('http://localhost:8000/depistage/sites/', () =>
+    HttpResponse.json({
+      count: 2,
+      next: null,
+      previous: null,
+      results: [
+        { id: 1, libelle: 'Site exemple A', code: 'A' },
+        { id: 2, libelle: 'Site exemple B', code: 'B' },
+      ],
+    }),
+  ),
 
   // PATCH /users/:id/toggle-active/
   http.patch(

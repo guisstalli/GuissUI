@@ -2,9 +2,15 @@ import { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 
 import { API_URL_INTERNE, enTetesProxyInterne } from '@/config/api-interne';
+import {
+  KEYCLOAK,
+  keycloakActif,
+  motDePasseActif,
+} from '@/config/keycloak-serveur';
 import { REGLAGES_SESSION } from '@/config/session-serveur';
 import { avecDelai } from '@/lib/delai';
 import { SERVICE_INDISPONIBLE, codeLimite } from '@/lib/erreurs-connexion';
+import { fermerSession, fournisseurKeycloak } from '@/lib/keycloak';
 import {
   decodeJwtExpMs,
   doitRenouveler,
@@ -61,78 +67,82 @@ function clientIpDepuisEnTetes(
   return headers['x-real-ip'] ?? null;
 }
 
+const fournisseurMotDePasse = () =>
+  CredentialsProvider({
+    name: 'credentials',
+    credentials: {
+      email: { label: 'Email', type: 'email' },
+      password: { label: 'Mot de passe', type: 'password' },
+    },
+    async authorize(credentials, req) {
+      if (!credentials?.email || !credentials?.password) {
+        return null;
+      }
+
+      const ipClient = clientIpDepuisEnTetes(req?.headers);
+
+      const requete: RequestInit = {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...enTetesProxyInterne(),
+          // La requete part de CE serveur, pas du navigateur : sans cet
+          // en-tete le journal de securite enregistrait la passerelle Docker
+          // pour toute connexion, alors que les consultations d'examen —
+          // qui vont du navigateur droit a l'API — portaient la vraie IP.
+          // Deux origines incoherentes dans le meme journal.
+          ...(ipClient ? { 'X-Forwarded-For': ipClient } : {}),
+        },
+        body: JSON.stringify({
+          email: credentials.email,
+          password: credentials.password,
+        }),
+      };
+
+      const { status, attente, data } = await avecDelai(
+        REGLAGES_SESSION.DELAI_MS,
+        async (signal) => {
+          const response = await fetch(`${API_URL_INTERNE}/auth/jwt/login/`, {
+            ...requete,
+            signal,
+          });
+          return {
+            status: response.status,
+            attente: response.headers.get('Retry-After'),
+            data: response.ok ? await response.json() : null,
+          };
+        },
+      ).catch(() => {
+        throw new Error(SERVICE_INDISPONIBLE);
+      });
+
+      // `return null` s'affiche « Identifiants incorrects » : trompeur quand
+      // l'API limite les tentatives ou ne repond pas.
+      if (status === 429) {
+        throw new Error(codeLimite(secondesAvantReprise(attente)));
+      }
+      if (status >= 500) throw new Error(SERVICE_INDISPONIBLE);
+      if (!data) return null;
+
+      return {
+        id: String(data.user.id),
+        email: data.user.email,
+        name:
+          `${data.user.profile?.first_name ?? ''} ${data.user.profile?.last_name ?? ''}`.trim() ||
+          data.user.email,
+        role: data.user.role,
+        accessToken: data.access,
+        refreshToken: data.refresh,
+      };
+    },
+  });
+
 export const authOptions: NextAuthOptions = {
   debug: process.env.NODE_ENV === 'development',
 
   providers: [
-    CredentialsProvider({
-      name: 'credentials',
-      credentials: {
-        email: { label: 'Email', type: 'email' },
-        password: { label: 'Mot de passe', type: 'password' },
-      },
-      async authorize(credentials, req) {
-        if (!credentials?.email || !credentials?.password) {
-          return null;
-        }
-
-        const ipClient = clientIpDepuisEnTetes(req?.headers);
-
-        const requete: RequestInit = {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...enTetesProxyInterne(),
-            // La requete part de CE serveur, pas du navigateur : sans cet
-            // en-tete le journal de securite enregistrait la passerelle Docker
-            // pour toute connexion, alors que les consultations d'examen —
-            // qui vont du navigateur droit a l'API — portaient la vraie IP.
-            // Deux origines incoherentes dans le meme journal.
-            ...(ipClient ? { 'X-Forwarded-For': ipClient } : {}),
-          },
-          body: JSON.stringify({
-            email: credentials.email,
-            password: credentials.password,
-          }),
-        };
-
-        const { status, attente, data } = await avecDelai(
-          REGLAGES_SESSION.DELAI_MS,
-          async (signal) => {
-            const response = await fetch(`${API_URL_INTERNE}/auth/jwt/login/`, {
-              ...requete,
-              signal,
-            });
-            return {
-              status: response.status,
-              attente: response.headers.get('Retry-After'),
-              data: response.ok ? await response.json() : null,
-            };
-          },
-        ).catch(() => {
-          throw new Error(SERVICE_INDISPONIBLE);
-        });
-
-        // `return null` s'affiche « Identifiants incorrects » : trompeur quand
-        // l'API limite les tentatives ou ne repond pas.
-        if (status === 429) {
-          throw new Error(codeLimite(secondesAvantReprise(attente)));
-        }
-        if (status >= 500) throw new Error(SERVICE_INDISPONIBLE);
-        if (!data) return null;
-
-        return {
-          id: String(data.user.id),
-          email: data.user.email,
-          name:
-            `${data.user.profile?.first_name ?? ''} ${data.user.profile?.last_name ?? ''}`.trim() ||
-            data.user.email,
-          role: data.user.role,
-          accessToken: data.access,
-          refreshToken: data.refresh,
-        };
-      },
-    }),
+    ...(keycloakActif ? [fournisseurKeycloak()] : []),
+    ...(motDePasseActif ? [fournisseurMotDePasse()] : []),
   ],
 
   session: {
@@ -140,8 +150,37 @@ export const authOptions: NextAuthOptions = {
     maxAge: 7 * 24 * 60 * 60,
   },
 
+  events: {
+    async signOut({ token }) {
+      if (token?.source === 'keycloak' && token.refreshToken) {
+        await fermerSession(token.refreshToken);
+      }
+    },
+  },
+
   callbacks: {
-    async jwt({ token, user }) {
+    async signIn({ user, account }) {
+      if (!user.refus) return true;
+      // Sinon la personne ne pourrait pas essayer avec un autre compte.
+      if (account?.refresh_token) await fermerSession(account.refresh_token);
+      return `/auth/login?error=${user.refus}`;
+    },
+
+    async jwt({ token, user, account }) {
+      if (user && account?.provider === 'keycloak') {
+        // Reconstruit : ni photo ni autre champ du jeton d'identité dans le cookie.
+        return {
+          sub: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          source: 'keycloak' as const,
+          accessToken: account.access_token,
+          refreshToken: account.refresh_token,
+          expiresAt: decodeJwtExpMs(account.access_token),
+        };
+      }
+
       if (user) {
         token.accessToken = user.accessToken;
         token.refreshToken = user.refreshToken;
@@ -162,6 +201,7 @@ export const authOptions: NextAuthOptions = {
       // Le refresh token reste dans le JWT httpOnly : ne jamais l'exposer
       // à la session lisible côté client (surface XSS).
       session.error = token.error as string | undefined;
+      if (token.source === 'keycloak') session.compteUrl = KEYCLOAK.COMPTE_URL;
       return session;
     },
 

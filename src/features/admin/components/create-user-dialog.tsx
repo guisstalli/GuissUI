@@ -88,7 +88,8 @@ export function CreateUserDialog() {
                     >
                       <option value="">Non spécifié</option>
                       <option value="MR">M.</option>
-                      <option value="MRS">Mme</option>
+                      <option value="MME">Mme</option>
+                      <option value="MLLE">Mlle</option>
                     </select>
                   </FormControl>
                   <FormMessage />
@@ -177,6 +178,7 @@ export function CreateUserDialog() {
                       <option value="STAFF">Staff</option>
                       <option value="DOCTEUR">Médecin</option>
                       <option value="TECHNICIEN">Technicien</option>
+                      <option value="DATA_ENTRY">Saisie de données</option>
                       {/* Le backend accepte ADMIN depuis toujours ; seule
                           l'option manquait ici. SUPERUSER reste absent : le
                           serveur le refuse (garde anti-escalade). */}

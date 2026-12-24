@@ -5,6 +5,7 @@ import { REGLAGES_SESSION } from '@/config/session-serveur';
 import { secondesAvantReprise } from '@/utils/limite-debit';
 
 import { avecDelai } from './delai';
+import { demanderRenouvellement } from './keycloak';
 import {
   ERREUR_SESSION_INDISPONIBLE,
   ERREUR_SESSION_REFUSEE,
@@ -65,26 +66,38 @@ async function estRefus(reponse: Response): Promise<boolean> {
   if (reponse.status === 401) return true;
   if (reponse.status !== 400) return false;
   const corps = await reponse.json().catch(() => null);
-  return Boolean(corps?.extra?.fields?.refresh);
+  // `invalid_grant` : réponse OAuth du compte unique pour un jeton refusé.
+  return (
+    corps?.error === 'invalid_grant' || Boolean(corps?.extra?.fields?.refresh)
+  );
 }
 
-async function appeler(refreshToken: string): Promise<Resultat> {
+type Source = JWT['source'];
+
+const demanderALApi = (refresh: string, signal: AbortSignal) =>
+  fetch(`${API_URL_INTERNE}/auth/jwt/refresh/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...enTetesProxyInterne() },
+    body: JSON.stringify({ refresh }),
+    signal,
+  });
+
+async function appeler(
+  refreshToken: string,
+  source: Source,
+): Promise<Resultat> {
   try {
     return await avecDelai(
       REGLAGES_SESSION.DELAI_MS,
       async (signal): Promise<Resultat> => {
-        const reponse = await fetch(`${API_URL_INTERNE}/auth/jwt/refresh/`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...enTetesProxyInterne(),
-          },
-          body: JSON.stringify({ refresh: refreshToken }),
-          signal,
-        });
+        const demander =
+          source === 'keycloak' ? demanderRenouvellement : demanderALApi;
+        const reponse = await demander(refreshToken, signal);
 
         if (reponse.ok) {
-          const { access, refresh } = await reponse.json();
+          const corps = await reponse.json();
+          const access = corps.access ?? corps.access_token;
+          const refresh = corps.refresh ?? corps.refresh_token;
           if (typeof access !== 'string') {
             return { etat: 'indisponible', attendreMs: null };
           }
@@ -123,12 +136,13 @@ async function appeler(refreshToken: string): Promise<Resultat> {
 async function appelerAvecReprises(
   refreshToken: string,
   essaisMax: number,
+  source: Source,
 ): Promise<Resultat> {
   const { ATTENTE_INITIALE_MS, ATTENTE_MAX_MS } = REGLAGES_SESSION;
   let attente = ATTENTE_INITIALE_MS;
 
   for (let essai = 1; ; essai += 1) {
-    const resultat = await appeler(refreshToken);
+    const resultat = await appeler(refreshToken, source);
     if (resultat.etat !== 'indisponible') return resultat;
 
     const demandee = resultat.attendreMs;
@@ -147,6 +161,7 @@ async function appelerAvecReprises(
 function resultatPour(
   refreshToken: string,
   essaisMax: number,
+  source: Source,
 ): Promise<Resultat> {
   const connu = lireMemoire(refreshToken);
   if (connu) return Promise.resolve(connu);
@@ -154,7 +169,7 @@ function resultatPour(
   const existant = enCours.get(refreshToken);
   if (existant) return existant;
 
-  const tache = appelerAvecReprises(refreshToken, essaisMax)
+  const tache = appelerAvecReprises(refreshToken, essaisMax, source)
     .then((resultat) => {
       const dureeMs =
         resultat.etat === 'indisponible'
@@ -182,6 +197,7 @@ export async function renouvelerJeton(token: JWT): Promise<JWT> {
   const resultat = await resultatPour(
     refreshToken,
     encoreValable ? 1 : REGLAGES_SESSION.ESSAIS_MAX,
+    token.source,
   );
 
   if (resultat.etat === 'renouvele') {

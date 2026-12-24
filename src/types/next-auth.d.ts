@@ -5,6 +5,8 @@ declare module 'next-auth' {
   interface Session {
     accessToken?: string;
     error?: string;
+    /** Page du compte unique ; absente pour une connexion par mot de passe. */
+    compteUrl?: string;
     user: {
       id: string;
       email?: string | null;
@@ -21,6 +23,8 @@ declare module 'next-auth' {
     role: string;
     accessToken?: string;
     refreshToken?: string;
+    /** Motif pour lequel la connexion est refusée. */
+    refus?: string;
   }
 }
 
@@ -31,5 +35,6 @@ declare module 'next-auth/jwt' {
     role?: string;
     error?: string;
     expiresAt?: number;
+    source?: 'keycloak';
   }
 }

@@ -17,10 +17,9 @@ import {
 } from '@/components/ui/tabs/tabs';
 import { ThemeSelect } from '@/components/ui/theme-select/theme-select';
 import { useGetMe } from '@/features/users/api/get-me';
-import { ChangeEmailForm } from '@/features/users/components/change-email-form';
-import { ChangePasswordForm } from '@/features/users/components/change-password-form';
 import { ProfileHeader } from '@/features/users/components/profile-header';
 import { ProfileInfoForm } from '@/features/users/components/profile-info-form';
+import { SecuriteDuCompte } from '@/features/users/components/securite-du-compte';
 import { usePersistentTabState } from '@/hooks/use-persistent-tab-state';
 
 export default function ProfilPage() {
@@ -100,30 +99,7 @@ export default function ProfilPage() {
 
           {/* Tab: Sécurité */}
           <TabsContent value="securite" className="mt-4 space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Mot de passe</CardTitle>
-                <CardDescription>
-                  Changez votre mot de passe de connexion
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ChangePasswordForm />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Adresse e-mail</CardTitle>
-                <CardDescription>
-                  Modifiez votre adresse email — un code de vérification sera
-                  envoyé
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ChangeEmailForm currentEmail={user.email} />
-              </CardContent>
-            </Card>
+            <SecuriteDuCompte email={user.email} />
           </TabsContent>
         </Tabs>
       </div>
