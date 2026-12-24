@@ -31,7 +31,7 @@ export const ConfirmationDialog = ({
   confirmButton,
   title,
   body = '',
-  cancelButtonText = 'Cancel',
+  cancelButtonText = 'Annuler',
   icon = 'danger',
   isDone = false,
 }: ConfirmationDialogProps) => {

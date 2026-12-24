@@ -22,6 +22,7 @@ import {
 import { useUsers } from '../api/get-users';
 import type { UserListItem } from '../types/schemas';
 
+import { GererCompte } from './compte/gerer-compte';
 import { CreateUserDialog } from './create-user-dialog';
 import { UserRowActions } from './user-row-actions';
 
@@ -114,6 +115,8 @@ export function UsersTable() {
   const [roleFilter, setRoleFilter] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
 
+  const [compteOuvert, setCompteOuvert] = useState<number | null>(null);
+
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleEmailChange = useCallback((value: string) => {
@@ -137,6 +140,8 @@ export function UsersTable() {
   };
 
   const { data, isLoading } = useUsers(params);
+
+  const utilisateurOuvert = data?.results.find((u) => u.id === compteOuvert);
 
   const totalPages = data ? Math.ceil(data.count / ITEMS_PER_PAGE) : 1;
 
@@ -231,7 +236,9 @@ export function UsersTable() {
                   <TableHead>Statut</TableHead>
                   <TableHead>Téléphone</TableHead>
                   <TableHead>Inscrit le</TableHead>
-                  <TableHead className="w-12" />
+                  <TableHead className="w-32">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -268,7 +275,17 @@ export function UsersTable() {
                       })}
                     </TableCell>
                     <TableCell>
-                      <UserRowActions user={user} />
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setCompteOuvert(user.id)}
+                          aria-label={`Gérer le compte de ${user.email}`}
+                        >
+                          Gérer
+                        </Button>
+                        <UserRowActions user={user} />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -285,6 +302,14 @@ export function UsersTable() {
           </>
         )}
       </div>
+
+      {utilisateurOuvert && (
+        <GererCompte
+          key={utilisateurOuvert.id}
+          user={utilisateurOuvert}
+          onClose={() => setCompteOuvert(null)}
+        />
+      )}
 
       {data && (
         <p className="text-xs text-muted-foreground">

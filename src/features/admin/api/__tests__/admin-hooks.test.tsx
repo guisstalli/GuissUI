@@ -153,7 +153,7 @@ describe('useCreateUser', () => {
       role: 'DOCTEUR',
       first_name: 'Fatou',
       last_name: 'Diallo',
-      title: 'MRS',
+      title: 'MME',
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));

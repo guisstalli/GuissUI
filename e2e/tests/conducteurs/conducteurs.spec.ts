@@ -156,7 +156,7 @@ test("page est cliquable après fermeture d'un dialog (no pointer-events freeze)
     // le dialogue restait ouvert, ce que montrent les captures d'échec.
     const closeBtn = page
       .getByRole('dialog')
-      .getByRole('button', { name: 'Close' })
+      .getByRole('button', { name: 'Fermer' })
       .first();
     if (await closeBtn.isVisible({ timeout: 3000 })) {
       await closeBtn.click();

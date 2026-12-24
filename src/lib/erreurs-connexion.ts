@@ -6,6 +6,7 @@ import { dansCombien } from '@/utils/limite-debit';
  */
 const LIMITE = 'LIMITE_ATTEINTE:';
 export const SERVICE_INDISPONIBLE = 'SERVICE_INDISPONIBLE';
+export const COMPTE_NON_HABILITE = 'COMPTE_NON_HABILITE';
 
 export const codeLimite = (secondes: number | null): string =>
   `${LIMITE}${secondes ?? ''}`;
@@ -17,6 +18,12 @@ export function messageErreurConnexion(code: string): string {
   }
   if (code === SERVICE_INDISPONIBLE) {
     return 'Le service de connexion est momentanément indisponible. Réessayez dans quelques instants.';
+  }
+  if (code === COMPTE_NON_HABILITE) {
+    return "Ce compte n'a pas accès à l'application. Demandez l'accès à un administrateur.";
+  }
+  if (code.startsWith('OAuth') || code === 'Callback') {
+    return "La connexion n'a pas abouti. Réessayez.";
   }
   return 'Identifiants incorrects. Veuillez réessayer.';
 }

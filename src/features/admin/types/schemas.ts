@@ -24,6 +24,7 @@ export const UserListItemSchema = z.object({
       last_name: z.string(),
       title: z.string(),
       avatar: z.string().nullable(),
+      numero_ordre: z.string().optional(),
     })
     .nullable(),
 });
@@ -38,16 +39,16 @@ export const PaginatedUsersSchema = z.object({
 /**
  * Rôles réellement créables via l'API.
  *
- * Le backend (`user_create_by_admin`) refuse tout autre rôle : « ne peut créer
- * que des comptes staff, admin, docteur ou technicien ». SUPERUSER en est exclu
+ * Le backend (`user_create_by_admin`) refuse tout autre rôle. SUPERUSER en est exclu
  * pour empêcher une escalade de privilèges depuis l'interface — il se crée en
- * ligne de commande. Le schéma acceptait les six rôles, soit deux valeurs qui
- * produisaient un 400 côté serveur.
+ * ligne de commande. DATA_ENTRY et les rôles médicaux sont
+ * réservés au superutilisateur : le serveur le vérifie.
  */
 export const CREATABLE_ROLES = [
   'STAFF',
   'DOCTEUR',
   'TECHNICIEN',
+  'DATA_ENTRY',
   'ADMIN',
 ] as const;
 
@@ -59,7 +60,7 @@ export const CreateUserSchema = z.object({
   }),
   first_name: z.string().min(1, 'Requis'),
   last_name: z.string().min(1, 'Requis'),
-  title: z.enum(['MR', 'MRS', '']).optional(),
+  title: z.enum(['MR', 'MME', 'MLLE', '']).optional(),
 });
 
 export const AuditLogSchema = z.object({
