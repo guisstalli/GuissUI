@@ -333,19 +333,19 @@ export default function DriverDetailPage() {
 
       {/* Driver header */}
       <div className="mb-6 rounded-lg border border-border bg-card p-4">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex size-12 items-center justify-center rounded-lg bg-muted">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted">
               <User
                 className="size-6 text-muted-foreground"
                 aria-hidden="true"
               />
             </div>
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">
+            <div className="min-w-0">
+              <h2 className="break-words text-lg font-semibold text-foreground">
                 {driver.patient.full_name}
               </h2>
-              <div className="mt-1 flex items-center gap-3 text-sm font-medium text-muted-foreground">
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm font-medium text-muted-foreground">
                 <span className="font-mono">
                   {driver.patient.numero_identifiant}
                 </span>

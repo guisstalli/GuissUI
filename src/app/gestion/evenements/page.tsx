@@ -67,7 +67,7 @@ export default function GestionEvenementsPage() {
           <div
             role="group"
             aria-label="Filtrer les événements"
-            className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1"
+            className="flex max-w-full flex-wrap gap-1 rounded-xl bg-muted p-1"
           >
             {FILTRES.map(({ valeur, libelle }) => (
               <button

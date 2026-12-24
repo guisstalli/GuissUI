@@ -42,7 +42,7 @@ export function AdultExamTechnicalPanel({
         value={technicalSubsection}
         onValueChange={(v) => setTechnicalSubsection(v as TechnicalSubsection)}
       >
-        <TabsList className="w-full justify-start overflow-x-auto rounded-none border-b bg-transparent p-0">
+        <TabsList className="w-full justify-start rounded-none border-b bg-transparent p-0">
           <TabsTrigger
             value="acuity"
             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"

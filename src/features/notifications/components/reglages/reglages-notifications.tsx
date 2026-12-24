@@ -70,7 +70,7 @@ function Formulaire({ serveur }: { serveur: ReglesNotifications }) {
         if (envoi && !incomplet) enregistrer(envoi);
       }}
     >
-      <div className="sticky -top-6 z-10 -mx-6 -mt-6 flex flex-wrap items-center justify-between gap-3 bg-background px-6 py-4">
+      <div className="sticky -top-4 z-10 -mx-4 -mt-4 flex flex-wrap items-center justify-between gap-3 bg-background p-4 sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6">
         <div>
           <h2 className="text-xl font-semibold">Notifications</h2>
           <p className="text-[13px] text-muted-foreground">

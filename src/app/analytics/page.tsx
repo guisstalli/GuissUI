@@ -351,12 +351,12 @@ export default function AnalyticsPage() {
                   {/* Colonne gauche */}
                   <div className="flex flex-col space-y-6 @5xl:col-span-8">
                     {reqTimeline.data && (
-                      <div className="min-h-[400px] flex-1">
+                      <div className="min-h-[400px]">
                         <TimelineChart data={reqTimeline.data.timeline} />
                       </div>
                     )}
 
-                    <div className="grid min-h-[300px] flex-1 gap-6 @3xl:grid-cols-2">
+                    <div className="grid min-h-[300px] gap-6 @3xl:grid-cols-2">
                       {reqVA.data && (
                         <VisualAcuityBarChart
                           data={reqVA.data}
@@ -372,7 +372,7 @@ export default function AnalyticsPage() {
                     </div>
 
                     {reqSymptoms.data && (
-                      <div className="min-h-[350px] flex-1">
+                      <div className="min-h-[350px]">
                         <SymptomsGroupedBar data={reqSymptoms.data} />
                       </div>
                     )}

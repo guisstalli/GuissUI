@@ -67,8 +67,8 @@ function ParinaudSelect({ name, label }: { name: string; label: string }) {
             value={field.value?.toString() ?? ''}
           >
             <FormControl>
-              <SelectTrigger>
-                <SelectValue placeholder="Sélectionner..." />
+              <SelectTrigger className="w-full px-2 sm:px-3">
+                <SelectValue placeholder="Choisir" />
               </SelectTrigger>
             </FormControl>
             <SelectContent>
@@ -155,7 +155,7 @@ function StadeSelect({
             value={field.value ?? ''}
           >
             <FormControl>
-              <SelectTrigger>
+              <SelectTrigger className="w-full px-2 sm:px-3">
                 <SelectValue placeholder="Stade requis..." />
               </SelectTrigger>
             </FormControl>
@@ -189,7 +189,7 @@ function AcuiteGroup({
       <Label className="text-xs font-medium text-muted-foreground">
         {title}
       </Label>
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         {EYES.map((eye) => (
           <AcuiteInput
             key={eye.key}
@@ -198,7 +198,7 @@ function AcuiteGroup({
           />
         ))}
       </div>
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <StadeSelect
           acuiteName={`${prefix}${fieldPrefix}_od`}
           stadeName={`${prefix}${fieldPrefix}_od_stade`}
@@ -248,7 +248,7 @@ export function VisualAcuityForm({ namePrefix = '' }: VisualAcuityFormProps) {
         <Label className="text-xs font-medium text-muted-foreground">
           Parinaud (Vision de près)
         </Label>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
           {EYES.map((eye) => (
             <ParinaudSelect
               key={eye.key}
@@ -293,7 +293,7 @@ export function VisualAcuityForm({ namePrefix = '' }: VisualAcuityFormProps) {
             <Label className="text-xs font-semibold text-medical-info">
               Acuité avec correction prescrite (AVAC)
             </Label>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-2 sm:gap-4">
               {EYES.map((eye) => (
                 <AcuiteInput
                   key={eye.key}

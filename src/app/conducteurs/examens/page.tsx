@@ -126,8 +126,8 @@ export default function ConducteursExamensPage() {
       </div>
 
       {/* Filters */}
-      <div className="mb-6 flex items-center gap-4">
-        <div className="relative max-w-sm flex-1">
+      <div className="mb-6 flex flex-wrap items-center gap-3 sm:gap-4">
+        <div className="relative w-full max-w-sm sm:w-auto sm:min-w-56 sm:flex-1">
           <Search
             className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
