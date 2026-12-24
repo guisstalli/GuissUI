@@ -77,14 +77,20 @@ export const BiomicroscopyLesions = ({
                 <li key={item.value} className="flex justify-between gap-2">
                   <span>{LIBELLES[item.value] ?? item.value}</span>
                   <span className="text-right">
-                    <span className="font-medium">{item.patients_pct} %</span>{' '}
+                    {item.patients_pct != null && (
+                      <span className="font-medium">
+                        {item.patients_pct} %{' '}
+                      </span>
+                    )}
                     <Effectif
                       count={item.patients}
                       total={structure.examined_patients}
                       unit="patient"
                     />
                     <br />
-                    <span className="font-medium">{item.eyes_pct} %</span>{' '}
+                    {item.eyes_pct != null && (
+                      <span className="font-medium">{item.eyes_pct} % </span>
+                    )}
                     <Effectif
                       count={item.eyes}
                       total={structure.examined_eyes}

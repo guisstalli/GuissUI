@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AnalyticsBiomicroscopy } from '../../types/types';
 
 import { BiomicroscopyLesions } from './biomicroscopy-lesions';
+import { PetitEffectif } from './pourcentage';
 
 const COLORS = ['#22c55e', '#ef4444', '#f59e0b', '#8b5cf6', '#3b82f6'];
 
@@ -14,12 +15,16 @@ function pct(val: number) {
 
 type DonutProps = {
   title: string;
-  slices: { name: string; value: number; color: string }[];
+  slices: { name: string; value: number | null; color: string }[];
   sampleSize: number;
+  minSample?: number;
 };
 
-function MiniDonut({ title, slices, sampleSize }: DonutProps) {
-  const filtered = slices.filter((s) => s.value > 0);
+function MiniDonut({ title, slices, sampleSize, minSample }: DonutProps) {
+  const estMasque = slices.every((s) => s.value == null);
+  const filtered = slices.filter(
+    (s): s is typeof s & { value: number } => s.value != null && s.value > 0,
+  );
   return (
     <div className="space-y-2">
       <p className="text-xs font-semibold uppercase text-muted-foreground">
@@ -65,7 +70,13 @@ function MiniDonut({ title, slices, sampleSize }: DonutProps) {
           </div>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">Aucune donnée.</p>
+        <p className="text-sm text-muted-foreground">
+          {estMasque ? (
+            <PetitEffectif minSample={minSample} />
+          ) : (
+            'Aucune donnée.'
+          )}
+        </p>
       )}
     </div>
   );
@@ -109,6 +120,7 @@ export const BiomicroscopySection = ({ data }: BiomicroscopySectionProps) => {
               <MiniDonut
                 title="Cristallin"
                 sampleSize={anterior.cristallin.sample_size}
+                minSample={anterior.cristallin.min_sample}
                 slices={[
                   {
                     name: 'Normal',
@@ -135,6 +147,7 @@ export const BiomicroscopySection = ({ data }: BiomicroscopySectionProps) => {
               <MiniDonut
                 title="Cornée"
                 sampleSize={anterior.cornee.sample_size}
+                minSample={anterior.cornee.min_sample}
                 slices={[
                   {
                     name: 'Normale',
@@ -170,6 +183,7 @@ export const BiomicroscopySection = ({ data }: BiomicroscopySectionProps) => {
               <MiniDonut
                 title="Papille"
                 sampleSize={posterior.papille.sample_size}
+                minSample={posterior.papille.min_sample}
                 slices={[
                   {
                     name: 'Normale',
@@ -196,6 +210,7 @@ export const BiomicroscopySection = ({ data }: BiomicroscopySectionProps) => {
               <MiniDonut
                 title="Macula"
                 sampleSize={posterior.macula.sample_size}
+                minSample={posterior.macula.min_sample}
                 slices={[
                   {
                     name: 'Normale',

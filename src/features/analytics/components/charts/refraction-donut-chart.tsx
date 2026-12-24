@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 import type { AnalyticsRefraction } from '../../types/types';
 
+import { PetitEffectif } from './pourcentage';
 import { RefractionDetails } from './refraction-details';
 import { UnitesEchantillon } from './unites-echantillon';
 
@@ -41,6 +42,7 @@ export const RefractionDonutChart = ({ data }: RefractionDonutChartProps) => {
   }
 
   const { kpis } = data;
+  const estMasque = kpis.pct_normal == null;
 
   const chartData = [
     {
@@ -61,7 +63,7 @@ export const RefractionDonutChart = ({ data }: RefractionDonutChartProps) => {
       count: kpis.normal_count,
       fill: COLORS.Normal,
     },
-  ].filter((d) => d.value > 0);
+  ].filter((d) => d.value != null && d.value > 0);
 
   return (
     <Card className="h-full">
@@ -79,38 +81,44 @@ export const RefractionDonutChart = ({ data }: RefractionDonutChartProps) => {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[250px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={chartData}
-                cx="50%"
-                cy="50%"
-                innerRadius={60}
-                outerRadius={80}
-                paddingAngle={5}
-                dataKey="value"
-              >
-                {chartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.fill} />
-                ))}
-              </Pie>
-              <Tooltip
-                formatter={(value, _name, item) => {
-                  const count = (item?.payload as { count?: number })?.count;
-                  return [
-                    count != null
-                      ? `${value} % (${count} sur ${kpis.sample_size} yeux)`
-                      : `${value} %`,
-                    'Proportion',
-                  ];
-                }}
-                contentStyle={{ borderRadius: '8px' }}
-              />
-              <Legend verticalAlign="bottom" height={36} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
+        {estMasque ? (
+          <div className="flex h-[250px] items-center justify-center">
+            <PetitEffectif minSample={kpis.min_sample} />
+          </div>
+        ) : (
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={60}
+                  outerRadius={80}
+                  paddingAngle={5}
+                  dataKey="value"
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.fill} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  formatter={(value, _name, item) => {
+                    const count = (item?.payload as { count?: number })?.count;
+                    return [
+                      count != null
+                        ? `${value} % (${count} sur ${kpis.sample_size} yeux)`
+                        : `${value} %`,
+                      'Proportion',
+                    ];
+                  }}
+                  contentStyle={{ borderRadius: '8px' }}
+                />
+                <Legend verticalAlign="bottom" height={36} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        )}
         <div className="mt-4 flex items-center justify-between border-t pt-4 text-sm">
           <span className="text-muted-foreground">Eq. Sphérique Moy.</span>
           <span className="text-lg font-bold">

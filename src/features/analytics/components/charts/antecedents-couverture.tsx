@@ -25,7 +25,9 @@ export const AntecedentsCouverture = ({ data }: AntecedentsCouvertureProps) => {
             Couverture
           </h4>
           <p>
-            <span className="font-medium">{coverage.coverage_pct} %</span>{' '}
+            {coverage.coverage_pct != null && (
+              <span className="font-medium">{coverage.coverage_pct} % </span>
+            )}
             <Effectif
               count={coverage.with_record}
               total={coverage.patients_examined}

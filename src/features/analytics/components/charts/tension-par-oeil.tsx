@@ -23,7 +23,9 @@ export const TensionParOeil = ({ byEye }: TensionParOeilProps) => (
           </div>
           <div>
             &gt; 21 :{' '}
-            <span className="font-medium">{oeil.pct_to_above_21} %</span>{' '}
+            {oeil.pct_to_above_21 != null && (
+              <span className="font-medium">{oeil.pct_to_above_21} % </span>
+            )}
             <Effectif
               count={oeil.count_to_above_21}
               total={oeil.sample_size}

@@ -21,6 +21,7 @@ import { AcuiteSansCorrection } from './acuite-sans-correction';
 import { DrilldownHint } from './drilldown-hint';
 import { Effectif } from './effectif';
 import { MoyenneLogmar } from './moyenne-logmar';
+import { PetitEffectif } from './pourcentage';
 import { UniteAcuiteSelector } from './unite-acuite-selector';
 import { UnitesEchantillon } from './unites-echantillon';
 
@@ -56,6 +57,7 @@ export const VisualAcuityBarChart = ({
   }
 
   const { kpis } = data;
+  const estMasque = kpis.pct_av_less_than_10 == null;
 
   const chartData = [
     {
@@ -131,49 +133,62 @@ export const VisualAcuityBarChart = ({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-[250px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={chartData}
-              layout="vertical"
-              margin={{ top: 0, right: 30, left: 0, bottom: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-              <XAxis type="number" unit="%" domain={[0, 100]} fontSize={12} />
-              <YAxis type="category" dataKey="name" fontSize={11} width={120} />
-              <Tooltip
-                formatter={(value, _name, item) => {
-                  const count = (item?.payload as { count?: number })?.count;
-                  return [
-                    count != null
-                      ? `${value} % (${count} sur ${kpis.sample_size} ${PLURIEL[unite]})`
-                      : `${value} %`,
-                    'Proportion',
-                  ];
-                }}
-                contentStyle={{ borderRadius: '8px' }}
-              />
-              <Bar
-                dataKey="value"
-                radius={[0, 4, 4, 0]}
-                barSize={24}
-                onClick={onSegmentClick ? handleBarClick : undefined}
-                cursor={onSegmentClick ? 'pointer' : undefined}
-                activeBar={onSegmentClick ? { fillOpacity: 0.8 } : undefined}
+        {estMasque ? (
+          <div className="flex h-[250px] items-center justify-center">
+            <PetitEffectif minSample={kpis.min_sample} />
+          </div>
+        ) : (
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData}
+                layout="vertical"
+                margin={{ top: 0, right: 30, left: 0, bottom: 0 }}
               >
-                {chartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                <XAxis type="number" unit="%" domain={[0, 100]} fontSize={12} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  fontSize={11}
+                  width={120}
+                />
+                <Tooltip
+                  formatter={(value, _name, item) => {
+                    const count = (item?.payload as { count?: number })?.count;
+                    return [
+                      count != null
+                        ? `${value} % (${count} sur ${kpis.sample_size} ${PLURIEL[unite]})`
+                        : `${value} %`,
+                      'Proportion',
+                    ];
+                  }}
+                  contentStyle={{ borderRadius: '8px' }}
+                />
+                <Bar
+                  dataKey="value"
+                  radius={[0, 4, 4, 0]}
+                  barSize={24}
+                  onClick={onSegmentClick ? handleBarClick : undefined}
+                  cursor={onSegmentClick ? 'pointer' : undefined}
+                  activeBar={onSegmentClick ? { fillOpacity: 0.8 } : undefined}
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
         <ul className="mt-3 space-y-1 text-xs">
           {chartData.map((entry) => (
             <li key={entry.name} className="flex justify-between gap-2">
               <span className="text-muted-foreground">{entry.name}</span>
               <span>
-                <span className="font-medium">{entry.value} %</span>{' '}
+                {entry.value != null && (
+                  <span className="font-medium">{entry.value} % </span>
+                )}
                 <Effectif
                   count={entry.count}
                   total={kpis.sample_size}
