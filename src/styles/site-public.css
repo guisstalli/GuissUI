@@ -61,7 +61,10 @@
     U+2212, U+2215, U+FEFF, U+FFFD;
 }
 .site-public {
-  --ink: #121212;
+  /* Bleu par défaut, comme le site public ; « noir » s'il est réglé ainsi. */
+  --ink: #0f172a;
+  --marque: #0369a1;
+  --marque-survol: #075985;
   --g6: #555;
   --g5: #707070;
   --g3: #ccc;
@@ -80,6 +83,11 @@
   background: #fff;
   min-height: 100%;
   -webkit-font-smoothing: antialiased;
+}
+.site-public[data-couleur='noir'] {
+  --ink: #121212;
+  --marque: #121212;
+  --marque-survol: #000;
 }
 .site-public * {
   box-sizing: border-box;
@@ -107,7 +115,7 @@
   color: inherit;
 }
 .site-public :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--marque);
   outline-offset: 3px;
 }
 .site-public .c {
@@ -173,8 +181,8 @@
   min-height: 52px;
   padding: 0 26px;
   border-radius: 99px;
-  border: 1px solid var(--ink);
-  background: var(--ink);
+  border: 1px solid var(--marque);
+  background: var(--marque);
   color: #fff;
   font-weight: 600;
   font-size: 16px;
@@ -185,14 +193,14 @@
     transform 0.15s;
 }
 .site-public .bt:hover {
-  background: #000;
+  background: var(--marque-survol);
 }
 .site-public .bt:active {
   transform: scale(0.98);
 }
 .site-public .bt.s {
   background: #fff;
-  color: var(--ink);
+  color: var(--marque);
 }
 .site-public .bt.s:hover {
   background: var(--g1);
@@ -220,6 +228,7 @@
   border: 0;
   padding: 0;
   cursor: pointer;
+  color: var(--marque);
 }
 .site-public .ln:hover {
   text-decoration: underline;
@@ -240,12 +249,12 @@
   text-decoration: none;
 }
 .site-public .pi:hover {
-  border-color: var(--ink);
+  border-color: var(--marque);
 }
 .site-public .pi[aria-pressed='true'],
 .site-public .pi[aria-current='true'] {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--marque);
+  border-color: var(--marque);
   color: #fff;
 }
 .site-public .top {
@@ -270,7 +279,7 @@
   border-bottom: 2px solid transparent;
 }
 .site-public .top nav a[aria-current] {
-  border-color: var(--ink);
+  border-color: var(--marque);
   font-weight: 600;
 }
 .site-public .mq {
@@ -509,10 +518,10 @@
 .site-public .jg i {
   display: block;
   height: 100%;
-  background: var(--ink);
+  background: var(--marque);
 }
 .site-public .ft {
-  background: #121212;
+  background: var(--ink);
   color: #fff;
   margin-top: 80px;
 }
@@ -584,7 +593,7 @@
   top: -80px;
   z-index: 20;
   padding: 12px 20px;
-  background: var(--ink);
+  background: var(--marque);
   color: #fff;
 }
 .site-public .evitement:focus {
@@ -695,7 +704,7 @@
 .site-public .accord input {
   width: 22px;
   height: 22px;
-  accent-color: #121212;
+  accent-color: var(--marque);
   flex: none;
   margin: 2px 0 0 4px;
 }
@@ -710,7 +719,7 @@
   width: 100%;
 }
 .site-public .numero {
-  border: 2px solid var(--ink);
+  border: 2px solid var(--marque);
   border-radius: 4px;
   padding: 18px 26px;
   font-size: clamp(22px, 2.4vw, 32px);
@@ -736,7 +745,7 @@
   cursor: pointer;
 }
 .site-public .choix:hover {
-  border-color: var(--ink);
+  border-color: var(--marque);
 }
 .site-public .choix strong {
   font-size: 17px;
@@ -768,7 +777,7 @@
   line-height: 1;
 }
 .site-public .jour:hover {
-  border-color: var(--ink);
+  border-color: var(--marque);
   background: var(--g0);
 }
 .site-public .jour[disabled] {
@@ -779,8 +788,8 @@
 }
 .site-public .choix[aria-pressed='true'],
 .site-public .jour[aria-pressed='true'] {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--marque);
+  border-color: var(--marque);
   color: #fff;
 }
 .site-public .carte-noire {

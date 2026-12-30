@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import { CoquePublique } from '@/components/public/coque-publique/coque-publique';
+import { couleurDuSite } from '@/lib/couleur-du-site';
 
 export const metadata: Metadata = {
   title: 'Prendre rendez-vous | Guiss',
@@ -9,10 +10,14 @@ export const metadata: Metadata = {
     'Demandez un rendez-vous au Centre de Vision Madoune Robert Ndiaye, à Thiès.',
 };
 
-export default function RendezVousLayout({
+export default async function RendezVousLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  return <CoquePublique rubrique="rendez-vous">{children}</CoquePublique>;
+  return (
+    <CoquePublique rubrique="rendez-vous" couleur={await couleurDuSite()}>
+      {children}
+    </CoquePublique>
+  );
 }
