@@ -381,6 +381,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
                         setComplementarySubsection={setComplementarySubsection}
                         handleSaveComplementary={handleSaveComplementary}
                         isSaving={isSaving}
+                        marquerVu={saisie.marquerVu}
                         clinicalExamId={clinicalExamId}
                       />
                     )}

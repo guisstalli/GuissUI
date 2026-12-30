@@ -43,6 +43,12 @@ interface Enregistrement<TExamen> {
   blocs: readonly string[];
   /** Blocs envoyés même sans modification. */
   toujours?: readonly string[];
+  /**
+   * Blocs préremplis, envoyés sans modification s'ils n'ont jamais été
+   * enregistrés ET si l'utilisateur les a eus à l'écran : cliquer sur
+   * « Sauvegarder » devant « Normal » vaut constat, sinon rien n'est affirmé.
+   */
+  siVus?: readonly string[];
   /** Envoyer même si aucun bloc n'a changé (autre donnée à écrire). */
   forcer?: boolean;
   /** Blocs effacés par cette écriture : la saisie affichée reste, sans être envoyée. */
@@ -95,6 +101,7 @@ export function useSaisieExamen<
   const viergeRef = useRef<Record<string, Valeurs> | null>(null);
   const baseRef = useRef<Record<string, Valeurs>>({});
   const presentsRef = useRef<ReadonlySet<string>>(new Set());
+  const vusRef = useRef<Set<string>>(new Set());
   const examenRef = useRef<TExamen | undefined>(undefined);
   const fileRef = useRef<Promise<unknown>>(Promise.resolve());
   const enVolRef = useRef(0);
@@ -105,6 +112,14 @@ export function useSaisieExamen<
   const hydratationRef = useRef(false);
 
   const [conflits, setConflits] = useState<ConflitChamp[]>([]);
+
+  // La clé porte l'examen : passer à un autre examen repart de zéro.
+  const marquerVu = useCallback(
+    (bloc: string) => {
+      vusRef.current.add(`${examenId}:${bloc}`);
+    },
+    [examenId],
+  );
 
   const valeursDe = useCallback(
     (bloc: string): Valeurs =>
@@ -481,13 +496,13 @@ export function useSaisieExamen<
         return { statut: 'echec' };
       }
       const version = examenRef.current?.version;
-      // Un bloc jamais enregistré part avec le reste du volet : ses valeurs par
-      // défaut affichées à l'écran étaient déjà enregistrées ainsi.
       const aEnvoyer = demande.blocs.filter(
         (bloc) =>
           version === undefined ||
           demande.toujours?.includes(bloc) ||
-          !presentsRef.current.has(bloc) ||
+          (!presentsRef.current.has(bloc) &&
+            vusRef.current.has(`${examenId}:${bloc}`) &&
+            demande.siVus?.includes(bloc)) ||
           champsModifies(baseRef.current[bloc] ?? {}, valeursDe(bloc)).length >
             0,
       );
@@ -533,6 +548,7 @@ export function useSaisieExamen<
     [
       addNotification,
       appliquer,
+      examenId,
       reprendreApresRefus,
       retirerPropose,
       valeursDe,
@@ -571,6 +587,7 @@ export function useSaisieExamen<
     conflits,
     enregistrer,
     estModifie,
+    marquerVu,
     reprendreBrouillon,
     resoudre,
     supprimerBrouillon,
@@ -581,6 +598,7 @@ export type SaisieExamen = Pick<
   ReturnType<typeof useSaisieExamen>,
   | 'brouillonPropose'
   | 'conflits'
+  | 'marquerVu'
   | 'reprendreBrouillon'
   | 'resoudre'
   | 'supprimerBrouillon'

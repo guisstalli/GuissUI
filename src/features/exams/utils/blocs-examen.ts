@@ -38,6 +38,20 @@ export const BLOCS_VOLET_CLINIQUE = [
   'og.bp_sg_posterieur',
 ] as const;
 
+export const BLOCS_BIOMICROSCOPIE = [
+  'od.bp_sg_anterieur',
+  'od.bp_sg_posterieur',
+  'og.bp_sg_anterieur',
+  'og.bp_sg_posterieur',
+] as const;
+
+/**
+ * Blocs dont l'écran vierge affirme déjà un résultat : « Aucun » symptôme,
+ * segment « Normal ». Tant que personne ne les a eus sous les yeux, les
+ * enregistrer inventerait un constat clinique.
+ */
+export const BLOCS_PREREMPLIS = ['plaintes', ...BLOCS_BIOMICROSCOPIE] as const;
+
 export const BLOCS_CLINIQUES_ENFANT = [
   'visionBinoculaire',
   'clinicalCheck',

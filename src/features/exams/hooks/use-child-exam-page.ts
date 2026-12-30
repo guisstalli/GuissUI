@@ -34,14 +34,11 @@ import {
 import {
   BLOCS_CLINIQUES_ENFANT,
   BLOCS_ENFANT,
+  BLOCS_PREREMPLIS,
   BLOCS_TECHNIQUES,
   BLOCS_VOLET_CLINIQUE,
   blocsExamenEnfant,
 } from '@/features/exams/utils/blocs-examen';
-import {
-  conclusionEstAValider,
-  hasFilledConclusion,
-} from '@/features/exams/utils/conclusion-status';
 import {
   mapBiomicroscopyAnteriorFormToApi,
   mapBiomicroscopyPosteriorFormToApi,
@@ -57,6 +54,7 @@ import {
   extraireMesuresManquantes,
   type MesuresNonFaites,
 } from '@/features/exams/utils/mesures-non-faites';
+import { statutExamenEnfant } from '@/features/exams/utils/statut-sections';
 import { validerSection } from '@/features/exams/utils/valider-section';
 import {
   usePersistentLocalTabState,
@@ -438,22 +436,7 @@ export function useChildExamPage() {
   // Statut des sections, d'après ce que le serveur a enregistré.
   useEffect(() => {
     if (!examData) return;
-    setSectionStatus({
-      technical: !!(
-        examData.visual_acuity ||
-        examData.refraction ||
-        examData.ocular_tension
-      ),
-      clinical: !!(
-        examData.reflet_pupillaire ||
-        examData.fo ||
-        examData.vision_binoculaire
-      ),
-      complementary: !!examData.clinical_examen,
-      conclusion:
-        hasFilledConclusion(examData.clinical_examen?.conclusion) &&
-        !conclusionEstAValider(examData.clinical_examen?.conclusion),
-    });
+    setSectionStatus(statutExamenEnfant(examData));
   }, [examData]);
 
   /** Dit QUEL champ corriger, au lieu d'un refus du serveur sans contexte. */
@@ -576,7 +559,7 @@ export function useChildExamPage() {
     });
     if (resultat.statut === 'rien') signalerRien();
     if (resultat.statut !== 'enregistre') return;
-    setSectionStatus((prev) => ({ ...prev, technical: true }));
+    setSectionStatus(statutExamenEnfant(resultat.examen));
   }, [
     enregistrer,
     saveTechnical,
@@ -640,7 +623,10 @@ export function useChildExamPage() {
       signalerRien();
       return;
     }
-    setSectionStatus((prev) => ({ ...prev, clinical: true }));
+    const enregistre = clinique.statut === 'enregistre' ? clinique : technique;
+    if (enregistre.statut === 'enregistre') {
+      setSectionStatus(statutExamenEnfant(enregistre.examen));
+    }
   }, [
     aRelire,
     enregistrer,
@@ -656,6 +642,7 @@ export function useChildExamPage() {
   const handleSaveComplementary = useCallback(async () => {
     const resultat = await enregistrer({
       blocs: BLOCS_VOLET_CLINIQUE,
+      siVus: BLOCS_PREREMPLIS,
       forcer: aRelire,
       valider: () =>
         validerSection(
@@ -702,7 +689,7 @@ export function useChildExamPage() {
     });
     if (resultat.statut === 'rien') signalerRien();
     if (resultat.statut !== 'enregistre') return;
-    setSectionStatus((prev) => ({ ...prev, complementary: true }));
+    setSectionStatus(statutExamenEnfant(resultat.examen));
   }, [
     aRelire,
     enregistrer,
@@ -731,13 +718,7 @@ export function useChildExamPage() {
         }),
     });
     if (resultat.statut !== 'enregistre') return;
-    // Une conclusion à valider n'est pas « faite » (PRE-8).
-    setSectionStatus((prev) => ({
-      ...prev,
-      conclusion: !conclusionEstAValider(
-        resultat.examen.clinical_examen?.conclusion,
-      ),
-    }));
+    setSectionStatus(statutExamenEnfant(resultat.examen));
     setShowSaveDialog(false);
   }, [enregistrer, saveClinical, form, numericExamId, signalerSaisie]);
 

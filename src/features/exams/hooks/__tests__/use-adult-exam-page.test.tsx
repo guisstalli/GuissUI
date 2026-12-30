@@ -177,19 +177,41 @@ describe('B. blocs modifiés et version', () => {
     expect(Object.keys(page.serveur.envois[0].corps)).toEqual(['conclusion']);
   });
 
-  it('enregistre aussi les blocs absents du serveur (premier enregistrement)', async () => {
+  it("la conclusion seule n'affirme ni symptôme ni examen de l'œil", async () => {
     const page = await ouvrir({
       examen: { ...EXAMEN_ADULTE, clinical_examen: null },
     });
-    page.taper('plaintes.autre', 'Gêne');
+    act(() => {
+      page.result.current.saisie.marquerVu('plaintes');
+      page.result.current.saisie.marquerVu('od.bp_sg_anterieur');
+    });
+    page.taper('conclusion.observation', 'À revoir');
+    await page.enregistrer('conclusion');
+    expect(Object.keys(page.serveur.envois[0].corps)).toEqual(['conclusion']);
+    expect(page.result.current.sectionStatus.clinical).toEqual({
+      plaintes: false,
+      biomicroscopy: false,
+      perimetry: false,
+      attachments: false,
+    });
+  });
+
+  it('premier enregistrement du volet : la saisie et les blocs préremplis affichés, pas les autres', async () => {
+    const page = await ouvrir({
+      examen: { ...EXAMEN_ADULTE, clinical_examen: null },
+    });
+    act(() => page.result.current.saisie.marquerVu('plaintes'));
+    page.taper('perimetry.score_esternmen', 5);
     await page.enregistrer('clinical');
     expect(Object.keys(page.serveur.envois[0].corps).sort()).toEqual([
-      'conclusion',
-      'od',
-      'og',
       'perimetry',
       'plaintes',
     ]);
+    expect(page.result.current.sectionStatus.clinical).toMatchObject({
+      plaintes: true,
+      biomicroscopy: false,
+      perimetry: true,
+    });
   });
 
   it('409 sur un autre bloc : recharge, réessaie une fois et prévient', async () => {
