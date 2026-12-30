@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { optionalPhoneSchema } from '@/utils/phone';
+import { champsSitePatient } from '@/utils/site-patient';
 
 // =============================================================================
 // ENUMS
@@ -115,6 +116,7 @@ export const PatientCreateSchema = z.object({
   date_de_naissance: z.string().min(1, 'La date de naissance est requise'),
   sex: SexEnum,
   phone_number: optionalPhoneSchema,
+  ...champsSitePatient,
 });
 
 /**

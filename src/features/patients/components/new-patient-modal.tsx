@@ -7,6 +7,10 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
+import {
+  ChampSitePatient,
+  type RenduSelecteurSite,
+} from '@/components/site-patient/champ-site-patient';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -37,19 +41,27 @@ import { PhoneLookupHint } from '@/features/patients/components/phone-lookup-hin
 import { SEX_LABELS } from '@/features/patients/types/schemas';
 import { cn } from '@/lib/utils';
 import { optionalPhoneSchema } from '@/utils/phone';
+import {
+  champsSitePatient,
+  exigerSitePatient,
+  sitePatientPourApi,
+} from '@/utils/site-patient';
 
 export type PatientType = 'adult' | 'child' | null;
 
 // Schéma de validation du formulaire avec date de naissance
-const patientFormSchema = z.object({
-  last_name: z.string().min(1, 'Le nom est requis'),
-  name: z.string().min(1, 'Le prénom est requis'),
-  date_de_naissance: z.string().min(1, 'La date de naissance est requise'),
-  sex: z.enum(['H', 'F', 'A'], {
-    required_error: 'Le sexe est requis',
-  }),
-  phone_number: optionalPhoneSchema,
-});
+const patientFormSchema = z
+  .object({
+    last_name: z.string().min(1, 'Le nom est requis'),
+    name: z.string().min(1, 'Le prénom est requis'),
+    date_de_naissance: z.string().min(1, 'La date de naissance est requise'),
+    sex: z.enum(['H', 'F', 'A'], {
+      required_error: 'Le sexe est requis',
+    }),
+    phone_number: optionalPhoneSchema,
+    ...champsSitePatient,
+  })
+  .superRefine((data, ctx) => exigerSitePatient(data, ctx));
 
 export type PatientFormValues = z.infer<typeof patientFormSchema>;
 
@@ -78,12 +90,14 @@ interface NewPatientModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPatientCreated?: () => void;
+  selecteurSite: RenduSelecteurSite;
 }
 
 export function NewPatientModal({
   open,
   onOpenChange,
   onPatientCreated,
+  selecteurSite,
 }: NewPatientModalProps) {
   const [step, setStep] = useState<'type' | 'form'>('type');
   const [patientType, setPatientType] = useState<PatientType>(null);
@@ -105,6 +119,8 @@ export function NewPatientModal({
       date_de_naissance: '',
       sex: undefined,
       phone_number: '',
+      site: null,
+      site_inconnu_motif: null,
     },
   });
 
@@ -172,6 +188,7 @@ export function NewPatientModal({
       date_de_naissance: data.date_de_naissance,
       sex: data.sex,
       phone_number: data.phone_number || undefined,
+      ...sitePatientPourApi(data),
     });
   };
 
@@ -393,6 +410,8 @@ export function NewPatientModal({
                       </p>
                     </div>
                   )}
+
+                  <ChampSitePatient selecteur={selecteurSite} />
                 </div>
 
                 {/* Section Contact */}

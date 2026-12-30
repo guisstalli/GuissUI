@@ -107,7 +107,15 @@ export const SiteFormModal = ({
           </DialogTitle>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              // Ouvert depuis un autre formulaire, l'événement React remonterait
+              // jusqu'à lui et l'enverrait aussi.
+              e.stopPropagation();
+              void form.handleSubmit(onSubmit)(e);
+            }}
+            className="space-y-4"
+          >
             <FormField
               control={form.control}
               name="libelle"

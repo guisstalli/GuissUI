@@ -139,6 +139,53 @@ describe('DriverForm — soumission valide', () => {
   });
 });
 
+// ─── Site du patient ──────────────────────────────────────────────────────────
+
+describe('DriverForm — site du patient', () => {
+  const selecteurSite = (
+    _site: number | null,
+    changer: (site: number | null) => void,
+  ) => (
+    <button type="button" onClick={() => changer(4)}>
+      Choisir Thiès
+    </button>
+  );
+
+  test('exigé quand la fiche patient est créée ici', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <DriverForm
+        defaultValues={VALID_DEFAULTS}
+        onSubmit={onSubmit}
+        selecteurSite={selecteurSite}
+      />,
+    );
+    const creer = screen.getByRole('button', { name: /créer le conducteur/i });
+
+    await userEvent.click(creer);
+    expect(
+      await screen.findByText('Choisissez le site, ou cochez « Site inconnu »'),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Choisir Thiès' }),
+    );
+    await userEvent.click(creer);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0][0].patient.site).toBe(4);
+  });
+
+  test('pas demandé en modification', () => {
+    render(
+      <DriverForm onSubmit={vi.fn()} isEdit selecteurSite={selecteurSite} />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Choisir Thiès' }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 // ─── Type de permis "Autres" ──────────────────────────────────────────────────
 
 describe('DriverForm — type_permis "Autres"', () => {

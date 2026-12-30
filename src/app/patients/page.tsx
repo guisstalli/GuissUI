@@ -619,6 +619,9 @@ export default function PatientsPage() {
         open={showNewPatientModal}
         onOpenChange={setShowNewPatientModal}
         onPatientCreated={handlePatientCreated}
+        selecteurSite={(site, changer) => (
+          <SiteSelector value={site} onChange={changer} />
+        )}
       />
 
       {/* Delete Confirmation Dialog */}

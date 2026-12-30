@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { optionalPhoneSchema } from '@/utils/phone';
+import { champsSitePatient, exigerSitePatient } from '@/utils/site-patient';
 
 import { DriverAccidentsSchema } from './accidents';
 
@@ -89,6 +90,7 @@ const PatientCreateSchema = z.object({
   date_de_naissance: z.string().min(1, 'La date de naissance est requise'),
   sex: z.enum(['H', 'F', 'A']),
   phone_number: optionalPhoneSchema,
+  ...champsSitePatient,
 });
 
 export const DriverCreateSchema = z
@@ -127,6 +129,11 @@ export const DriverCreateSchema = z
       }
     }
   });
+
+/** Conducteur créé AVEC sa fiche patient : le site du patient est exigé. */
+export const DriverEtPatientCreateSchema = DriverCreateSchema.superRefine(
+  (data, ctx) => exigerSitePatient(data.patient, ctx, ['patient']),
+);
 
 const DriverUpdateBaseSchema = z.object({
   numero_permis: z.string().min(1).optional(),
