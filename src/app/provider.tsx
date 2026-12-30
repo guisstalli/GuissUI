@@ -24,14 +24,9 @@ import { useSoleilStore } from '@/stores/soleil-store';
 
 type AppProviderProps = {
   children: React.ReactNode;
-  /** Vrai quand l'hote est un domaine vitrine (lu au rendu serveur). */
-  hoteVitrine?: boolean;
 };
 
-export const AppProvider = ({
-  children,
-  hoteVitrine = false,
-}: AppProviderProps) => {
+export const AppProvider = ({ children }: AppProviderProps) => {
   const pathname = usePathname();
   const [queryClient] = React.useState(
     () =>
@@ -79,9 +74,7 @@ export const AppProvider = ({
                     )}
                   <Notifications />
                   <NotificationSocketProvider />
-                  <InternalAppGuard hoteVitrine={hoteVitrine}>
-                    {children}
-                  </InternalAppGuard>
+                  <InternalAppGuard>{children}</InternalAppGuard>
                 </TooltipProvider>
               </MotionConfig>
             </QueryClientProvider>

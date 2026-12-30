@@ -14,6 +14,7 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_API_URL: 'http://localhost:8000',
       NEXT_PUBLIC_URL: 'http://localhost:3000',
+      NEXT_PUBLIC_SITE_PUBLIC_URL: 'https://site.exemple.test',
     },
     exclude: ['**/node_modules/**', '**/e2e/**'],
     coverage: {

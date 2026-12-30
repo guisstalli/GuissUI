@@ -16,52 +16,30 @@ vi.mock('next-auth/react', () => ({
   useSession: () => mockSession(),
 }));
 
-/**
- * Regression : la vitrine est servie sur `/` par REECRITURE du middleware,
- * donc usePathname() rend `/` et jamais `/landing`. La garde prenait cette
- * page publique pour une page interne et la recouvrait d'un ecran
- * « Redirection vers la connexion » — HTTP 200, bon titre, contenu invisible.
- */
-describe('InternalAppGuard — racine du domaine vitrine', () => {
-  it('laisse passer la vitrine sur `/` sans session', () => {
-    mockPathname.mockReturnValue('/');
+describe('InternalAppGuard — visiteur sans session', () => {
+  it.each(['/', '/patients', '/landing'])('protège %s', (chemin) => {
+    mockPathname.mockReturnValue(chemin);
 
     render(
-      <InternalAppGuard hoteVitrine>
-        <p>Voir ce que l’œil ne dit pas.</p>
+      <InternalAppGuard>
+        <p>Page interne</p>
       </InternalAppGuard>,
     );
 
-    expect(screen.getByText('Voir ce que l’œil ne dit pas.')).toBeVisible();
-    expect(
-      screen.queryByText(/Redirection vers la connexion/),
-    ).not.toBeInTheDocument();
-  });
-
-  it('protege toujours `/` sur le domaine applicatif', () => {
-    mockPathname.mockReturnValue('/');
-
-    render(
-      <InternalAppGuard hoteVitrine={false}>
-        <p>Tableau de bord</p>
-      </InternalAppGuard>,
-    );
-
-    expect(screen.queryByText('Tableau de bord')).not.toBeInTheDocument();
+    expect(screen.queryByText('Page interne')).not.toBeInTheDocument();
     expect(screen.getByText(/Redirection vers la connexion/)).toBeVisible();
   });
 
-  it('protege les pages internes meme sur le domaine vitrine', () => {
-    mockPathname.mockReturnValue('/patients');
+  it('laisse passer les pages publiques', () => {
+    mockPathname.mockReturnValue('/public/rendez-vous');
 
     render(
-      <InternalAppGuard hoteVitrine>
-        <p>Liste des patients</p>
+      <InternalAppGuard>
+        <p>Prendre rendez-vous</p>
       </InternalAppGuard>,
     );
 
-    expect(screen.queryByText('Liste des patients')).not.toBeInTheDocument();
-    expect(screen.getByText(/Redirection vers la connexion/)).toBeVisible();
+    expect(screen.getByText('Prendre rendez-vous')).toBeVisible();
   });
 });
 

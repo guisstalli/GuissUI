@@ -1,42 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { withAuth } from 'next-auth/middleware';
 
+import { clientEnv } from '@/config/env';
 import {
   INTERNAL_APP_ROLES,
   ROLES,
   isAdminAreaPath,
   isPathBlockedForRole,
 } from '@/lib/authorization';
-import { estHoteVitrine } from '@/lib/vitrine';
-
-/**
- * Sur le domaine racine, `/` sert la vitrine au lieu du tableau de bord.
- *
- * `rewrite` et non `redirect` : l'URL affichée reste `guisstalli.com`, sans
- * `/landing` visible dans la barre d'adresse ni dans les liens partagés.
- *
- * Ce middleware ne traite QUE la racine. Le renvoi des autres chemins du
- * domaine racine vers `app.guisstalli.com` est fait par Traefik, et c'est
- * volontaire : le `matcher` ci-dessous exclut `/public`, `/auth` et les
- * autres chemins publics — précisément pour qu'ils échappent à
- * l'authentification. L'élargir pour y glisser une redirection ferait passer
- * les pages publiques par `withAuth` et enverrait les visiteurs vers l'écran
- * de connexion. Un routage par domaine se règle à la couche de routage.
- *
- * Pourquoi renvoyer plutôt que servir : `NEXT_PUBLIC_API_URL` est figé au
- * build sur `api.guisstalli.com`, donc le navigateur appelle l'API en
- * inter-origine. Le CORS n'autorise que `app.guisstalli.com` ; servir
- * `/public/rendez-vous` depuis le domaine racine donnerait une page qui
- * s'affiche et dont chaque appel échoue — une panne silencieuse, côté client.
- */
-function reecrireVitrine(req: NextRequest) {
-  if (!estHoteVitrine(req.headers.get('host'))) return null;
-  if (req.nextUrl.pathname !== '/') return null;
-
-  const url = req.nextUrl.clone();
-  url.pathname = '/landing';
-  return NextResponse.rewrite(url);
-}
+import { accueilDomaineRacine } from '@/lib/domaine-racine';
 
 const withAuthMiddleware = withAuth(
   function middleware(req) {
@@ -85,11 +57,17 @@ const withAuthMiddleware = withAuth(
 );
 
 export default function middleware(req: NextRequest) {
-  // La vitrine passe AVANT l'authentification : sans cela, un visiteur non
-  // connecté arrivant sur guisstalli.com serait envoyé vers /auth/login —
-  // exactement ce que la page publique doit éviter.
-  const vitrine = reecrireVitrine(req);
-  if (vitrine) return vitrine;
+  // Le domaine racine passe AVANT l'authentification : sans cela, un visiteur
+  // de guisstalli.com arriverait sur la connexion du personnel. Le renvoi est
+  // temporaire (307) pour que le navigateur ne le retienne pas.
+  if (req.nextUrl.pathname === '/') {
+    const accueil = accueilDomaineRacine(
+      req.headers.get('host'),
+      clientEnv.SITE_PUBLIC_URL,
+      clientEnv.APP_URL,
+    );
+    if (accueil) return NextResponse.redirect(accueil);
+  }
 
   return (
     withAuthMiddleware as unknown as (
@@ -100,6 +78,6 @@ export default function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!api/auth|auth|unauthorized|landing|public|evenements|rendez-vous|dossier|_next/static|_next/image|favicon.ico|.*\\..*).*)',
+    '/((?!api/auth|auth|unauthorized|public|evenements|rendez-vous|dossier|_next/static|_next/image|favicon.ico|.*\\..*).*)',
   ],
 };

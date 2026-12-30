@@ -29,7 +29,7 @@ const NotFoundPage = () => {
         l&apos;adresse ou revenez à l&apos;accueil.
       </p>
       <Link
-        href={paths.home.getHref()}
+        href={paths.dashboard.getHref()}
         replace
         className="hover:bg-primary/90 mt-6 inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors"
       >

@@ -3,14 +3,13 @@
 import Link from 'next/link';
 
 import { TitreFocus } from '@/components/public/titre-focus/titre-focus';
-import { paths } from '@/config/paths';
+import { LIEN_JOURNEES } from '@/config/site-public';
 
 import { useCancelRegistrationPublic } from '../../api/cancel-registration-public';
 
 /** Rien n'est annulé à l'ouverture du lien : il faut appuyer sur le bouton. */
 export function AnnulerInscription({ token }: { token: string }) {
   const annulation = useCancelRegistrationPublic(token);
-  const journees = paths.events.publicList.getHref();
 
   if (annulation.isSuccess) {
     return (
@@ -20,7 +19,7 @@ export function AnnulerInscription({ token }: { token: string }) {
           <p className="le">
             Votre place est rendue. Merci de nous avoir prévenus.
           </p>
-          <Link className="bt" href={journees}>
+          <Link className="bt" href={LIEN_JOURNEES}>
             Voir les journées
           </Link>
         </div>
@@ -48,7 +47,7 @@ export function AnnulerInscription({ token }: { token: string }) {
           >
             {annulation.isPending ? 'Annulation…' : 'Annuler mon inscription'}
           </button>
-          <Link className="bt s" href={journees}>
+          <Link className="bt s" href={LIEN_JOURNEES}>
             Garder ma place
           </Link>
         </div>

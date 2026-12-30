@@ -13,11 +13,14 @@ describe('CoquePublique', () => {
     expect(
       within(menu).getByRole('link', { current: 'page' }),
     ).toHaveTextContent('Journées');
+    expect(
+      within(menu).getByRole('link', { name: 'Journées' }),
+    ).toHaveAttribute('href', 'https://site.exemple.test/fr/journees');
     expect(within(menu).getByRole('link', { name: 'Contact' })).toHaveAttribute(
       'href',
       SITE_PUBLIC.contact,
     );
-    expect(SITE_PUBLIC.contact).toMatch(/^https:\/\/[^/]+\/fr\/contact$/);
+    expect(SITE_PUBLIC.contact).toBe('https://site.exemple.test/fr/contact');
     expect(screen.getByRole('main')).toHaveTextContent('contenu');
     expect(
       screen.getByRole('link', { name: '+221 78 175 30 30' }),
@@ -61,13 +64,27 @@ describe('CoquePublique', () => {
 
 describe('adresse du site public', () => {
   test.each([
-    ['', 'https://guisstalli.com'],
+    ['', undefined],
     ['https://site.exemple.test/', 'https://site.exemple.test'],
   ])('« %s » donne %s', async (valeur, attendue) => {
     vi.resetModules();
     vi.stubEnv('NEXT_PUBLIC_SITE_PUBLIC_URL', valeur);
     const { clientEnv } = await import('@/config/env');
     expect(clientEnv.SITE_PUBLIC_URL).toBe(attendue);
+    vi.unstubAllEnvs();
+  });
+
+  test('sans adresse, le menu ne garde que les pages de l’application', async () => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_SITE_PUBLIC_URL', '');
+    const { ACCUEIL_PUBLIC, MENU_PUBLIC } = await import(
+      '@/config/site-public'
+    );
+    expect(MENU_PUBLIC.map(({ href }) => href)).toEqual([
+      '/public/evenements',
+      '/public/rendez-vous',
+    ]);
+    expect(ACCUEIL_PUBLIC).toBe('/public/rendez-vous');
     vi.unstubAllEnvs();
   });
 });

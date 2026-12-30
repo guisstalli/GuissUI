@@ -2,6 +2,7 @@ import { MapPin } from 'lucide-react';
 import Link from 'next/link';
 
 import { UniversiteLogo } from '@/components/ui/logo/universite-logo';
+import { LIEN_JOURNEES } from '@/config/site-public';
 
 export function PublicFooter() {
   const year = new Date().getFullYear();
@@ -45,8 +46,11 @@ export function PublicFooter() {
             </h3>
             <ul className="space-y-3">
               {[
-                { href: '/evenements', label: 'Événements de dépistage' },
-                { href: '/rendez-vous', label: 'Prendre un rendez-vous' },
+                { href: LIEN_JOURNEES, label: 'Événements de dépistage' },
+                {
+                  href: '/public/rendez-vous',
+                  label: 'Prendre un rendez-vous',
+                },
               ].map((link) => (
                 <li key={link.href}>
                   <Link
@@ -82,7 +86,7 @@ export function PublicFooter() {
           </p>
           <div className="flex gap-5">
             <Link
-              href="/public/evenements"
+              href={LIEN_JOURNEES}
               className="transition-colors hover:text-slate-900"
             >
               Événements

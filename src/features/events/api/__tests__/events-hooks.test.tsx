@@ -1,22 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { env } from '@/config/env';
 import {
-  mockPublicEvents,
   mockStaffEvents,
   eventsHandlers,
 } from '@/testing/mocks/handlers/events';
 import { server } from '@/testing/mocks/server';
-import { QueryWrapper } from '@/testing/query-wrapper';
-import {
-  act,
-  renderHook,
-  rtlRender,
-  screen,
-  waitFor,
-} from '@/testing/test-utils';
+import { rtlRender, screen, waitFor } from '@/testing/test-utils';
 
 vi.mock('next-auth/react', async () => {
   const actual =
@@ -29,30 +19,12 @@ vi.mock('next-auth/react', async () => {
 });
 
 import { useCreateEvent } from '../create-event';
-import { usePublicEvents } from '../get-public-events';
 import { useStaffEvents } from '../get-staff-events';
 import { useRegisterEvent } from '../register-event';
 
 // ---------------------------------------------------------------------------
 // Composants légers pour exercer les hooks
 // ---------------------------------------------------------------------------
-
-function PublicEventsComponent() {
-  const { data, isLoading, isError } = usePublicEvents();
-  if (isLoading) return <div>loading events</div>;
-  if (isError) return <div>erreur events</div>;
-  return (
-    <ul>
-      {data?.pages
-        .flatMap((page) => page.results)
-        .map((e) => (
-          <li key={e.numero_evenement}>
-            {e.titre} — {e.lieu}
-          </li>
-        ))}
-    </ul>
-  );
-}
 
 function StaffEventsComponent() {
   const { data, isLoading } = useStaffEvents();
@@ -131,77 +103,6 @@ function wrap(ui: React.ReactElement) {
 describe('events hooks', () => {
   beforeEach(() => {
     server.use(...eventsHandlers);
-  });
-
-  // -------------------------------------------------------------------------
-  // usePublicEvents
-  // -------------------------------------------------------------------------
-  describe('usePublicEvents', () => {
-    test('charge et affiche les evenements publics', async () => {
-      // Arrange & Act
-      wrap(<PublicEventsComponent />);
-
-      // Assert
-      await screen.findByText(/Campagne de dépistage visuel/);
-      expect(screen.getByText(/Journée vision enfants/)).toBeInTheDocument();
-    });
-
-    test('affiche les lieux des evenements', async () => {
-      // Arrange & Act
-      wrap(<PublicEventsComponent />);
-
-      // Assert
-      await screen.findByText(/Centre de santé de Thiès/);
-      expect(
-        screen.getByText(/École Léopold Sédar Senghor/),
-      ).toBeInTheDocument();
-    });
-
-    test('affiche loading initialement', () => {
-      // Arrange & Act
-      wrap(<PublicEventsComponent />);
-
-      // Assert
-      expect(screen.getByText('loading events')).toBeInTheDocument();
-    });
-
-    test("affiche une erreur quand l'API echoue", async () => {
-      // Arrange
-      server.use(
-        http.get(`${env.API_URL}/events/public/`, () => HttpResponse.error()),
-      );
-
-      wrap(<PublicEventsComponent />);
-
-      // Assert
-      await screen.findByText('erreur events');
-    });
-
-    test('demande les journées passées, puis la page suivante', async () => {
-      const demandes: string[] = [];
-      server.use(
-        http.get(`${env.API_URL}/events/public/`, ({ request }) => {
-          const { searchParams } = new URL(request.url);
-          demandes.push(
-            `${searchParams.get('passes')}-${searchParams.get('offset')}`,
-          );
-          const premiere = searchParams.get('offset') === '0';
-          return HttpResponse.json({
-            count: 2,
-            next: premiere ? 'suite' : null,
-            previous: null,
-            results: [mockPublicEvents[premiere ? 0 : 1]],
-          });
-        }),
-      );
-      const { result } = renderHook(() => usePublicEvents({ passes: true }), {
-        wrapper: QueryWrapper,
-      });
-      await waitFor(() => expect(result.current.hasNextPage).toBe(true));
-      await act(() => result.current.fetchNextPage());
-      await waitFor(() => expect(result.current.hasNextPage).toBe(false));
-      expect(demandes).toEqual(['1-0', '1-1']);
-    });
   });
 
   // -------------------------------------------------------------------------

@@ -1,21 +1,11 @@
 import type { EventPublic } from '../../types/schemas';
-import {
-  etatJournee,
-  lieuComplet,
-  places,
-  pourQui,
-  quand,
-} from '../../utils/journee';
+import { lieuComplet, pourQui, quand } from '../../utils/journee';
 
 interface FaitsJourneeProps {
   journee: EventPublic;
-  /** Ajoute la ligne « Places ». */
-  avecPlaces?: boolean;
 }
 
-export function FaitsJournee({ journee, avecPlaces }: FaitsJourneeProps) {
-  const compte = places(journee);
-  const ouverte = etatJournee(journee) === 'ouverte';
+export function FaitsJournee({ journee }: FaitsJourneeProps) {
   return (
     <dl className="fa w-full">
       <div>
@@ -33,14 +23,6 @@ export function FaitsJournee({ journee, avecPlaces }: FaitsJourneeProps) {
           {journee.gratuit ? '. C’est gratuit.' : ''}
         </dd>
       </div>
-      {avecPlaces && ouverte && compte ? (
-        <div>
-          <dt>Places</dt>
-          <dd>
-            <strong>{compte.libres}</strong> {compte.total}
-          </dd>
-        </div>
-      ) : null}
     </dl>
   );
 }

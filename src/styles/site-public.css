@@ -318,9 +318,6 @@
   display: block;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
-a.affiche-lien:hover .ph img {
-  transform: scale(1.03);
-}
 .affiche .bd {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -528,11 +525,6 @@ a.affiche-lien:hover .ph img {
   justify-content: space-between;
   font-size: 15px;
 }
-.site-public .g3 {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 48px 32px;
-}
 @media (max-width: 520px) {
   .site-public .mq .cap {
     display: none;
@@ -667,10 +659,6 @@ a.affiche-lien:hover .ph img {
 .site-public .rang svg {
   flex: none;
   margin-top: 1px;
-}
-.site-public .filet {
-  border-top: 2px solid var(--ink);
-  padding-top: 24px;
 }
 .site-public .cadre {
   border: 1px solid var(--ink);

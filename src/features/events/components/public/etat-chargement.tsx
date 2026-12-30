@@ -1,7 +1,7 @@
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 
-import { paths } from '@/config/paths';
+import { LIEN_JOURNEES } from '@/config/site-public';
 
 interface EtatChargementProps {
   /** Erreur de lecture, ou rien tant que la journée se charge. */
@@ -41,7 +41,7 @@ export function EtatChargement({ erreur, onReessayer }: EtatChargementProps) {
           : 'Vérifiez votre connexion, puis réessayez.'}
       </p>
       {introuvable ? (
-        <Link className="bt" href={paths.events.publicList.getHref()}>
+        <Link className="bt" href={LIEN_JOURNEES}>
           Voir les journées
         </Link>
       ) : (

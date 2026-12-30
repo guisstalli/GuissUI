@@ -6,7 +6,6 @@ import type {
   EventStaff,
   ImageEvenement,
   InscriptionConfirmation,
-  PaginatedEvents,
   PatientExistant,
 } from '@/features/events/types/schemas';
 
@@ -73,13 +72,6 @@ export const mockStaffEvents: EventStaff[] = mockPublicEvents.map((e, i) => ({
   id: i + 1,
   created: '2024-06-01T10:00:00Z',
 }));
-
-const mockPaginatedEvents: PaginatedEvents = {
-  count: 2,
-  next: null,
-  previous: null,
-  results: mockPublicEvents,
-};
 
 const mockInscriptionConfirmation: InscriptionConfirmation = {
   numero_inscription: 'INS-2024-001',
@@ -175,10 +167,6 @@ export const mockEventStats = {
 };
 
 export const eventsHandlers = [
-  http.get(`${env.API_URL}/events/public/`, () =>
-    HttpResponse.json(mockPaginatedEvents),
-  ),
-
   http.get(`${env.API_URL}/events/public/:slug/`, ({ params }) => {
     const event = mockPublicEvents.find((e) => e.slug === params.slug);
     if (!event) return new HttpResponse(null, { status: 404 });

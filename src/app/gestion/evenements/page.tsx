@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TruncationNotice } from '@/components/ui/truncation-notice/truncation-notice';
 import { paths } from '@/config/paths';
+import { LIEN_JOURNEES } from '@/config/site-public';
 import { useAllStaffEvents } from '@/features/events/api/get-all-staff-events';
 import {
   FILTRES,
@@ -46,7 +47,7 @@ export default function GestionEvenementsPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" asChild>
               <Link
-                href={paths.events.publicList.getHref()}
+                href={LIEN_JOURNEES}
                 target="_blank"
                 rel="noopener noreferrer"
               >

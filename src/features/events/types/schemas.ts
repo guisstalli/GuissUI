@@ -135,15 +135,6 @@ export type InscriptionConfirmation = z.infer<
   typeof InscriptionConfirmationSchema
 >;
 
-export const PaginatedEventsSchema = z.object({
-  count: z.number(),
-  next: z.string().nullable(),
-  previous: z.string().nullable(),
-  results: z.array(EventPublicSchema),
-});
-
-export type PaginatedEvents = z.infer<typeof PaginatedEventsSchema>;
-
 /** Champs envoyés à la création et à la modification d'un événement. */
 export const ChampsEvenementSchema = z.object({
   titre: z.string().min(1, 'Titre requis'),

@@ -5,8 +5,8 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  ACCUEIL_PUBLIC,
   CENTRE_PUBLIC,
-  SITE_PUBLIC,
   type RubriquePublique,
 } from '@/config/site-public';
 
@@ -34,7 +34,7 @@ export function EntetePublic({ rubrique }: { rubrique?: RubriquePublique }) {
   return (
     <header className="top">
       <div className="c">
-        <a className="mq" href={SITE_PUBLIC.accueil}>
+        <a className="mq" href={ACCUEIL_PUBLIC}>
           <Image src="/logo-guiss-rond.png" alt="" width={42} height={42} />
           <span>
             <b>Guiss</b>
