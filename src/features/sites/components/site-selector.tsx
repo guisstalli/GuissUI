@@ -77,7 +77,9 @@ export const SiteSelector = ({
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-[var(--radix-popover-trigger-width)] p-0"
+          // La liste qui se referme recouvre encore le formulaire : sans cela, un
+          // clic rapide sur « Créer » retombe sur le site choisi et l'efface.
+          className="w-[var(--radix-popover-trigger-width)] p-0 data-[state=closed]:!pointer-events-none"
           align="start"
           portal={false}
         >
