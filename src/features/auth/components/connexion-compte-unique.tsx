@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button/button';
 import { paths } from '@/config/paths';
@@ -16,9 +16,10 @@ interface ConnexionCompteUniqueProps {
 export function ConnexionCompteUnique({ seule }: ConnexionCompteUniqueProps) {
   const parametres = useSearchParams();
   const [enCours, setEnCours] = useState(false);
+  const dejaOuvert = useRef(false);
   const erreur = parametres.get('error');
 
-  const continuer = async () => {
+  const continuer = useCallback(async () => {
     setEnCours(true);
     try {
       // `callbackUrl` : page demandée avant la connexion, posée par le middleware.
@@ -31,7 +32,15 @@ export function ConnexionCompteUnique({ seule }: ConnexionCompteUniqueProps) {
     } catch {
       setEnCours(false);
     }
-  };
+  }, [parametres]);
+
+  // Seul moyen de connexion : inutile de demander un clic. Après une erreur, on
+  // reste ici pour l'afficher, sinon le navigateur tournerait en boucle.
+  useEffect(() => {
+    if (!seule || erreur || dejaOuvert.current) return;
+    dejaOuvert.current = true;
+    void continuer();
+  }, [seule, erreur, continuer]);
 
   return (
     <div className="space-y-4">
