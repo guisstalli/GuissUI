@@ -39,7 +39,7 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_URL
 ENV NEXT_PUBLIC_URL=$NEXT_PUBLIC_URL
 
-# Site public (CMS) : liens du menu des pages publiques. Vide = domaine vitrine.
+# Site public (CMS) : menu public, liste des journees, domaine racine. Vide = pas de site.
 ARG NEXT_PUBLIC_SITE_PUBLIC_URL
 ENV NEXT_PUBLIC_SITE_PUBLIC_URL=$NEXT_PUBLIC_SITE_PUBLIC_URL
 

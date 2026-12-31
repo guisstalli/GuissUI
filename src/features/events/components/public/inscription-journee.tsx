@@ -1,7 +1,7 @@
 import { CalendarPlus } from 'lucide-react';
 import Link from 'next/link';
 
-import { paths } from '@/config/paths';
+import { LIEN_JOURNEES } from '@/config/site-public';
 import { telechargerAgenda } from '@/utils/agenda';
 
 import type { EventPublic } from '../../types/schemas';
@@ -51,7 +51,7 @@ export function InscriptionJournee({ journee }: { journee: EventPublic }) {
             </button>
           </>
         ) : (
-          <Link className="bt s" href={paths.events.publicList.getHref()}>
+          <Link className="bt s" href={LIEN_JOURNEES}>
             Voir les autres dates
           </Link>
         )}

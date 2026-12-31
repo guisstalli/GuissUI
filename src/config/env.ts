@@ -1,7 +1,5 @@
 import * as z from 'zod';
 
-import { DOMAINES_VITRINE } from '@/lib/vitrine';
-
 /**
  * Client-side environment variables (available in browser)
  * Must be prefixed with NEXT_PUBLIC_
@@ -9,14 +7,14 @@ import { DOMAINES_VITRINE } from '@/lib/vitrine';
 const clientEnvSchema = z.object({
   API_URL: z.string(),
   APP_URL: z.string().optional().default('http://localhost:3000'),
-  /** Adresse du site public (CMS), sans barre finale. Vide : premier domaine vitrine. */
+  /** Adresse du site public (CMS), sans barre finale. Vide : pas de site public. */
   SITE_PUBLIC_URL: z.preprocess(
     (valeur) => (valeur === '' ? undefined : valeur),
     z
       .string()
       .url()
-      .default(`https://${Array.from(DOMAINES_VITRINE)[0]}`)
-      .transform((adresse) => adresse.replace(/\/+$/, '')),
+      .transform((adresse) => adresse.replace(/\/+$/, ''))
+      .optional(),
   ),
   /** Durée de vie d'un brouillon de saisie d'examen, en minutes ; 0 le désactive. */
   BROUILLON_EXAMEN_DUREE_MINUTES: z.preprocess(

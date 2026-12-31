@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { CoquePublique } from '@/components/public/coque-publique/coque-publique';
 import { env } from '@/config/env';
 import { appointmentsHandlers } from '@/testing/mocks/handlers/appointments';
 import { server } from '@/testing/mocks/server';
@@ -15,7 +16,6 @@ import {
 import { plusJours } from '@/utils/dates-fr';
 
 import AnnulerRendezVousPage from '../annuler/[token]/page';
-import RendezVousLayout from '../layout';
 import RendezVousPage from '../page';
 
 type Utilisateur = ReturnType<typeof userEvent.setup>;
@@ -95,9 +95,9 @@ function accepter() {
 function ouvrir() {
   rtlRender(
     <QueryWrapper>
-      <RendezVousLayout>
+      <CoquePublique rubrique="rendez-vous">
         <RendezVousPage />
-      </RendezVousLayout>
+      </CoquePublique>
     </QueryWrapper>,
   );
   return userEvent.setup();

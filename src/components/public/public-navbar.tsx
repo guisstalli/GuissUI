@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { UniversiteLogo } from '@/components/ui/logo/universite-logo';
+import { LIEN_JOURNEES } from '@/config/site-public';
 import { cn } from '@/lib/utils';
 
 export function PublicNavbar() {
@@ -19,9 +20,6 @@ export function PublicNavbar() {
     return () => window.removeEventListener('scroll', handler);
   }, []);
 
-  const isEvents =
-    pathname === '/public/evenements' ||
-    pathname?.startsWith('/public/evenements/');
   const isBooking = pathname === '/public/rendez-vous';
 
   return (
@@ -35,10 +33,7 @@ export function PublicNavbar() {
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between p-4 sm:px-6">
         {/* Logo */}
-        <Link
-          href="/public/evenements"
-          className="group flex items-center gap-3"
-        >
+        <Link href={LIEN_JOURNEES} className="group flex items-center gap-3">
           <div className="relative">
             <UniversiteLogo className="size-9 shrink-0" size={36} />
             <div className="absolute inset-0 rounded-full bg-cyan-400/0 blur-md transition-all duration-300 group-hover:bg-cyan-400/20" />
@@ -56,13 +51,8 @@ export function PublicNavbar() {
         {/* Desktop nav */}
         <nav className="hidden items-center gap-2 md:flex">
           <Link
-            href="/public/evenements"
-            className={cn(
-              'rounded-lg px-4 py-2 text-sm font-medium transition-all',
-              isEvents
-                ? 'bg-black/[0.08] text-slate-900 dark:bg-white/[0.08] dark:text-white'
-                : 'text-slate-500 hover:bg-black/[0.06] hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white',
-            )}
+            href={LIEN_JOURNEES}
+            className="rounded-lg px-4 py-2 text-sm font-medium text-slate-500 transition-all hover:bg-black/[0.06] hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
           >
             Événements
           </Link>
@@ -94,7 +84,7 @@ export function PublicNavbar() {
         <div className="border-t border-slate-200/60 bg-white/95 backdrop-blur-xl dark:border-white/[0.06] dark:bg-[#060b17] md:hidden">
           <nav className="flex flex-col gap-1 px-4 py-3">
             <Link
-              href="/public/evenements"
+              href={LIEN_JOURNEES}
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-black/[0.06] hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
               onClick={() => setMobileOpen(false)}
             >

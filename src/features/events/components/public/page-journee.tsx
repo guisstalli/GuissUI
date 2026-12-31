@@ -1,6 +1,6 @@
 'use client';
 
-import { paths } from '@/config/paths';
+import { LIEN_JOURNEES } from '@/config/site-public';
 
 import { usePublicEvent } from '../../api/get-public-event';
 
@@ -11,10 +11,7 @@ export function PageJournee({ slug }: { slug: string }) {
   const { data: journee, error, refetch } = usePublicEvent(slug);
   return (
     <div className="c page-retour">
-      <LienRetour
-        href={paths.events.publicList.getHref()}
-        texte="Toutes les journées"
-      />
+      <LienRetour href={LIEN_JOURNEES} texte="Toutes les journées" />
       {journee ? (
         <FicheJournee journee={journee} />
       ) : (

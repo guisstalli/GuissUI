@@ -65,12 +65,23 @@ const securityHeaders = [
   },
 ];
 
+const SITE_PUBLIC = (process.env.NEXT_PUBLIC_SITE_PUBLIC_URL ?? '').replace(
+  /\/+$/,
+  '',
+);
+
 const nextConfig = {
   // Les liens deja envoyes (WhatsApp/email : annulation, replanification,
   // inscriptions) pointent vers les anciens chemins publics — redirections
   // permanentes vers le nouveau prefixe /public.
   async redirects() {
     return [
+      {
+        // Ancienne page d'accueil publique, dont l'adresse a été donnée à Meta.
+        source: '/landing',
+        destination: SITE_PUBLIC ? `${SITE_PUBLIC}/` : '/public/rendez-vous',
+        permanent: false,
+      },
       {
         // Les rappels se règlent désormais avec les autres notifications.
         source: '/parametres',

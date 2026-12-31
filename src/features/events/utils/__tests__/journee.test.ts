@@ -6,7 +6,6 @@ import { mockPublicEvents } from '@/testing/mocks/handlers/events';
 import {
   afficheDe,
   entreeAgenda,
-  estPour,
   etatJournee,
   lienInscription,
   lieuComplet,
@@ -36,18 +35,11 @@ describe('etatJournee', () => {
   });
 });
 
-test('estPour sépare les conducteurs des autres adultes', () => {
-  const conducteurs = journee({ pour_conducteurs: true });
-  expect(estPour(conducteurs, 'conducteurs')).toBe(true);
-  expect(estPour(conducteurs, 'adultes')).toBe(false);
-  const tous = journee({ pour_conducteurs: false, type_examen: 'les_deux' });
-  expect(estPour(tous, 'enfants')).toBe(true);
-  expect(estPour(tous, 'conducteurs')).toBe(false);
-  const enfants = journee({ pour_conducteurs: false, type_examen: 'enfant' });
-  expect(estPour(enfants, 'enfants')).toBe(true);
-  expect(estPour(enfants, 'adultes')).toBe(false);
-  expect(pourQui(conducteurs)).toBe('Conducteurs');
-  expect(pourQui(tous)).toBe('Adultes et enfants');
+test('pourQui dit à qui la journée s’adresse', () => {
+  expect(pourQui(journee({ pour_conducteurs: true }))).toBe('Conducteurs');
+  expect(
+    pourQui(journee({ pour_conducteurs: false, type_examen: 'les_deux' })),
+  ).toBe('Adultes et enfants');
 });
 
 test('quand écrit la date et les heures, sur un ou plusieurs jours', () => {

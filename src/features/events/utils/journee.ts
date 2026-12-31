@@ -9,7 +9,6 @@ import type { EventPublic } from '../types/schemas';
 import { estSurPlusieursJours } from './format-periode';
 
 export type EtatJournee = 'ouverte' | 'complete' | 'passee' | 'annulee';
-export type PublicVise = 'conducteurs' | 'enfants' | 'adultes';
 
 export function etatJournee(journee: EventPublic): EtatJournee {
   if (journee.statut === 'annule') return 'annulee';
@@ -17,14 +16,6 @@ export function etatJournee(journee: EventPublic): EtatJournee {
   if (journee.statut === 'termine' || dernierJour < aujourdhui())
     return 'passee';
   return journee.places_restantes === 0 ? 'complete' : 'ouverte';
-}
-
-/** Une journée des conducteurs n'est pas une journée d'adultes ordinaire. */
-export function estPour(journee: EventPublic, vise: PublicVise): boolean {
-  if (vise === 'conducteurs' || journee.pour_conducteurs)
-    return vise === 'conducteurs' && journee.pour_conducteurs;
-  if (journee.type_examen === 'les_deux') return true;
-  return journee.type_examen === (vise === 'enfants' ? 'enfant' : 'adulte');
 }
 
 const PUBLICS = {

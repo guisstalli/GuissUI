@@ -3,16 +3,13 @@ import { PublicNavbar } from './public-navbar';
 
 interface PublicShellProps {
   children: React.ReactNode;
-  /** Pass true when the page manages its own top padding (hero pages) */
-  fullBleed?: boolean;
 }
 
 /**
- * Public shell — thème clair (light) pour les pages publiques rendez-vous
- * et événements. Le fond est clair et lisible ; les dégradés ambiants sont
- * adoucis (teinte cyan/bleue très légère) plutôt que sombres.
+ * Coque claire du dossier médical partagé. Le fond est clair et lisible ; les
+ * dégradés ambiants sont adoucis plutôt que sombres.
  */
-export function PublicShell({ children, fullBleed = false }: PublicShellProps) {
+export function PublicShell({ children }: PublicShellProps) {
   return (
     <div className="relative min-h-screen bg-slate-50 text-slate-900">
       {/* Ambient radial gradients — version claire, subtile */}
@@ -34,9 +31,7 @@ export function PublicShell({ children, fullBleed = false }: PublicShellProps) {
       />
 
       {/* Page content */}
-      <div
-        className={`relative z-10 flex min-h-screen flex-col ${fullBleed ? '' : 'pt-[72px]'}`}
-      >
+      <div className="relative z-10 flex min-h-screen flex-col pt-[72px]">
         <PublicNavbar />
         <main className="flex-1">{children}</main>
         <PublicFooter />

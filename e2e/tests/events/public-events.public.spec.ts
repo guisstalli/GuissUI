@@ -47,21 +47,10 @@ async function simulerApi(page: Page) {
     }
     if (pathname.endsWith(`/${JOURNEE.slug}/`))
       return route.fulfill({ json: JOURNEE });
-    return route.fulfill({
-      json: { count: 1, next: null, previous: null, results: [JOURNEE] },
-    });
+    return route.fulfill({ status: 404, json: {} });
   });
   return envois;
 }
-
-test('la liste publique montre la journée, sans connexion', async ({
-  page,
-}) => {
-  await simulerApi(page);
-  await page.goto('/public/evenements');
-  await expect(page.getByText(JOURNEE.titre).first()).toBeVisible();
-  await expect(page).toHaveURL(/\/public\/evenements$/);
-});
 
 test('la fiche donne le titre, le lieu et les places', async ({ page }) => {
   await simulerApi(page);

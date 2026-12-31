@@ -1,19 +1,25 @@
 import type { ReactNode } from 'react';
 
 import { CENTRE_PUBLIC, type RubriquePublique } from '@/config/site-public';
+import type { CouleurDuSite } from '@/lib/couleur-du-site';
 
 import { EntetePublic } from './entete-public';
 
 interface CoquePubliqueProps {
   /** Rubrique du menu à marquer comme ouverte. */
   rubrique?: RubriquePublique;
+  couleur?: CouleurDuSite;
   children: ReactNode;
 }
 
 /** En-tête, contenu et pied des pages publiques, dans l'identité du site. */
-export function CoquePublique({ rubrique, children }: CoquePubliqueProps) {
+export function CoquePublique({
+  rubrique,
+  couleur = 'bleu',
+  children,
+}: CoquePubliqueProps) {
   return (
-    <div className="site-public">
+    <div className="site-public" data-couleur={couleur}>
       <a className="evitement" href="#contenu">
         Aller au contenu
       </a>
