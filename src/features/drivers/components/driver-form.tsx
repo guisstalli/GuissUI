@@ -5,6 +5,10 @@ import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 
 import {
+  ChampSitePatient,
+  type RenduSelecteurSite,
+} from '@/components/site-patient/champ-site-patient';
+import {
   Form,
   FormControl,
   FormField,
@@ -22,6 +26,7 @@ import { PhoneInput } from '@/components/ui/form/phone-input';
 
 import {
   DriverCreateSchema,
+  DriverEtPatientCreateSchema,
   INSTRUCTION_VALUES,
   NIVEAU_INSTRUCTION_VALUES,
   PRISE_EN_CHARGE_VALUES,
@@ -51,6 +56,8 @@ interface DriverFormProps {
   phoneHint?: (phoneNumber: string) => ReactNode;
   /** Indice rendu sous l'état civil (« existe peut-être déjà »). Injecté pour la même raison. */
   doublonHint?: (patient: DriverCreate['patient']) => ReactNode;
+  /** Sélecteur du site du patient, demandé quand sa fiche est créée ici. Injecté pour la même raison. */
+  selecteurSite?: RenduSelecteurSite;
 }
 
 const SEX_LABELS = { H: 'Homme', F: 'Femme', A: 'Anonyme' } as const;
@@ -97,6 +104,8 @@ const DEFAULT_VALUES: DriverCreate = {
     date_de_naissance: '',
     sex: 'H',
     phone_number: '',
+    site: null,
+    site_inconnu_motif: null,
   },
   numero_permis: '',
   type_permis: 'Leger',
@@ -122,9 +131,15 @@ export function DriverForm({
   submitLabel,
   phoneHint,
   doublonHint,
+  selecteurSite,
 }: DriverFormProps) {
+  const creePatient = !isEdit && !hidePatientSection;
   const form = useForm<DriverCreate>({
-    resolver: zodResolver(DriverCreateSchema),
+    resolver: zodResolver(
+      creePatient && selecteurSite
+        ? DriverEtPatientCreateSchema
+        : DriverCreateSchema,
+    ),
     defaultValues: { ...DEFAULT_VALUES, ...defaultValues },
   });
 
@@ -134,7 +149,7 @@ export function DriverForm({
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         {/* Section Identité patient */}
-        {!isEdit && !hidePatientSection && (
+        {creePatient && (
           <div className="mt-2 space-y-4">
             <h3 className="border-b pb-2 text-lg font-semibold">
               Identité du patient
@@ -238,6 +253,9 @@ export function DriverForm({
                 )}
               />
             </div>
+            {selecteurSite && (
+              <ChampSitePatient prefixe="patient." selecteur={selecteurSite} />
+            )}
             {doublonHint?.(form.watch('patient'))}
           </div>
         )}

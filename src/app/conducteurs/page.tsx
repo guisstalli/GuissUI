@@ -68,7 +68,9 @@ import {
 } from '@/features/drivers/types/schemas';
 import { PatientCandidatsHint } from '@/features/patients/components/patient-candidats-hint';
 import { PhoneLookupHint } from '@/features/patients/components/phone-lookup-hint';
+import { SiteSelector } from '@/features/sites/components/site-selector';
 import { useDialogCleanup } from '@/hooks/use-dialog-cleanup';
+import { sitePatientPourApi } from '@/utils/site-patient';
 
 const ITEMS_PER_PAGE = 15;
 
@@ -490,12 +492,24 @@ export default function ConducteursPage() {
             </DialogDescription>
           </DialogHeader>
           <DriverForm
-            onSubmit={(data) => createMutation.mutate(data)}
+            onSubmit={({ patient, ...conducteur }) => {
+              const { site, site_inconnu_motif: motif, ...identite } = patient;
+              createMutation.mutate({
+                ...conducteur,
+                patient: {
+                  ...identite,
+                  ...sitePatientPourApi({ site, site_inconnu_motif: motif }),
+                },
+              });
+            }}
             isPending={createMutation.isPending}
             // Composé ici : `features/drivers` ne peut pas importer
             // `features/patients` (import inter-features interdit).
             phoneHint={(numero) => <PhoneLookupHint phoneNumber={numero} />}
             doublonHint={(patient) => <PatientCandidatsHint {...patient} />}
+            selecteurSite={(site, changer) => (
+              <SiteSelector value={site} onChange={changer} />
+            )}
           />
         </DialogContent>
       </Dialog>

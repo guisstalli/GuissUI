@@ -57,6 +57,7 @@ export const SiteSelector = ({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            type="button"
             variant="outline"
             role="combobox"
             aria-expanded={open}
@@ -76,7 +77,9 @@ export const SiteSelector = ({
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-[var(--radix-popover-trigger-width)] p-0"
+          // La liste qui se referme recouvre encore le formulaire : sans cela, un
+          // clic rapide sur « Créer » retombe sur le site choisi et l'efface.
+          className="w-[var(--radix-popover-trigger-width)] p-0 data-[state=closed]:!pointer-events-none"
           align="start"
           portal={false}
         >
@@ -90,6 +93,7 @@ export const SiteSelector = ({
               <CommandEmpty>
                 <p className="p-4 text-center text-sm">Aucun site trouvé.</p>
                 <Button
+                  type="button"
                   variant="ghost"
                   className="w-full justify-start rounded-none border-t px-4 py-2 text-primary"
                   onClick={() => {

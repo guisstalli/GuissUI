@@ -8,7 +8,7 @@
  * - phone_number vide → soumis sans erreur (règle métier)
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, test, vi } from 'vitest';
@@ -33,6 +33,15 @@ vi.mock('next-auth/react', async () => {
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
+const selecteurSite = (
+  _site: number | null,
+  changer: (site: number | null) => void,
+) => (
+  <button type="button" onClick={() => changer(4)}>
+    Choisir Thiès
+  </button>
+);
+
 function renderModal(
   props: Partial<React.ComponentProps<typeof NewPatientModal>> = {},
 ) {
@@ -47,6 +56,7 @@ function renderModal(
     open: true,
     onOpenChange: vi.fn(),
     onPatientCreated: vi.fn(),
+    selecteurSite,
     ...props,
   };
 
@@ -190,6 +200,79 @@ describe('NewPatientModal — règle métier phone_number', () => {
     // HTML required n'est pas posé — la validation est gérée par React Hook Form / Zod
     expect(phoneInput).not.toBeRequired();
   });
+});
+
+// ─── Site obligatoire ─────────────────────────────────────────────────────────
+
+describe('NewPatientModal — site du patient', () => {
+  async function remplir() {
+    const recu = vi.fn();
+    server.use(
+      http.post(
+        `${env.API_URL}/depistage/patients/create/`,
+        async ({ request }) => {
+          recu(await request.json());
+          return HttpResponse.json({ id: 1 }, { status: 201 });
+        },
+      ),
+      http.post(`${env.API_URL}/depistage/patients/candidats/`, () =>
+        HttpResponse.json({ candidats: [] }),
+      ),
+    );
+    renderModal();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(screen.getByText('Patient adulte'));
+    await user.click(screen.getByRole('button', { name: /continuer/i }));
+    await user.type(screen.getByPlaceholderText('Entrez le nom'), 'Essai');
+    await user.type(screen.getByPlaceholderText('Entrez le prénom'), 'Awa');
+    // Ouvrir une liste Radix dans une fenêtre modale boucle sous jsdom (les deux
+    // pièges à focus se renvoient le focus) : on passe par le <select> natif.
+    const natif = screen
+      .getAllByRole('combobox', { hidden: true })
+      .find((element) => element.tagName === 'SELECT');
+    fireEvent.change(natif as HTMLElement, { target: { value: 'F' } });
+    const creer = () =>
+      user.click(screen.getByRole('button', { name: /créer le patient/i }));
+    return { recu, user, creer };
+  }
+
+  test('sans site ni motif, rien ne part et le champ le dit', async () => {
+    const { recu, creer } = await remplir();
+    await creer();
+    expect(
+      await screen.findByText('Choisissez le site, ou cochez « Site inconnu »'),
+    ).toBeInTheDocument();
+    expect(recu).not.toHaveBeenCalled();
+  });
+
+  test('envoie le site choisi, sans motif', async () => {
+    const { recu, user, creer } = await remplir();
+    await user.click(screen.getByRole('button', { name: 'Choisir Thiès' }));
+    await creer();
+    await waitFor(() => expect(recu).toHaveBeenCalled());
+    expect(recu.mock.calls[0][0]).toMatchObject({ site: 4 });
+    expect(recu.mock.calls[0][0]).not.toHaveProperty('site_inconnu_motif');
+  });
+
+  test('site inconnu : exige la raison, puis envoie le motif sans site', async () => {
+    const { recu, user, creer } = await remplir();
+    await user.click(screen.getByRole('button', { name: 'Choisir Thiès' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Site inconnu' }));
+    await creer();
+    expect(
+      await screen.findByText('Indiquez pourquoi le site est inconnu'),
+    ).toBeInTheDocument();
+    await user.type(
+      screen.getByRole('textbox', { name: /pourquoi le site/i }),
+      'Fiche papier sans lieu',
+    );
+    await creer();
+    await waitFor(() => expect(recu).toHaveBeenCalled());
+    expect(recu.mock.calls[0][0]).toMatchObject({
+      site_inconnu_motif: 'Fiche papier sans lieu',
+    });
+    expect(recu.mock.calls[0][0]).not.toHaveProperty('site');
+  }, 15_000);
 });
 
 // ─── Détection d'un numéro déjà utilisé ───────────────────────────────────────

@@ -98,9 +98,16 @@ describe('« Ce patient existe peut-être déjà »', () => {
         return HttpResponse.json({ candidats: [candidat()] });
       }),
     );
-    render(<NewPatientModal open onOpenChange={vi.fn()} />, {
-      wrapper: enveloppe,
-    });
+    render(
+      <NewPatientModal
+        open
+        onOpenChange={vi.fn()}
+        selecteurSite={() => null}
+      />,
+      {
+        wrapper: enveloppe,
+      },
+    );
     await userEvent.click(screen.getByText('Patient adulte'));
     await userEvent.click(screen.getByRole('button', { name: /continuer/i }));
     await userEvent.type(screen.getByPlaceholderText('Entrez le nom'), 'Essai');
