@@ -26,20 +26,18 @@ import {
   TECHNICAL_SUBS,
   CLINICAL_SUBS,
 } from '@/features/exams/types/adult-exam-page';
+import type { ExamenAdultDetailApi } from '@/features/exams/types/api-schemas';
 import {
   defaultBiomicroscopyAnterior,
   defaultBiomicroscopyPosterior,
 } from '@/features/exams/types/schemas';
 import {
   BLOCS_ADULTE,
+  BLOCS_PREREMPLIS,
   BLOCS_TECHNIQUES,
   BLOCS_VOLET_CLINIQUE,
   blocsExamenAdulte,
 } from '@/features/exams/utils/blocs-examen';
-import {
-  conclusionEstAValider,
-  hasFilledConclusion,
-} from '@/features/exams/utils/conclusion-status';
 import {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
@@ -48,6 +46,7 @@ import {
   extraireMesuresManquantes,
   type MesuresNonFaites,
 } from '@/features/exams/utils/mesures-non-faites';
+import { statutExamenAdulte } from '@/features/exams/utils/statut-sections';
 import { validerSection } from '@/features/exams/utils/valider-section';
 import {
   usePersistentLocalTabState,
@@ -312,26 +311,9 @@ export function useAdultExamPage() {
   // Statut des sections, d'après ce que le serveur a enregistré.
   useEffect(() => {
     if (!examData) return;
-    const hasTechnical = !!examData.technical_examen;
-    const hasClinical = !!examData.clinical_examen;
-
-    setSectionStatus({
-      technical: {
-        acuity: hasTechnical,
-        refraction: hasTechnical,
-        tension: hasTechnical,
-        pachymetry: hasTechnical,
-      },
-      clinical: {
-        plaintes: hasClinical,
-        biomicroscopy: hasClinical,
-        perimetry: hasClinical,
-        attachments: (attachmentsData?.length ?? 0) > 0,
-      },
-      conclusion:
-        hasFilledConclusion(examData.clinical_examen?.conclusion) &&
-        !conclusionEstAValider(examData.clinical_examen?.conclusion),
-    });
+    setSectionStatus(
+      statutExamenAdulte(examData, attachmentsData?.length ?? 0),
+    );
   }, [examData, attachmentsData]);
 
   // =====================================================================
@@ -357,6 +339,12 @@ export function useAdultExamPage() {
   }, [addNotification]);
 
   const { enregistrer } = saisie;
+  const nombreFichiers = attachmentsData?.length ?? 0;
+  const actualiserStatut = useCallback(
+    (examen: ExamenAdultDetailApi) =>
+      setSectionStatus(statutExamenAdulte(examen, nombreFichiers)),
+    [nombreFichiers],
+  );
   const relecture = useDicteeRelecturePayload();
   const aRelire = Object.keys(relecture).length > 0;
 
@@ -398,16 +386,9 @@ export function useAdultExamPage() {
     if (resultat.statut !== 'enregistre') return;
     // The mutation already invalidates the exam detail query
     // (['exams', 'adult', id]); no manual refetch needed.
-    setSectionStatus((prev) => ({
-      ...prev,
-      technical: {
-        acuity: true,
-        refraction: true,
-        tension: true,
-        pachymetry: true,
-      },
-    }));
+    actualiserStatut(resultat.examen);
   }, [
+    actualiserStatut,
     addTechnical,
     enregistrer,
     form,
@@ -423,6 +404,8 @@ export function useAdultExamPage() {
         // Un médecin valide une conclusion préparée en l'enregistrant, même
         // sans la changer (PRE-8).
         toujours: section === 'conclusion' ? ['conclusion'] : [],
+        // Enregistrer la conclusion n'affirme rien sur le volet clinique.
+        siVus: section === 'clinical' ? BLOCS_PREREMPLIS : [],
         forcer: aRelire,
         valider: () =>
           validerSection(
@@ -462,22 +445,11 @@ export function useAdultExamPage() {
       });
       if (resultat.statut === 'rien') signalerRien();
       if (resultat.statut !== 'enregistre') return;
-      setSectionStatus((prev) => ({
-        ...prev,
-        clinical: {
-          ...prev.clinical,
-          plaintes: true,
-          biomicroscopy: true,
-          perimetry: true,
-        },
-        // Une conclusion à valider n'est pas « faite » (PRE-8).
-        conclusion: !conclusionEstAValider(
-          resultat.examen.clinical_examen?.conclusion,
-        ),
-      }));
+      actualiserStatut(resultat.examen);
     },
     [
       aRelire,
+      actualiserStatut,
       addClinical,
       enregistrer,
       form,

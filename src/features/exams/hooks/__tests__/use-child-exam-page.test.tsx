@@ -159,6 +159,18 @@ describe('examen enfant : saisie conservée et envois réduits', () => {
     ]);
   });
 
+  it('un examen complémentaire vierge ne garde que ce qui a été affiché', async () => {
+    const view = await ouvrir({
+      examen: { ...EXAMEN_ENFANT, clinical_examen: null },
+    });
+    act(() => view.page().saisie.marquerVu('plaintes'));
+    await act(() => view.page().handleSaveComplementary());
+    expect(Object.keys(view.serveur.envois[0].corps)).toEqual([
+      'simplified_clinical_exam',
+      'plaintes',
+    ]);
+  });
+
   it('enregistre toujours la conclusion demandée', async () => {
     const view = await ouvrir();
     await act(() => view.page().handleSaveConclusion());
