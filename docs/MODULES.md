@@ -1,0 +1,337 @@
+# Modules
+
+Retour au [sommaire](README.md).
+
+Un module est un dossier de `src/features`. Il ne dépend d'aucun autre module : les pages les assemblent ([règle d'import](ARCHITECTURE.md#règle-dimport)).
+
+Les adresses d'API ci-dessous s'ajoutent à `NEXT_PUBLIC_API_URL`. Les permissions sont celles que l'interface teste ; l'API applique les siennes. Pour la liste complète des pages, voir [ECRANS.md](ECRANS.md).
+
+| Domaine | Modules |
+|---|---|
+| Dossiers et examens | [patients](#patients), [drivers](#drivers), [exams](#exams) |
+| Qualité et relecture | [a-relire](#a-relire), [signalements](#signalements), [qualite](#qualite), [regles-saisie](#regles-saisie) |
+| Agenda et facturation | [appointments](#appointments), [events](#events), [billing](#billing) |
+| Statistiques et IA | [dashboard](#dashboard), [analytics](#analytics), [ai-reports](#ai-reports), [ai-insights](#ai-insights), [agent-channels](#agent-channels) |
+| Comptes et administration | [auth](#auth), [users](#users), [admin](#admin), [administration](#administration) |
+| Réglages | [sites](#sites), [clinic](#clinic), [medicaments-admin](#medicaments-admin), [notifications](#notifications) |
+
+## Dossiers et examens
+
+### patients
+
+Dossiers des patients, antécédents, corbeille et aide contre les doublons.
+
+- **Écrans** : `/patients`, `/patients/[id]`, `/patients/corbeille`. Ses composants servent aussi dans `/conducteurs`.
+- **API** : `/depistage/patients/` et ses sous-adresses : `create`, `{id}/edit`, `delete`, `restore`, `hard-delete`, `deleted`, `{id}/antecedent`, `{id}/examens`, `candidats`, `lookup-telephone`, `{id}/corriger-naissance`, `{id}/retirer-statut-conducteur`, `bulk-import`.
+- **Permissions** : `patients:view` (menu), `patients:restore`, `patients:hard-delete`.
+- **Composants** : `new-patient-modal`, `medical-history-form` (antécédents), `patient-candidats-hint` et `phone-lookup-hint` (dossiers ressemblants), `dialogue-correction-dossier`.
+
+À savoir :
+
+- Un conducteur est aussi un patient. La liste `/patients` passe toujours `is_driver: false` pour ne pas mélanger les deux.
+- Le téléphone est facultatif.
+- La création porte une clé d'envoi unique, pour ne pas créer deux dossiers après une coupure.
+- `has_antecedents` doit être envoyé avec les antécédents : sans antécédent déclaré, le serveur vide les champs liés.
+
+### drivers
+
+Conducteurs : identité, permis, accidents.
+
+- **Écrans** : `/conducteurs`, `/conducteurs/[id]`, `/conducteurs/corbeille`.
+- **API** : `/conducteurs/` : `create`, `create-for-patient`, `{id}/edit`, `{id}/accidents`, `delete`, `restore`, `hard-delete`, `deleted`.
+- **Permissions** : `drivers:view` (menu). La corbeille teste `patients:restore` et `patients:hard-delete`.
+- **Composants** : `driver-form`, `driver-accidents-card`, `driver-record-dialog`.
+
+À savoir :
+
+- `create` crée le conducteur et sa fiche patient ; `create-for-patient` ajoute le statut de conducteur à un patient existant.
+- Un permis « Autres » demande une précision, et la date de péremption suit la date de délivrance.
+- Zéro accident est incompatible avec une date de dernier accident.
+
+### exams
+
+Saisie et lecture des examens adultes et enfants. C'est le module le plus délicat.
+
+- **Écrans** : `/exams` et ses pages, `/conducteurs/examens`, `/dossier/[token]`. Le fil de commentaires sert aussi dans `/patients/[id]`.
+- **API** :
+
+| Sujet | Adresses |
+|---|---|
+| Examen adulte | `/depistage/examens/adultes/` : `create`, `{id}/section`, `add-technical`, `add-clinical`, `complete`, `uncomplete`, `delete`, `incomplete` |
+| Examen enfant | `/depistage/examens/enfants/` : `create`, `create/minimal`, `{id}/technical`, `{id}/clinical`, `complete`, `uncomplete`, `delete`, `incomplete` |
+| Conclusion et PDF | `{id}/conclusion/valider`, `conclusion/pdf`, `report/pdf` |
+| Ordonnances | `{id}/ordonnance`, `ordonnance/prefill`, `ordonnance/status`, `ordonnances`, `/depistage/ordonnances/{id}/download/` |
+| Pièces jointes | `/depistage/clinical-examens/{id}/attachments/`, `/depistage/attachments/{id}/` |
+| Commentaires | `{type}/{id}/comments`, `/depistage/comments/{id}/` |
+| Conduite | `/conducteurs/exams/{id}/driver-experience/`, `/conducteurs/exams/{id}/accidents-confirmation/` |
+| Réglages lus | `/depistage/bornes-saisie/`, `/depistage/protocole/motifs-mesures/` |
+| Partage | `/share/create/`, `/share/{token}/` |
+
+- **Permissions** : `exams:view` (menu), `exams:delete`. L'ordonnance et la validation de la conclusion testent encore le rôle.
+- **Hooks** : `use-adult-exam-page` et `use-child-exam-page` portent chaque page ; `use-saisie-examen` gère l'enregistrement, les brouillons et les conflits.
+- **Composants** : un formulaire par groupe de mesures dans `components/forms`, des panneaux par section, `ordonnance-form-dialog`, `share-record-dialog`.
+
+#### Comment un examen s'enregistre
+
+1. Chaque section s'enregistre seule : un examen se remplit en plusieurs fois, souvent par plusieurs personnes.
+2. `valider-section.ts` contrôle la section avant l'envoi. Sans lui, les règles Zod ne s'appliqueraient pas, car la page n'utilise pas la soumission normale du formulaire.
+3. Si quelqu'un a modifié l'examen entre-temps, l'API répond 409. `fusion-saisie.ts` réunit les deux saisies champ par champ. Quand le même champ a changé des deux côtés, `conflits-saisie-dialog` demande de choisir.
+4. Les champs non enregistrés sont gardés dans un [brouillon](ARCHITECTURE.md#état).
+5. Un examen terminé est en lecture seule. Il faut le rouvrir pour le modifier.
+6. Une mesure exigée mais absente n'empêche pas de terminer : l'écran demande un motif.
+7. L'API refuse de terminer un examen dont la conclusion n'est pas validée par un médecin.
+
+#### Champs qui dépendent d'un autre
+
+Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/types/medical-history-schema.ts`. L'API a les siennes : modifier les deux côtés ensemble. Une règle clinique ne se change pas sans validation médicale.
+
+| Groupe | Si | Alors il faut |
+|---|---|---|
+| Plaintes | diplopie | son type |
+| Plaintes | strabisme | le type et l'œil |
+| Plaintes | nystagmus | l'œil |
+| Plaintes | ptosis | l'œil, et le degré s'il vient d'être saisi ou modifié |
+| Plaintes | symptôme « Autres » | une précision |
+| Acuité | valeur 0 | le stade de basse vision |
+| Acuité | correction prescrite | les trois acuités avec cette correction |
+| Réfraction | correction prescrite | sphère, cylindre, axe et acuités |
+| Vision binoculaire | Hirschberg autre qu'orthotropie | le détail |
+| Vision binoculaire | reflet pupillaire autre que rouge | la latéralité et une précision |
+| Vision binoculaire | test de l'écran autre qu'orthotropie | la direction, de loin comme de près |
+| Examen clinique enfant | reflet ou fond d'œil anormal | une précision |
+| Segment antérieur | transparence anormale | le type et la quantité |
+| Segments antérieur et postérieur | valeur « Autre » | une précision |
+| Antécédents | antécédent, pathologie ou addiction déclaré | au moins un élément |
+| Antécédents | antécédent familial ou addiction « Autre » | une précision |
+| Antécédents | usage d'un écran | le nombre d'heures par jour |
+
+À savoir :
+
+- En « présence de lésion », les champs de la biomicroscopie restent **facultatifs**.
+- Un reflet pupillaire rouge est normal : ni latéralité ni précision.
+- Les bornes de la rétinoscopie et de la sphère prescrite viennent de l'API (`utils/retinoscopie-bornes.ts`).
+- L'expérience de conduite peut ne pas exister encore : l'API répond `null`, pas une erreur.
+
+## Qualité et relecture
+
+### a-relire
+
+Liste des examens qui demandent une relecture, filtrée par motif.
+
+- **Écran** : `/a-relire`, et un compteur dans `/tableau-de-bord`.
+- **API** : `/analytics/a-relire/` ; les compteurs viennent de `/analytics/overview/`.
+- **Permissions** : `analytics:view` et `patients.read`.
+- **À savoir** : le motif et la page sont dans l'adresse, donc un lien se partage.
+
+### signalements
+
+Prévenir un profil qu'un examen est à corriger, et suivre la demande.
+
+- **Écran** : `/signalements`. Le bouton « Signaler à… » est aussi dans les examens et l'écran Qualité.
+- **API** : `/signalements/`, `create`, `{id}/{action}`.
+- **Permission** : `quality.signal` pour envoyer.
+- **À savoir** : le message ne doit porter **aucune donnée clinique**.
+
+### qualite
+
+Anomalies de saisie, doublons, nettoyage et arbitrage de valeurs.
+
+- **Écrans** : `/administration/qualite`, `/administration/arbitrages`.
+- **API** : `/analytics/qualite/` : `tendance`, `doublons`, `nettoyage` (`simulation`, `historique`, `{id}/restaurer`), `sites` (`doublons`, `fusion`, `rattachement`) ; `/analytics/arbitrages/` et `{id}/decision`.
+- **Permissions** : `quality.arbitrate`, `quality.clean`, `quality.signal`.
+- **Composants** : `carte-anomalie`, `panneau-nettoyage`, `historique-nettoyages`, `panneau-lieux`, `carte-arbitrage`.
+- **À savoir** : un nettoyage commence par une simulation et peut être restauré depuis l'historique. L'agent de saisie a une vue réduite à son périmètre.
+
+### regles-saisie
+
+Montre les règles qui imposent ou refusent une saisie, avec leur source et leur état de validation.
+
+- **Écran** : `/administration/regles-de-saisie`.
+- **API** : `/depistage/regles-saisie/`, en lecture seule.
+- **À savoir** : les règles sont définies dans GuissAPI.
+
+## Agenda et facturation
+
+### appointments
+
+Agenda de l'équipe et prise de rendez-vous en ligne.
+
+- **Écrans** : `/gestion/rendez-vous`, `/gestion/rendez-vous/config`, `/public/rendez-vous` et ses liens d'annulation et de changement.
+- **API interne** : `/rendez-vous/`, `{id}/confirmer`, `annuler`, `present`, `absent`, `replanifier`, `statistiques`, `config`, `jours-fermes`.
+- **API publique** : `/rendez-vous/disponibilites/`, `disponibilites/semaine`, `reserver`, `annuler/{token}`, `changer/{token}`, `replanifier/confirmer/{token}`.
+- **Permissions** : `appointments:view`, `appointments:edit`.
+- **À savoir** : les pages publiques sont ouvertes depuis des liens envoyés par message. Garder leurs adresses. La clé du lien (`token`) remplace la connexion.
+
+### events
+
+Journées de dépistage : préparation, publication, inscriptions, pointage.
+
+- **Écrans** : `/gestion/evenements` et ses pages ; `/public/evenements/[slug]` et son inscription.
+- **API interne** : `/events/`, `creer`, `images`, `{id}/modifier`, `publier`, `depublier`, `demarrer`, `terminer`, `rouvrir`, `annuler`, `retablir`, `supprimer`, `inscriptions`, `checkin`, `statistiques`, `dossier`, `qr-code`.
+- **API publique** : `/events/public/{slug}/`, `inscrire`, `inscription/annuler/{token}`.
+- **Permissions** : `appointments:view` (menu) ; `config.manage` pour rétablir une journée annulée ou rouvrir une journée terminée.
+- **Composants** : `editeur-description` (texte riche), `champ-photo` et `cadrage-photo`, `affiche-imprimable`, `campaign-dossier-dialog`.
+
+À savoir :
+
+- L'agenda public est tenu par le CMS ; les fiches et les inscriptions restent ici.
+- La description est du HTML. Elle est nettoyée par `utils/html-description.ts` : ne pas l'afficher sans passer par lui.
+- Le pointage d'un inscrit peut créer ou retrouver son dossier de patient.
+
+### billing
+
+Factures, paiements, tarifs et préférences de facturation.
+
+- **Écrans** : `/facturation`, `/facturation/[id]`, `/configuration/prestations`, onglet Facturation de `/parametres`.
+- **API** : `/billing/factures/` (`stats`, `{id}/emettre`, `annuler`, `paiements`, `pdf`), `/billing/prestations/`, `/billing/preferences/`.
+- **Permissions** : `billing:view` (menu) ; les prestations suivent `sites:view`.
+- **Composants** : `create-facture-form`, `paiement-form`, `facture-preview-dialog`, `factures-table`.
+
+## Statistiques et IA
+
+### dashboard
+
+Données de `/tableau-de-bord` : examens récents, rendez-vous à venir, journées en cours, alertes.
+
+- **API** : `/dashboard/`.
+- **À savoir** : les liens vers les autres écrans n'apparaissent que si le compte peut les ouvrir.
+
+### analytics
+
+Statistiques du dépistage et constitution d'une cohorte.
+
+- **Écrans** : `/analytics`, `/conducteurs/analytics`.
+- **API** : `/analytics/`, une adresse par thème : `overview`, `timeline`, `sites`, `symptoms-diagnostics`, `symptoms-full`, `visual-acuity`, `visual-field`, `refraction`, `ocular-tension`, `pachymetry`, `glaucoma`, `biomicroscopy`, `risk-factors`, `pediatric`, `driver-experience`, `cohort`.
+- **Permission** : `analytics:view`.
+- **Composants** : un graphique par thème dans `components/charts` ; `components/cohort` pour la liste des patients derrière un graphique et son export CSV.
+
+À savoir :
+
+- Les calculs et les seuils sont dans GuissAPI. L'interface affiche, elle ne recalcule pas un indicateur clinique.
+- L'export CSV d'une cohorte contient des données de santé.
+
+### ai-reports
+
+Assistant qui répond sur les données, et rapports rédigés par l'IA.
+
+- **Écrans** : `/assistant-ia`, `/assistant-ia/[conversationId]`, `/rapports-ia`, `/rapports-ia/[id]`. Une bulle de discussion apparaît aussi dans `/analytics` et `/conducteurs/analytics`.
+- **API** : `/ai-reports/` (`generate`, `{id}`, `markdown`, `approve`, `reject`, `deliver`), `/ai-reports/chat/`, `/ai-reports/conversations/`, `/ai-reports/memoire/`, `/ai/capabilities/`.
+- **Permissions** : `ai.chat.access`, `ai-reports:view`, `ai-reports:generate`, `ai-reports:approve`, `ai-reports:deliver`.
+- **Composants** : `assistant-chat`, `chat-sources-accordion` (sources), `chat-trajectory-accordion` (étapes suivies), `document-panel` (lecture et correction d'un rapport).
+
+À savoir :
+
+- La réponse arrive en flux (`api/chat-stream.ts`) ; en cas d'échec du flux, `api/chat.ts` fait un appel ordinaire.
+- Un rapport est approuvé par une personne avant d'être envoyé.
+- Son avancement arrive par le [temps réel](ARCHITECTURE.md#temps-réel), avec une interrogation régulière en secours (`use-report-polling`).
+
+### ai-insights
+
+Constats produits par l'IA et propositions de changement à accepter ou refuser.
+
+- **Écran** : `/administration/propositions-ia`.
+- **API** : `/ai-reports/insights/`, `/ai-reports/insights/proposals/{id}/` : `apply`, `reject`, `quarantine`, `retract`.
+- **Permission** : `analytics.admin`.
+
+### agent-channels
+
+Qui peut écrire à l'assistant par WhatsApp ou par e-mail, et journal des messages.
+
+- **Écran** : `/parametres/canaux-assistant`.
+- **API** : `/agent-channels/senders/`, `messages`, `stats`.
+- **Permission** : `admin:agent-channels`.
+
+## Comptes et administration
+
+### auth
+
+Formulaires de connexion et de mot de passe oublié.
+
+- **Écrans** : `/auth/login`, `/auth/forgot-password`, `/auth/reset-password`.
+- **API** : `/users/password/reset/request/` et `confirm`. La connexion elle-même est dans `src/lib`.
+- **Composants** : `login-form`, `connexion-compte-unique` (Keycloak), `auth-shell`.
+- **À savoir** : selon `AUTH_MODE`, le formulaire, le bouton Keycloak ou les deux sont affichés. Voir [Connexion et session](ARCHITECTURE.md#connexion-et-session).
+
+### users
+
+Profil de la personne connectée.
+
+- **Écran** : `/profil`.
+- **API** : `/users/me/`, `me/update`, `password/change`, `email/change/request` et `confirm`.
+- **Composants** : `profile-info-form`, `securite-du-compte`.
+- **À savoir** : avec Keycloak, le mot de passe se change dans la page de compte Keycloak.
+
+### admin
+
+Gestion des comptes de l'équipe.
+
+- **Écran** : `/admin/utilisateurs`.
+- **API** : `/users/`, `admin/create`, `{id}/compte` (et ses actions, et `applications/{application}`), `{id}/sites`, `toggle-active`, `delete`, `hard-delete`, `audit-log`.
+- **Permission** : `admin:users`.
+- **Composants** : `users-table`, `create-user-dialog`, `compte/gerer-compte` (identité, sites, accès aux applications, sécurité).
+- **À savoir** : les comptes se gèrent ici, y compris avec Keycloak. Les groupes de permissions sont dans le module [administration](#administration).
+
+### administration
+
+Vue d'ensemble, groupes de permissions et journaux.
+
+- **Écrans** : `/administration`, `/administration/permissions`, `/administration/securite`, `/administration/journal`, `/administration/journal-lectures`.
+- **API** : `/analytics/admin-dashboard/`, `/users/capabilities/`, `/users/permission-groups/`, `/users/security-audit/`, `/logs/audit/`, `/logs/reads/`.
+- **Permissions** : `analytics.admin`, `permissions.manage`, `security.audit.view`, `logs.reads.view`.
+- **Composants** : `capability-gate`, utilisé par de nombreuses pages ; `permission-groups-manager`.
+
+Trois journaux, trois questions :
+
+| Journal | Répond à |
+|---|---|
+| Sécurité | Qui s'est connecté, qui a été refusé ? |
+| Modifications | Qui a changé quoi ? |
+| Lectures | Qui a consulté quel dossier ? |
+
+## Réglages
+
+### sites
+
+Lieux de dépistage.
+
+- **Écran** : `/sites`. `site-selector` sert à la création d'un patient, d'un conducteur ou d'un examen.
+- **API** : `/depistage/sites/`, `{id}/reactivate`, `{id}/hard-delete`.
+- **Permissions** : `config.view` pour la page, `sites:create`, `sites:hard-delete`.
+- **À savoir** : supprimer un site le désactive. Seul `hard-delete` est définitif.
+
+### clinic
+
+Coordonnées de la clinique et paramètres cliniques.
+
+- **Écran** : onglet Clinique de `/parametres`.
+- **API** : `/clinic/settings/` et `/clinic/settings/update/`.
+- **Permission** : `settings:manage`.
+
+### medicaments-admin
+
+Liste locale des médicaments proposés dans les ordonnances.
+
+- **Écran** : onglet Médicaments de `/parametres`.
+- **API** : `/depistage/medicaments/`, `{id}/toggle`, `import-rxnorm`.
+- **Permission** : `settings:manage`.
+
+### notifications
+
+Cloche, centre de notifications, personnes à appeler, règles d'envoi et connexion temps réel.
+
+- **Écrans** : `/notifications`, `/parametres/notifications`, et la cloche de l'en-tête.
+- **API** : `/notifications/` : `{id}/read`, `read-all`, `unread-count`, `a-appeler`, `envois`, `regles`, `personnes`, `ws-ticket`.
+- **Permissions** : `notifications.appels`, `notifications.reglages`.
+- **Composants** : `notification-bell`, `centre/`, `reglages/`.
+- **À savoir** : les messages courts en haut de l'écran n'appartiennent pas à ce module. Ils sont dans `src/components/ui/notifications`.
+
+## Code partagé utile
+
+| Besoin | Où |
+|---|---|
+| Masquer selon un droit | `src/components/ui/can` |
+| Dicter un texte | `src/components/ui/dictation`, `src/lib/dictee` |
+| Chercher un diagnostic CIM-11 | `src/components/ui/icd-selector` |
+| Choisir un médicament | `src/components/medicament-selector` |
+| Prévenir avant de quitter une saisie | `src/hooks/use-garde-navigation.ts` |
+| Créer, supprimer ou déplacer un examen | `src/app/create-exam-dialog.tsx`, `delete-exam-dialog.tsx`, `edit-exam-site-dialog.tsx` |

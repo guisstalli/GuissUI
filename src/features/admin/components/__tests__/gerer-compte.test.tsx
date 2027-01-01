@@ -85,11 +85,13 @@ describe('GererCompte', () => {
     const envois = espionner();
     await ouvrir({
       ...mockFicheCompte,
-      applications: [{ ...mockFicheCompte.applications[0], acces: 'ceac-r02' }],
+      applications: [
+        { ...mockFicheCompte.applications[0], acces: 'site-editeur' },
+      ],
     });
     const acces = await screen.findByLabelText('Administration du site public');
 
-    expect(acces).toHaveValue('ceac-r02');
+    expect(acces).toHaveValue('site-editeur');
     await userEvent.selectOptions(acces, 'Aucun accès');
 
     await waitFor(() =>

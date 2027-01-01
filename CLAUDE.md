@@ -2,6 +2,8 @@
 
 Frontend de la plateforme Guiss-Talli. Next.js 14 App Router, architecture **Bulletproof React**.
 
+Documentation : [docs/README.md](docs/README.md) (architecture, écrans, modules, tests, variables). Ce dépôt est **public** : aucun identifiant, aucune donnée de patient, aucune information de serveur.
+
 @memory/stack.md
 
 @memory/agents-skills.md
@@ -19,6 +21,7 @@ src/features/<name>/
 ├── api/         # Hooks TanStack Query + fetchers
 ├── components/  # Composants scoped à cette feature
 ├── hooks/       # Hooks scoped à cette feature
+├── stores/      # Stores Zustand scoped
 ├── types/       # Types + schémas Zod
 └── utils/       # Utilitaires scoped
 ```
@@ -27,7 +30,7 @@ src/features/<name>/
 
 - **Jamais** d'import cross-feature (`features/A` → `features/B`)
 - Flux unidirectionnel : `shared → features → app`
-- Pas de barrel files (`index.ts` qui réexporte tout)
+- Pas de nouveau barrel file (`index.ts` qui réexporte tout) ; convention, non vérifiée par ESLint
 
 ### API layer
 
@@ -39,7 +42,7 @@ Un fichier par endpoint dans `src/features/<name>/api/`. Chaque fichier expose :
 
 ```typescript
 export const usePatients = (options) =>
-  useQuery({ queryKey: ['patients', options], queryFn: () => api.get('/patients/', { params: options }) });
+  useQuery({ queryKey: ['patients', options], queryFn: () => api.get('/depistage/patients/', { params: options }) });
 ```
 
 ### Formulaires
@@ -60,5 +63,10 @@ export const usePatients = (options) =>
 
 - Fichiers co-localisés : `src/features/<name>/components/__tests__/`
 - Priorité : Tests intégration > E2E > Unitaires
-- MSW obligatoire pour mocker l'API (jamais mocker `fetch` / `axios` directement)
-- Coverage minimum : **80% par feature**
+- MSW obligatoire pour mocker l'API (jamais mocker `fetch` ni `api` directement)
+- Coverage visé : **80% par feature** (seuil global bloquant : `vitest.config.ts`)
+
+## Permissions
+
+- Tester une capacité du serveur (`src/lib/capabilities.ts`), jamais un nom de rôle
+- L'écran cache, l'API décide

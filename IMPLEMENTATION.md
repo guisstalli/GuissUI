@@ -1,5 +1,5 @@
-Ready for review
-Select text to add comments on the plan
+> **Document historique.** Plan de chantier de mai 2026, plus à jour. La documentation actuelle est dans [docs/README.md](docs/README.md).
+
 Plan — Réimplémentation GuissUI : Module par Module
 Statut src/ : 241 fichiers présents et intacts (récupérés via VS Code Local History). Ce plan sert de feuille de route pour vérifier, compléter et documenter chaque module frontend.
 
