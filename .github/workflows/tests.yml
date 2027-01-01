@@ -25,7 +25,7 @@ jobs:
     outputs:
       code: ${{ steps.diff.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -50,7 +50,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -138,12 +138,12 @@ jobs:
       MPLCONFIGDIR: /tmp/mpl
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: GuissUI
 
       - name: Checkout GuissAPI
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: guisstalli/GuissAPI
           ref: develop            # branche compatible (route /api/v1/health/, Daphne…)
