@@ -70,7 +70,10 @@ export const mockFicheCompte: FicheCompte = {
       nom: 'Administration du site public',
       acces: null,
       choix: [
-        { code: 'site-administrateur', libelle: 'Site public : administration complète' },
+        {
+          code: 'site-administrateur',
+          libelle: 'Site public : administration complète',
+        },
         { code: 'site-editeur', libelle: 'Site public : édition' },
       ],
     },

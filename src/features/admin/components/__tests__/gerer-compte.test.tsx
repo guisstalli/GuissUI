@@ -85,7 +85,9 @@ describe('GererCompte', () => {
     const envois = espionner();
     await ouvrir({
       ...mockFicheCompte,
-      applications: [{ ...mockFicheCompte.applications[0], acces: 'site-editeur' }],
+      applications: [
+        { ...mockFicheCompte.applications[0], acces: 'site-editeur' },
+      ],
     });
     const acces = await screen.findByLabelText('Administration du site public');
 
