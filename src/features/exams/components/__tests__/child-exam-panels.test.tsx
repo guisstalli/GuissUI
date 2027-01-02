@@ -22,9 +22,6 @@ vi.mock('../forms/ocular-tension-form', () => ({
 }));
 vi.mock('../forms/pachymetry-form', () => ({ PachymetryForm: () => null }));
 vi.mock('../forms/plaintes-form', () => ({ PlaintesForm: () => null }));
-vi.mock('../child-exam-attachments-section', () => ({
-  ChildExamAttachmentsSection: () => <p>Fichiers</p>,
-}));
 
 function Cadre({ children }: { children: React.ReactNode }) {
   const form = useForm({

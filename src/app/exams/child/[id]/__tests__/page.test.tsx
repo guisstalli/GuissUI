@@ -129,3 +129,53 @@ it('accueil : antécédents, et conclusion réservée', async () => {
   ).toBeVisible();
   expect(screen.queryByText('RAS')).not.toBeInTheDocument();
 });
+
+it('examen terminé : les fichiers joints se téléchargent, rien ne s’écrit', async () => {
+  ouvrir({
+    url: 'section=complementary',
+    examen: { ...EXAMEN_ENFANT, is_completed: true },
+  });
+  server.use(
+    http.get(
+      `*/depistage/clinical-examens/${EXAMEN_ENFANT.clinical_examen.id}/attachments/`,
+      () =>
+        HttpResponse.json([
+          {
+            id: 1,
+            original_filename: 'oct.pdf',
+            file_url: null,
+            file_type: 'application/pdf',
+            file_size: 1000,
+            description: 'OCT',
+            is_image: false,
+            is_pdf: true,
+            created: '2026-10-26T10:00:00Z',
+          },
+        ]),
+    ),
+  );
+  await userEvent.click(
+    await screen.findByRole('tab', { name: 'Pièces jointes' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: /^Télécharger/ }),
+  ).toBeEnabled();
+  expect(
+    screen.queryByRole('button', { name: /^Retirer/ }),
+  ).not.toBeInTheDocument();
+});
+
+it('examen terminé : le technicien parcourt jusqu’à la conclusion, réservée', async () => {
+  ouvrir({
+    role: 'TECHNICIEN',
+    url: 'section=clinical',
+    examen: { ...EXAMEN_ENFANT, is_completed: true },
+  });
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Étape suivante' }),
+  );
+  expect(
+    await screen.findByRole('heading', { name: 'Examens complémentaires' }),
+  ).toBeVisible();
+  expect(nav.push).not.toHaveBeenCalled();
+});

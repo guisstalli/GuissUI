@@ -137,7 +137,9 @@ describe('ordonnance dans la conclusion', () => {
         /Aucune correction n'est prescrite en réfraction/,
       ),
     ).toBeVisible();
-    expect(screen.queryByText(/Reprise de la correction/)).toBeNull();
+    expect(
+      screen.queryByText(/Reprise de la correction/),
+    ).not.toBeInTheDocument();
   });
 
   test('une prescription n’est jamais complétée par la mesure', async () => {
