@@ -221,16 +221,20 @@ jobs:
       # rejouer les 46 specs sous `docteur` doublerait la durée et exposerait
       # d'autres écrans gouvernés par les rôles, sans rapport avec l'objectif.
       - name: Run Playwright analytics tests (rôle docteur)
+        if: ${{ !cancelled() }}
         working-directory: GuissUI
         run: yarn playwright test --project=docteur tests/analytics
 
       - name: Run Playwright exams, admin, no-auth & public suites (P1-52)
+        if: ${{ !cancelled() }}
         working-directory: GuissUI
         run: |
-          yarn playwright test --project=docteur tests/exams
-          yarn playwright test --project=admin tests/admin
-          yarn playwright test --project=no-auth
-          yarn playwright test --project=public
+          code=0
+          yarn playwright test --project=docteur tests/exams || code=1
+          yarn playwright test --project=admin tests/admin || code=1
+          yarn playwright test --project=no-auth || code=1
+          yarn playwright test --project=public || code=1
+          exit $code
 
       # APRÈS Playwright, et non avant : placée plus haut, cette étape ne
       # pouvait se déclencher que si le démarrage des serveurs échouait —

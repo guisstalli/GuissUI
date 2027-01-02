@@ -6,7 +6,7 @@ import { test, type APIRequestContext, type Page } from '@playwright/test';
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1';
 const MDP = process.env.E2E_PASSWORD ?? 'Test@1234';
 
-const COMMUN = ['/patients', '/patients/{patient}', '/patients/{patient}?onglet=examens', '/exams', '/profil'];
+const COMMUN = ['/patients', '/patients/{patient}', '/patients/{patient}?tab=identite', '/exams', '/profil'];
 const ACTIVITE = ['/gestion/evenements', '/gestion/rendez-vous', '/facturation', '/facturation/{facture}'];
 const REGLAGES = ['/sites', '/configuration/prestations', '/parametres', '/administration/regles-de-saisie'];
 const JOURNAUX = ['/administration/securite', '/administration/journal-lectures', '/administration/journal'];
@@ -14,7 +14,7 @@ const JOURNAUX = ['/administration/securite', '/administration/journal-lectures'
 const ROLES: Record<string, { email: string; routes: string[] }> = {
   docteur: {
     email: 'docteur1@guiss.sn',
-    routes: ['/tableau-de-bord', '/a-relire', ...COMMUN, '/exams/adult/{adulte}', '/exams/child/{enfant}', '/patients/corbeille', ...ACTIVITE,
+    routes: ['/tableau-de-bord', '/a-relire', ...COMMUN, '/exams/adult/{adulte}', '/exams/child/{enfant}', '/conducteurs', '/conducteurs/analytics', '/patients/corbeille', ...ACTIVITE,
       '/gestion/rendez-vous/config', '/gestion/evenements/nouveau', '/analytics', '/administration/qualite', '/administration/arbitrages', '/assistant-ia', '/rapports-ia', ...REGLAGES, '/unauthorized', '/adresse-inconnue', '/dev/composants'],
   },
   technicien: { email: 'technicien1@guiss.sn', routes: ['/', '/ma-journee', ...COMMUN, '/exams/adult/{adulte}', '/gestion/rendez-vous', '/administration'] },
@@ -24,7 +24,8 @@ const ROLES: Record<string, { email: string; routes: string[] }> = {
   superuser: { email: 'superuser@guiss.sn', routes: ['/administration', '/tableau-de-bord', '/a-relire', '/patients', '/analytics', '/signalements'] },
 };
 const TELEPHONE: Record<string, string[]> = {
-  docteur: ['/tableau-de-bord', '/patients', '/patients/{patient}', '/exams/adult/{adulte}', '/profil'],
+  docteur: ['/tableau-de-bord', '/patients', '/patients/{patient}', '/exams', '/exams/adult/{adulte}', '/exams/child/{enfant}', '/gestion/rendez-vous', '/facturation', '/analytics', '/parametres', '/profil'],
+  admin: ['/administration', '/admin/utilisateurs', '/administration/permissions'],
   technicien: ['/', '/ma-journee', '/exams', '/exams/adult/{adulte}'],
 };
 
@@ -49,6 +50,38 @@ async function photo(page: Page, role: string, route: string, suffixe = '') {
     await page.waitForTimeout(800);
     const nom = `${role}${suffixe}${route.replace(/[^a-z0-9]+/gi, '_')}`;
     await test.info().attach(nom, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    // Ce que lit la personne, et ce qui se voit mal : texte coupé, contraste.
+    const lu = await page.evaluate(() => {
+      const lum = (c: number[]) => {
+        const [r, v, b] = c.map((x) => { const y = x / 255; return y <= 0.03928 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * v + 0.0722 * b;
+      };
+      const rvb = (t: string) => (t.match(/[\d.]+/g) ?? []).map(Number);
+      const fond = (e: Element | null): number[] => {
+        for (let n = e; n; n = n.parentElement) { const c = rvb(getComputedStyle(n).backgroundColor); if (c.length === 3 || (c[3] ?? 0) > 0.9) return c.slice(0, 3); }
+        return [255, 255, 255];
+      };
+      const defauts: string[] = [];
+      for (const e of Array.from(document.querySelectorAll('body *'))) {
+        const h = e as HTMLElement;
+        const texte = Array.from(h.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent?.trim()).join(' ').trim();
+        const r = h.getBoundingClientRect();
+        if (!texte || r.width < 3 || r.height < 3) continue;
+        const st = getComputedStyle(h);
+        if (st.visibility === 'hidden' || st.opacity === '0') continue;
+        if (r.right > window.innerWidth + 1 && !h.closest('[class*="overflow-x-auto"],[class*="overflow-auto"]')) defauts.push(`DEHORS ${texte.slice(0, 40)}`);
+        if (h.scrollWidth > h.clientWidth + 2 && st.overflowX === 'hidden') defauts.push(`COUPE ${texte.slice(0, 40)}`);
+        const a = lum(rvb(st.color).slice(0, 3)); const b = lum(fond(h));
+        const k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        if (k < 4.4 && !h.closest('[disabled],[aria-disabled="true"],[aria-hidden="true"]')) defauts.push(`CONTRASTE ${k.toFixed(1)} ${texte.slice(0, 30)}`);
+      }
+      const nav = Array.from(document.querySelectorAll('[data-sidebar="menu-button"], nav a')).map((x) => (x as HTMLElement).innerText.trim()).filter(Boolean);
+      const corps = (document.querySelector('main') ?? document.body) as HTMLElement;
+      return { nav: Array.from(new Set(nav)).join(' | '), corps: corps.innerText.replace(/\n+/g, ' / ').slice(0, 1800), defauts: Array.from(new Set(defauts)).slice(0, 12) };
+    });
+    console.log(`LU ${nom} :: ${lu.corps}`);
+    if (!suffixe) console.log(`MENU ${nom} :: ${lu.nav}`);
+    if (lu.defauts.length) console.log(`VOIR ${nom} :: ${lu.defauts.join(' ; ')}`);
     const debord = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     console.log(`CAPTURE ${nom} -> ${new URL(page.url()).pathname} debord=${debord} erreurs=${erreurs.join(' | ')}`);
   } catch (e) {
