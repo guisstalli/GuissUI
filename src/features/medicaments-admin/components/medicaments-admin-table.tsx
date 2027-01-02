@@ -22,7 +22,7 @@ import {
 import { useDebounce } from '@/hooks/use-debounce';
 
 import { useMedicamentsAdmin } from '../api/get-medicaments-admin';
-import { useToggleMedicament } from '../api/medicament-mutations';
+import { useActiverMedicament } from '../api/medicament-mutations';
 import type { MedicamentAdmin } from '../types/schemas';
 
 import { MedicamentEditDialog } from './medicament-edit-dialog';
@@ -165,13 +165,13 @@ function Ligne({
   onModifier: () => void;
 }) {
   const { addNotification } = useNotifications();
-  const basculer = useToggleMedicament({
-    onSuccess: () =>
+  const basculer = useActiverMedicament({
+    onSuccess: (enregistre) =>
       addNotification({
         type: 'success',
-        title: actif
-          ? `${dci} : n'est plus proposé`
-          : `${dci} : de nouveau proposé`,
+        title: enregistre.actif
+          ? `${enregistre.dci} : de nouveau proposé`
+          : `${enregistre.dci} : n'est plus proposé`,
       }),
   });
   const posologie = medicament.posologie_defaut;
@@ -208,7 +208,7 @@ function Ligne({
             variant="outline"
             aria-label={`${actif ? 'Désactiver' : 'Réactiver'} ${dci}`}
             disabled={basculer.isPending}
-            onClick={() => basculer.mutate(id)}
+            onClick={() => basculer.mutate({ id, actif: !actif })}
           >
             {actif ? 'Désactiver' : 'Réactiver'}
           </Button>
