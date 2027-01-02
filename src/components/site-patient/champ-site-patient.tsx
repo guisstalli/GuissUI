@@ -17,8 +17,6 @@ export type RenduSelecteurSite = (
 ) => ReactNode;
 
 interface ChampSitePatientProps {
-  /** Chemin du patient dans le formulaire, vide s'il est à la racine. */
-  prefixe?: 'patient.' | '';
   /**
    * Sélecteur de site, fourni par la page : il vit dans `features/sites` et un
    * import inter-features est interdit.
@@ -27,13 +25,10 @@ interface ChampSitePatientProps {
 }
 
 /** Site du patient, ou la raison pour laquelle il est inconnu. */
-export function ChampSitePatient({
-  prefixe = '',
-  selecteur,
-}: ChampSitePatientProps) {
+export function ChampSitePatient({ selecteur }: ChampSitePatientProps) {
   const { control, setValue, clearErrors, watch } = useFormContext();
-  const champSite = `${prefixe}site`;
-  const champMotif = `${prefixe}site_inconnu_motif`;
+  const champSite = 'site';
+  const champMotif = 'site_inconnu_motif';
   const estInconnu = typeof watch(champMotif) === 'string';
   const idTitre = useId();
   const idCase = useId();
