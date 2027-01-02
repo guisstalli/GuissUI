@@ -41,12 +41,26 @@ Fichier : `src/components/ui/notifications/notifications.tsx`
 Il gère les erreurs comme `{patient: {phone_number: ['Ce champ est requis']}}`.
 Ne jamais utiliser `String(value)` directement sur un objet d'erreurs.
 
-## Boutons PDF adulte — guard correct
+## Documents PDF — examen terminé seulement
 
-```tsx
-{examId !== 'new' && (   // ✅ correct
-{isComplete && (          // ❌ masque les boutons sur examens non finalisés
-```
+Décision de la maquette v15, qui remplace l'ancienne règle « boutons toujours visibles ». Dossier PDF, Conclusion PDF, ordonnance et partage n'apparaissent qu'une fois l'examen terminé, dans l'étape Conclusion (`documents-examen.tsx`). PDF et partage : capacité `patients.egress`. Conducteur : ni dossier complet ni partage. Une conclusion « à valider » ne sort jamais.
+
+## Conclusion — ce qu'il ne faut pas casser
+
+- L'étape Conclusion est rendue HORS du `<fieldset disabled>` de l'examen : sinon « Rouvrir l'examen » et les PDF ne répondent plus.
+- Terminer ne renvoie pas une conclusion que personne n'a touchée, sauf si un médecin termine une conclusion « à valider » : c'est cet enregistrement qui la valide.
+- Aucun seuil clinique dans l'écran : l'ambre et les lignes rouges suivent `/analytics/rappels/`.
+- Acuité affichée en dixièmes, sauf 0,05 qui se lit 1/20.
+
+## Examen enfant — volet clinique
+
+Ne jamais envoyer `simplified_clinical_exam: false` quand un volet existe : l'API efface plaintes, biomicroscopie et conclusion. Le bouton qui le faisait est retiré, et la conclusion est toujours là.
+
+Le reflet pupillaire se saisit une fois. Les deux champs de l'API se remplissent au clic, jamais à l'affichage : rouvrir un ancien dossier ne doit rien changer.
+
+## Ordonnance — œil
+
+Aucun œil choisi d'avance. « Aucun (traitement général) » part en `oeil: 'NA'` : `null` ou une chaîne vide seraient enregistrés « les deux yeux ».
 
 ## Filtre site — examens adulte
 
