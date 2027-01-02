@@ -24,6 +24,12 @@ vi.mock('@/app/_shell', () => ({
   ),
 }));
 
+vi.mock('@/lib/auth', () => ({
+  useUser: () => ({
+    user: { id: '1', name: 'A', email: 'a@exemple.sn', role: 'STAFF' },
+  }),
+}));
+
 const DROITS = `${env.API_URL}/users/me/capabilities/`;
 const droits = (...capabilities: string[]) =>
   server.use(
@@ -85,7 +91,7 @@ describe('page des réglages', () => {
     droits('notifications.appels');
     afficher(<ReglagesNotificationsPage />);
 
-    await screen.findByText('Accès non autorisé');
+    await screen.findByText("Vous n'avez pas accès à cette page");
   });
 
   test('ouverte avec la permission, après une panne de lecture des droits', async () => {

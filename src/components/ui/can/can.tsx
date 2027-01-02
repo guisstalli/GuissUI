@@ -3,12 +3,7 @@
 import { type ReactNode } from 'react';
 
 import { useUser } from '@/lib/auth';
-import {
-  Permission,
-  hasPermission,
-  hasAnyPermission,
-  hasAllPermissions,
-} from '@/lib/authorization';
+import { Permission, hasPermission } from '@/lib/authorization';
 import { hasCapability, useMyCapabilities } from '@/lib/capabilities';
 import { PERMISSION_TO_CAPABILITY } from '@/lib/permission-capability-map';
 
@@ -39,6 +34,11 @@ export interface CanProps {
   children: ReactNode;
   /** Contenu alternatif si non autorisé */
   fallback?: ReactNode;
+  /**
+   * Contenu affiché tant que le serveur n'a pas répondu. Par défaut, la place
+   * de `children` reste vide.
+   */
+  attente?: ReactNode;
 }
 
 /**
@@ -73,11 +73,17 @@ function useEvaluateCan({
   permissions,
   capability,
   mode = 'any',
-}: Pick<CanProps, 'permission' | 'permissions' | 'capability' | 'mode'>):
-  | boolean
-  | null {
+}: Pick<CanProps, 'permission' | 'permissions' | 'capability' | 'mode'>): {
+  /** `null` : rien à vérifier. */
+  autorise: boolean | null;
+  /** Le serveur arbitre ce droit et n'a pas encore répondu. */
+  enAttente: boolean;
+} {
   const { user } = useUser();
-  const { data: mesCapacites } = useMyCapabilities({ enabled: !!user });
+  const { data: mesCapacites, isLoading } = useMyCapabilities({
+    enabled: !!user,
+  });
+  const sansReponse = !mesCapacites && isLoading;
 
   const estAutorise = (p: Permission): boolean => {
     const capacite = PERMISSION_TO_CAPABILITY[p];
@@ -88,30 +94,38 @@ function useEvaluateCan({
   };
 
   if (capability) {
-    if (mesCapacites) {
-      return hasCapability(mesCapacites, capability);
-    }
-    return Boolean(permission && hasPermission(user, permission));
+    return {
+      autorise: mesCapacites
+        ? hasCapability(mesCapacites, capability)
+        : Boolean(permission && hasPermission(user, permission)),
+      enAttente: sansReponse,
+    };
   }
 
   if (permission) {
-    return estAutorise(permission);
+    return {
+      autorise: estAutorise(permission),
+      enAttente: sansReponse && permission in PERMISSION_TO_CAPABILITY,
+    };
   }
 
   if (permissions && permissions.length > 0) {
     const toutesMappees = permissions.every(
       (p) => p in PERMISSION_TO_CAPABILITY,
     );
-    return toutesMappees && mesCapacites
-      ? mode === 'all'
-        ? permissions.every(estAutorise)
-        : permissions.some(estAutorise)
-      : mode === 'all'
-        ? hasAllPermissions(user, permissions)
-        : hasAnyPermission(user, permissions);
+    const verifier = toutesMappees
+      ? estAutorise
+      : (p: Permission) => hasPermission(user, p);
+    return {
+      autorise:
+        mode === 'all'
+          ? permissions.every(verifier)
+          : permissions.some(verifier),
+      enAttente: sansReponse && toutesMappees,
+    };
   }
 
-  return null;
+  return { autorise: null, enAttente: false };
 }
 
 export function Can({
@@ -121,17 +135,27 @@ export function Can({
   mode = 'any',
   children,
   fallback = null,
+  attente,
 }: CanProps) {
-  const decision = useEvaluateCan({
+  const { autorise, enAttente } = useEvaluateCan({
     permission,
     permissions,
     capability,
     mode,
   });
-  if (decision === null) {
+  if (enAttente) {
+    if (attente !== undefined) return <>{attente}</>;
+    // Le rôle dit seulement s'il faut garder une place ; `visibility: hidden`
+    // ne montre rien et ne laisse rien cliquer. Un bouton n'apparaît donc
+    // jamais pour disparaître à la réponse du serveur.
+    return autorise ? (
+      <span className="invisible contents">{children}</span>
+    ) : null;
+  }
+  if (autorise === null) {
     return <>{children}</>;
   }
-  return decision ? <>{children}</> : <>{fallback}</>;
+  return autorise ? <>{children}</> : <>{fallback}</>;
 }
 
 /**
@@ -144,15 +168,16 @@ export function Cannot({
   mode = 'any',
   children,
   fallback = null,
-}: CanProps) {
-  const decision = useEvaluateCan({
+}: Omit<CanProps, 'attente'>) {
+  const { autorise, enAttente } = useEvaluateCan({
     permission,
     permissions,
     capability,
     mode,
   });
-  if (decision === null) {
+  if (enAttente) return null;
+  if (autorise === null) {
     return <>{fallback}</>;
   }
-  return !decision ? <>{children}</> : <>{fallback}</>;
+  return !autorise ? <>{children}</> : <>{fallback}</>;
 }

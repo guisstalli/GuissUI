@@ -1,9 +1,12 @@
 'use client';
 
-import { ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { Spinner } from '@/components/ui/spinner';
+import {
+  EtatAccesRefuse,
+  EtatErreurDroits,
+  EtatVerificationDroits,
+} from '@/components/ui/can/etats-droits';
 import {
   type CapabilityCode,
   hasCapability,
@@ -16,32 +19,23 @@ type CapabilityGateProps = {
 };
 
 /**
- * Enveloppe une page sur une capacité serveur. Pendant le chargement des
- * capacités on affiche un spinner ; sans la capacité, un état « accès non
- * autorisé » gracieux (miroir des pages admin) plutôt qu'un crash.
+ * Enveloppe une page sur une capacité serveur. Quatre états : vérification,
+ * autorisé, refusé (le droit manquant est nommé), et panne. Une panne n'est
+ * jamais présentée comme un refus.
  */
 export function CapabilityGate({ capability, children }: CapabilityGateProps) {
-  const { data, isLoading, isError } = useMyCapabilities();
+  const { data, isPending, refetch } = useMyCapabilities();
 
-  if (isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Spinner size="md" />
-      </div>
+  if (data) {
+    return hasCapability(data, capability) ? (
+      <>{children}</>
+    ) : (
+      <EtatAccesRefuse droit={capability} />
     );
   }
-
-  if (isError || !hasCapability(data, capability)) {
-    return (
-      <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground">
-        <ShieldAlert className="size-12" />
-        <p className="text-sm font-medium">Accès non autorisé</p>
-        <p className="text-xs">
-          Vous n&apos;avez pas les droits pour accéder à cette section.
-        </p>
-      </div>
-    );
-  }
-
-  return <>{children}</>;
+  return isPending ? (
+    <EtatVerificationDroits />
+  ) : (
+    <EtatErreurDroits onReessayer={refetch} />
+  );
 }

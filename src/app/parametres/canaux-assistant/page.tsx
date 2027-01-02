@@ -1,7 +1,7 @@
 'use client';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
-import { Can } from '@/components/ui/can';
 import {
   Tabs,
   TabsContent,
@@ -30,7 +30,11 @@ import { SendersTable } from '@/features/agent-channels/components/senders-table
  */
 export default function CanauxAssistantPage() {
   return (
-    <Can permission="admin:agent-channels">
+    <PageGardee
+      titre="Canaux de l'assistant IA"
+      droit="access.administration"
+      permission="admin:agent-channels"
+    >
       <Shell title="Canaux de l'assistant IA">
         <div className="space-y-6">
           <ChannelStatsBar />
@@ -58,6 +62,6 @@ export default function CanauxAssistantPage() {
           </Tabs>
         </div>
       </Shell>
-    </Can>
+    </PageGardee>
   );
 }

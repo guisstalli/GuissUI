@@ -3,8 +3,8 @@
 import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
-import { Can } from '@/components/ui/can';
 import { DataChatBubble } from '@/features/ai-reports/components/chat/data-chat-bubble';
 import { useAnalyticsGlaucoma } from '@/features/analytics/api/get-analytics-glaucoma';
 import { useAnalyticsOcularTension } from '@/features/analytics/api/get-analytics-ocular-tension';
@@ -182,7 +182,11 @@ export default function DriverAnalyticsPage() {
     reqOverview.data.population.examens_total === 0;
 
   return (
-    <Can permission="analytics:view">
+    <PageGardee
+      titre="Analytiques conducteurs"
+      droit="analytics.read"
+      permission="analytics:view"
+    >
       <Shell title="Analytiques conducteurs">
         <AnalyticsHeader
           lastUpdatedAt={reqOverview.dataUpdatedAt}
@@ -280,6 +284,6 @@ export default function DriverAnalyticsPage() {
             affiche : le périmètre appliqué part avec la question. */}
         <DataChatBubble filters={appliedFilters} siteNames={siteNames} />
       </Shell>
-    </Can>
+    </PageGardee>
   );
 }

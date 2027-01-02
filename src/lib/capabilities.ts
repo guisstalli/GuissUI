@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
-import { api } from '@/lib/api-client';
+import { ADRESSE_MES_CAPACITES, api } from '@/lib/api-client';
 
 // =============================================================================
 // CAPABILITÉS EFFECTIVES DE L'UTILISATEUR COURANT (côté serveur)
@@ -45,6 +45,7 @@ export const CAPABILITY = {
   EXAMS_TECHNICAL_WRITE: 'exams.technical.write',
   EXAMS_CLINICAL_WRITE: 'exams.clinical.write',
   EXAMS_CONCLUSION_WRITE: 'exams.conclusion.write',
+  BILLING_VIEW: 'billing.view',
   APPOINTMENTS_MANAGE: 'appointments.manage',
   EVENTS_MANAGE: 'events.manage',
   // Liste « À appeler » et journal des envois (noms et numéros de patients).
@@ -63,11 +64,13 @@ export type MyCapabilities = {
 };
 
 export const getMyCapabilities = (): Promise<MyCapabilities> =>
-  api.get('/users/me/capabilities/');
+  api.get(ADRESSE_MES_CAPACITES);
+
+export const CLE_MES_CAPACITES = ['my-capabilities'] as const;
 
 export const getMyCapabilitiesQueryOptions = () =>
   queryOptions({
-    queryKey: ['my-capabilities'],
+    queryKey: CLE_MES_CAPACITES,
     queryFn: getMyCapabilities,
     // Change rarement pendant une session — cache agressif pour éviter un
     // aller-retour sur chaque rendu de la sidebar.

@@ -20,6 +20,7 @@ import {
 import { InternalAppGuard } from '@/lib/internal-app-guard';
 import { queryConfig } from '@/lib/react-query';
 import { SessionConservee } from '@/lib/session-conservee';
+import { VeilleDroits } from '@/lib/veille-droits';
 import { useSoleilStore } from '@/stores/soleil-store';
 
 type AppProviderProps = {
@@ -74,6 +75,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
                     )}
                   <Notifications />
                   <NotificationSocketProvider />
+                  <VeilleDroits />
                   <InternalAppGuard>{children}</InternalAppGuard>
                 </TooltipProvider>
               </MotionConfig>

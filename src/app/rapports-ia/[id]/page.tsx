@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
 import { Button } from '@/components/ui/button';
 import { Can } from '@/components/ui/can';
@@ -52,7 +53,11 @@ export default function RapportIaDetailPage() {
 
   if (!validId || isError) {
     return (
-      <Can permission="ai-reports:view">
+      <PageGardee
+        titre="Rapport IA"
+        droit="ai.reports.view"
+        permission="ai-reports:view"
+      >
         <Shell title="Rapport IA">
           <div className="space-y-4">
             {backLink}
@@ -67,13 +72,17 @@ export default function RapportIaDetailPage() {
             </div>
           </div>
         </Shell>
-      </Can>
+      </PageGardee>
     );
   }
 
   if (isLoading || !report) {
     return (
-      <Can permission="ai-reports:view">
+      <PageGardee
+        titre="Rapport IA"
+        droit="ai.reports.view"
+        permission="ai-reports:view"
+      >
         <Shell title="Rapport IA">
           <div className="space-y-4">
             {backLink}
@@ -82,12 +91,16 @@ export default function RapportIaDetailPage() {
             </div>
           </div>
         </Shell>
-      </Can>
+      </PageGardee>
     );
   }
 
   return (
-    <Can permission="ai-reports:view">
+    <PageGardee
+      titre="Rapport IA"
+      droit="ai.reports.view"
+      permission="ai-reports:view"
+    >
       <Shell title={`Rapport IA #${report.id}`}>
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -153,6 +166,6 @@ export default function RapportIaDetailPage() {
           onOpenChange={setShowDeliver}
         />
       </Shell>
-    </Can>
+    </PageGardee>
   );
 }
