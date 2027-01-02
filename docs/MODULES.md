@@ -281,9 +281,11 @@ Profil de la personne connectée.
 Gestion des comptes de l'équipe.
 
 - **Écran** : `/admin/utilisateurs`.
-- **API** : `/users/`, `admin/create`, `{id}/compte` (et ses actions, et `applications/{application}`), `{id}/sites`, `toggle-active`, `delete`, `hard-delete`, `audit-log`.
-- **Permission** : `admin:users`.
-- **Composants** : `users-table`, `create-user-dialog`, `compte/gerer-compte` (identité, sites, accès aux applications, sécurité).
+- **API** : `/users/`, `admin/create`, `{id}/compte` (et ses actions, et `applications/{application}`), `{id}/sites`, `toggle-active`.
+- **Permissions** : `users:view` pour lire la liste (l'accueil aussi), `admin:users` pour agir.
+- **Composants** : `users-table`, `ligne-compte`, `create-user-dialog`, `compte/gerer-compte` (identité, sites, accès aux applications, sécurité), `compte/changer-role`.
+- **Recherche** : l'API ne cherche que l'adresse exacte. L'écran charge tous les comptes et cherche lui-même, par nom ou adresse.
+- **Rang** : `src/lib/comptes.ts` reprend la hiérarchie de l'API pour ne proposer que les gestes et les rôles qu'elle accepte. L'écran ne supprime aucun compte : il désactive.
 - **À savoir** : les comptes se gèrent ici, y compris avec Keycloak. Les groupes de permissions sont dans le module [administration](#administration).
 
 ### administration

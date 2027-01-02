@@ -16,8 +16,18 @@ const MEDICAL = [
   'exams.conclusion.write',
 ];
 
-/** Droits sur les dossiers par défaut de chaque rôle (`apps/users/capabilities.py`). */
+/** Droits par défaut de chaque rôle (`apps/users/capabilities.py`) : dossiers, et administration pour l'ADMIN. */
 const CAPACITES: Partial<Record<Role, string[]>> = {
+  ADMIN: [
+    'analytics.admin',
+    'security.audit.view',
+    'logs.reads.view',
+    'users.manage',
+    'permissions.manage',
+    'quality.signal',
+    'config.view',
+    'config.manage',
+  ],
   STAFF: [...LECTURE, 'patients.write', 'patients.delete', 'exams.create'],
   DOCTEUR: [...LECTURE, ...MEDICAL],
   TECHNICIEN: [

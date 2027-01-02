@@ -4,7 +4,10 @@ import { api } from '@/lib/api-client';
 
 import type { ModifierCompteInput } from '../types/compte';
 
-type UpdateCompteInput = { id: number; data: Partial<ModifierCompteInput> };
+type UpdateCompteInput = {
+  id: number;
+  data: Partial<ModifierCompteInput & { role: string }>;
+};
 
 export const updateCompte = ({ id, data }: UpdateCompteInput) =>
   api.patch(`/users/${id}/compte/`, {

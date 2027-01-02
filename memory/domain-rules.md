@@ -10,6 +10,8 @@ phone_number: z.string().min(8, 'Numéro invalide').optional().or(z.literal(''))
 
 Ne jamais mettre `required` sur le label "Téléphone" dans les formulaires conducteur.
 
+Une exception : la création d'un compte du **personnel** (`CreateUserSchema`) exige le téléphone, comme la maquette v15.
+
 ## DriverExperience — gérer `null`
 
 Le backend retourne `200 + null` si aucune expérience n'existe encore.
@@ -59,3 +61,7 @@ Après une écriture sur un examen, invalider `['exams']` et `['patient-exams']`
 ## Refus et panne — ne pas les confondre
 
 Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas.
+
+## Comptes — un droit ne s'élargit jamais d'un seul geste
+
+Réactiver un compte, changer un rôle, donner l'accès à une autre application ou ajouter un droit à un groupe passe toujours par une question qui dit ce qui change. Le rang (`src/lib/comptes.ts`) est un miroir de l'API : il évite un geste voué au refus, il ne protège rien.

@@ -169,6 +169,13 @@ export const paths = {
     users: {
       getHref: () => '/admin/utilisateurs',
     },
+    /** Procédure de départ, avec le compte déjà choisi si on le donne. */
+    depart: {
+      getHref: (compte?: number | string) =>
+        compte
+          ? `/admin/utilisateurs/depart?compte=${compte}`
+          : '/admin/utilisateurs/depart',
+    },
   },
 
   // Administration (capacités serveur : tableau de bord, sécurité, permissions)
@@ -194,7 +201,11 @@ export const paths = {
       getHref: () => '/administration/journal-lectures',
     },
     permissions: {
-      getHref: () => '/administration/permissions',
+      /** Avec un compte : l'onglet Personnes, ouvert sur lui. */
+      getHref: (compte?: number | string) =>
+        compte
+          ? `/administration/permissions?onglet=personnes&compte=${compte}`
+          : '/administration/permissions',
     },
     aiInsights: {
       getHref: () => '/administration/propositions-ia',

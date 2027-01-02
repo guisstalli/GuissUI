@@ -268,6 +268,8 @@ export const PERMISSIONS = {
   'billing:view': 'Voir la facturation',
 
   // Admin
+  // Miroir de la garde de rôle `access.supervision` : l'accueil lit la liste.
+  'users:view': 'Voir la liste des comptes',
   'admin:users': 'Gérer les utilisateurs',
   'admin:agent-channels':
     "Gérer les canaux de l'assistant IA (WhatsApp, email)",
@@ -282,6 +284,7 @@ export type Permission = keyof typeof PERMISSIONS;
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // ADMIN : rôle technique (comptes, paramètres, sites, supervision) — sans accès dossiers patients ni facturation (P6)
   ADMIN: [
+    'users:view',
     'admin:users',
     'admin:agent-channels',
     'appointments:view',
@@ -344,11 +347,12 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sites:edit',
     'sites:delete',
     'sites:hard-delete',
+    'users:view',
     'admin:users',
     'admin:agent-channels',
   ],
 
-  // STAFF : accueil (patients, RDV, facturation, événements) — ouvre un examen sans le remplir, pas de gestion de comptes
+  // STAFF : accueil (patients, RDV, facturation, événements) — ouvre un examen sans le remplir, lit la liste des comptes sans la gérer
   // (analytics volontairement exclu — réservé à DOCTEUR / SUPERUSER)
   STAFF: [
     'patients:view',
@@ -381,6 +385,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'billing:view',
     'sites:view',
     'settings:view',
+    'users:view',
     // L'assistant seulement : les rapports sont au médecin (P16).
     'ai-reports:generate',
   ],

@@ -7,8 +7,6 @@ import { adminHandlers } from '@/testing/mocks/handlers/admin';
 import { server } from '@/testing/mocks/server';
 
 import { useCreateUser } from '../create-user';
-import { useDeleteUser } from '../delete-user';
-import { useAuditLog } from '../get-audit-log';
 import { useUsers } from '../get-users';
 import { useToggleActive } from '../toggle-active';
 
@@ -58,60 +56,30 @@ describe('useUsers', () => {
     expect(result.current.isLoading).toBe(true);
   });
 
-  test('filters users by email when the email param is provided', async () => {
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useUsers({ email: 'alice@guiss.sn' }), {
-      wrapper,
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.results).toHaveLength(1);
-    expect(result.current.data?.results[0].email).toBe('alice@guiss.sn');
-  });
-
-  test('filters users by role when the role param is provided', async () => {
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useUsers({ role: 'STAFF' }), {
-      wrapper,
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.results).toHaveLength(1);
-    expect(result.current.data?.results[0].role).toBe('STAFF');
-  });
-
-  test('filters users by is_active when the param is provided', async () => {
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useUsers({ is_active: false }), {
-      wrapper,
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.results).toHaveLength(1);
-    expect(result.current.data?.results[0].is_active).toBe(false);
-  });
-
-  test('sends email param in the URL query string', async () => {
-    let capturedUrl = '';
+  test('charge toutes les pages : les comptes au-delà de cent sont cherchés aussi', async () => {
+    const compte = (id: number) => ({ id, email: `compte${id}@exemple.test` });
+    const decalages: string[] = [];
     server.use(
       http.get('http://localhost:8000/users/', ({ request }) => {
-        capturedUrl = request.url;
+        const { searchParams } = new URL(request.url);
+        const offset = Number(searchParams.get('offset'));
+        decalages.push(String(offset));
         return HttpResponse.json({
-          count: 0,
+          count: 120,
           next: null,
           previous: null,
-          results: [],
+          results: Array.from({ length: offset ? 20 : 100 }, (_, i) =>
+            compte(offset + i + 1),
+          ),
         });
       }),
     );
-
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useUsers({ email: 'test@guiss.sn' }), {
-      wrapper,
+    const { result } = renderHook(() => useUsers(), {
+      wrapper: createWrapper(),
     });
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(capturedUrl).toContain('email=test%40guiss.sn');
+    await waitFor(() => expect(result.current.data?.results).toHaveLength(120));
+    expect(decalages).toEqual(['0', '100']);
   });
 
   test('returns an error when the API fails', async () => {
@@ -122,18 +90,6 @@ describe('useUsers', () => {
     const { result } = renderHook(() => useUsers(), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-  });
-
-  test('returns an empty list when no users match the filter', async () => {
-    const wrapper = createWrapper();
-    const { result } = renderHook(
-      () => useUsers({ email: 'nobody@nowhere.com' }),
-      { wrapper },
-    );
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.results).toHaveLength(0);
-    expect(result.current.data?.count).toBe(0);
   });
 });
 
@@ -179,6 +135,7 @@ describe('useCreateUser', () => {
       role: 'STAFF',
       first_name: 'Alice',
       last_name: 'Dupont',
+      title: '',
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
@@ -202,60 +159,11 @@ describe('useCreateUser', () => {
       role: 'STAFF',
       first_name: 'X',
       last_name: 'Y',
+      title: '',
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(capturedUrl).toContain('/users/admin/create/');
-  });
-});
-
-// ─── useDeleteUser ────────────────────────────────────────────────────────────
-
-describe('useDeleteUser', () => {
-  test('calls the DELETE endpoint and invokes onSuccess callback', async () => {
-    const onSuccess = vi.fn();
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDeleteUser({ onSuccess }), {
-      wrapper,
-    });
-
-    result.current.mutate(1);
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(onSuccess).toHaveBeenCalledOnce();
-  });
-
-  test('calls the correct endpoint URL', async () => {
-    let capturedUrl = '';
-    server.use(
-      http.delete('http://localhost:8000/users/:id/delete/', ({ request }) => {
-        capturedUrl = request.url;
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDeleteUser(), { wrapper });
-
-    result.current.mutate(2);
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(capturedUrl).toContain('/users/2/delete/');
-  });
-
-  test('enters an error state when the API returns a 404', async () => {
-    server.use(
-      http.delete('http://localhost:8000/users/:id/delete/', () =>
-        HttpResponse.json({ detail: 'Not found.' }, { status: 404 }),
-      ),
-    );
-
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDeleteUser(), { wrapper });
-
-    result.current.mutate(9999);
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
   });
 });
 
@@ -317,55 +225,5 @@ describe('useToggleActive', () => {
     expect((capturedBody as Record<string, unknown> | null)?.is_active).toBe(
       false,
     );
-  });
-});
-
-// ─── useAuditLog ──────────────────────────────────────────────────────────────
-
-describe('useAuditLog', () => {
-  test('returns the audit log entries for a user', async () => {
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useAuditLog(1), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toHaveLength(2);
-    expect(result.current.data?.[0].event).toBe('USER_LOGIN');
-  });
-
-  test('does not fetch when userId is 0', () => {
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useAuditLog(0), { wrapper });
-    // enabled: userId > 0 means it never starts loading
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.data).toBeUndefined();
-  });
-
-  test('returns an error when the API fails', async () => {
-    server.use(
-      http.get('http://localhost:8000/users/:id/audit-log/', () =>
-        HttpResponse.error(),
-      ),
-    );
-
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useAuditLog(1), { wrapper });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-  });
-
-  test('calls the correct endpoint URL', async () => {
-    let capturedUrl = '';
-    server.use(
-      http.get('http://localhost:8000/users/:id/audit-log/', ({ request }) => {
-        capturedUrl = request.url;
-        return HttpResponse.json([]);
-      }),
-    );
-
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useAuditLog(42), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(capturedUrl).toContain('/users/42/audit-log/');
   });
 });

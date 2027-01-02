@@ -74,7 +74,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/administration` | Vue d'ensemble | `analytics.admin` | `analytics.admin` | [administration](MODULES.md#administration) |
-| `/admin/utilisateurs` | Comptes | `users.manage` | `users.manage` | [admin](MODULES.md#admin) |
+| `/admin/utilisateurs` | Comptes. L'accueil lit la liste ; l'administration crée, désactive et ouvre la fiche | `users:view` | `users:view` ; gestes : `admin:users` et un rang inférieur | [admin](MODULES.md#admin) |
 | `/administration/permissions` | Groupes de permissions | `permissions.manage` | `permissions.manage` | [administration](MODULES.md#administration) |
 | `/administration/securite` | Journal de sécurité | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal` | Journal des modifications | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
