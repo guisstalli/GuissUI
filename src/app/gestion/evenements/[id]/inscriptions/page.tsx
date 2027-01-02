@@ -704,7 +704,7 @@ export default function EventInscriptionsPage() {
                                 {canViewDriver && (
                                   <DropdownMenuItem asChild>
                                     <Link
-                                      href={`/conducteurs/${pe!.driver_id}`}
+                                      href={`/patients/${pe!.id}?tab=identite`}
                                     >
                                       <Truck className="mr-2 size-3.5" />
                                       Voir le dossier conducteur

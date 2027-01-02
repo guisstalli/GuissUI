@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { optionalPhoneSchema } from '@/utils/phone';
-import { champsSitePatient, exigerSitePatient } from '@/utils/site-patient';
+import { champsSitePatient } from '@/utils/site-patient';
 
 import { DriverAccidentsSchema } from './accidents';
 
@@ -88,93 +88,31 @@ const PatientCreateSchema = z.object({
   name: z.string().min(1, 'Le prénom est requis'),
   last_name: z.string().min(1, 'Le nom est requis'),
   date_de_naissance: z.string().min(1, 'La date de naissance est requise'),
+  date_naissance_approximative: z.boolean().optional(),
   sex: z.enum(['H', 'F', 'A']),
   phone_number: optionalPhoneSchema,
+  guardian_phone_number: optionalPhoneSchema,
   ...champsSitePatient,
 });
 
-export const DriverCreateSchema = z
-  .object({
-    patient: PatientCreateSchema,
-    numero_permis: z.string().min(1, 'Le numéro de permis est requis'),
-    type_permis: z.enum(TYPE_PERMIS_VALUES),
-    autre_type_permis: z.string().optional(),
-    date_delivrance_permis: z.string().min(1, 'Date de délivrance requise'),
-    date_peremption_permis: z.string().min(1, 'Date de péremption requise'),
-    transporteur_professionnel: z.boolean(),
-    service: z.enum(SERVICE_VALUES),
-    annees_experience: z.coerce.number().min(0),
-    type_vehicule_conduit: z.enum(VEHICULE_VALUES),
-    type_instruction_suivie: z.enum(INSTRUCTION_VALUES),
-    niveau_instruction: z.enum(NIVEAU_INSTRUCTION_VALUES),
-    prise_en_charge: z.string().optional().nullable(),
-    zone_de_residence: z.enum(REGIONS),
-  })
-  .superRefine((data, ctx) => {
-    if (data.type_permis === 'Autres' && !data.autre_type_permis?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Veuillez préciser le type de permis',
-        path: ['autre_type_permis'],
-      });
-    }
-    if (data.date_delivrance_permis && data.date_peremption_permis) {
-      if (data.date_peremption_permis <= data.date_delivrance_permis) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message:
-            'La date de péremption doit être postérieure à la date de délivrance',
-          path: ['date_peremption_permis'],
-        });
-      }
-    }
-  });
-
-/** Conducteur créé AVEC sa fiche patient : le site du patient est exigé. */
-export const DriverEtPatientCreateSchema = DriverCreateSchema.superRefine(
-  (data, ctx) => exigerSitePatient(data.patient, ctx, ['patient']),
-);
-
-const DriverUpdateBaseSchema = z.object({
-  numero_permis: z.string().min(1).optional(),
-  type_permis: z.enum(TYPE_PERMIS_VALUES).optional(),
+export const DriverCreateSchema = z.object({
+  patient: PatientCreateSchema,
+  numero_permis: z.string().min(1, 'Le numéro de permis est requis'),
+  type_permis: z.enum(TYPE_PERMIS_VALUES),
   autre_type_permis: z.string().optional(),
-  date_delivrance_permis: z.string().optional(),
-  date_peremption_permis: z.string().optional(),
-  transporteur_professionnel: z.boolean().optional(),
-  service: z.enum(SERVICE_VALUES).optional(),
-  annees_experience: z.coerce.number().min(0).optional(),
-  type_vehicule_conduit: z.enum(VEHICULE_VALUES).optional(),
-  type_instruction_suivie: z.enum(INSTRUCTION_VALUES).optional(),
-  niveau_instruction: z.enum(NIVEAU_INSTRUCTION_VALUES).optional(),
+  date_delivrance_permis: z.string().min(1, 'Date de délivrance requise'),
+  date_peremption_permis: z.string().min(1, 'Date de péremption requise'),
+  transporteur_professionnel: z.boolean(),
+  service: z.enum(SERVICE_VALUES),
+  annees_experience: z.coerce.number().min(0),
+  type_vehicule_conduit: z.enum(VEHICULE_VALUES),
+  type_instruction_suivie: z.enum(INSTRUCTION_VALUES),
+  niveau_instruction: z.enum(NIVEAU_INSTRUCTION_VALUES),
   prise_en_charge: z.string().optional().nullable(),
-  zone_de_residence: z.enum(REGIONS).optional(),
+  zone_de_residence: z.enum(REGIONS),
 });
-
-export const DriverUpdateSchema = DriverUpdateBaseSchema.superRefine(
-  (data, ctx) => {
-    if (data.type_permis === 'Autres' && !data.autre_type_permis?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Veuillez préciser le type de permis',
-        path: ['autre_type_permis'],
-      });
-    }
-    if (data.date_delivrance_permis && data.date_peremption_permis) {
-      if (data.date_peremption_permis <= data.date_delivrance_permis) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message:
-            'La date de péremption doit être postérieure à la date de délivrance',
-          path: ['date_peremption_permis'],
-        });
-      }
-    }
-  },
-);
 
 export type Driver = z.infer<typeof DriverSchema>;
 export type DriverPatient = z.infer<typeof DriverPatientSchema>;
 export type DriverCreate = z.infer<typeof DriverCreateSchema>;
-export type DriverUpdate = z.infer<typeof DriverUpdateSchema>;
 export type PaginatedDrivers = z.infer<typeof PaginatedDriversSchema>;

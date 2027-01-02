@@ -36,29 +36,12 @@ export const DriverAccidentsSchema = z.object({
 
 export type DriverAccidents = z.infer<typeof DriverAccidentsSchema>;
 
-/**
- * Saisie des accidents. Le type d'un dommage n'a de sens que si le dommage est
- * « oui » : l'API refuse l'incohérence, le formulaire l'empêche en amont.
- */
-export const DriverAccidentsInputSchema = z
-  .object({
-    nombre_accidents: z.number().int().min(0).nullable(),
-    date_dernier_accident: z.string().nullable(),
-    tranche_horaire: z.string().max(100).nullable(),
-    corporel_dommage: z.boolean().nullable(),
-    corporel_dommage_type: z.enum(DOMMAGE_CORPOREL_VALUES).nullable(),
-    materiel_dommage: z.boolean().nullable(),
-    materiel_dommage_type: z.enum(DOMMAGE_MATERIEL_VALUES).nullable(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.nombre_accidents === 0 && data.date_dernier_accident) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message:
-          'Zéro accident est incompatible avec une date de dernier accident',
-        path: ['nombre_accidents'],
-      });
-    }
-  });
-
-export type DriverAccidentsInput = z.infer<typeof DriverAccidentsInputSchema>;
+/** Accidents à écrire. `null` : non renseigné, jamais « non ». */
+export interface DriverAccidentsInput {
+  nombre_accidents: number | null;
+  date_dernier_accident: string | null;
+  corporel_dommage: boolean | null;
+  corporel_dommage_type: (typeof DOMMAGE_CORPOREL_VALUES)[number] | null;
+  materiel_dommage: boolean | null;
+  materiel_dommage_type: (typeof DOMMAGE_MATERIEL_VALUES)[number] | null;
+}

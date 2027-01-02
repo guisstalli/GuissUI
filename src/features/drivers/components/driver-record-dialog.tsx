@@ -1,18 +1,44 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
+import { FormProvider, useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useNotifications } from '@/components/ui/notifications';
+import { erreursParChamp } from '@/utils/erreurs-formulaire';
 
 import { useCreateDriverForPatient } from '../api/create-driver-for-patient';
-import type { DriverCreate } from '../types/schemas';
+import {
+  type ChampPermis,
+  CHAMPS_PERMIS,
+  erreursPermis,
+  PERMIS_VIDE,
+  permisPourApi,
+  PermisSaisieSchema,
+} from '../types/permis';
 
-import { DriverForm } from './driver-form';
+import { ChampsPermis, type FormulaireAvecPermis } from './champs-permis';
+
+const schema = z
+  .object({ permis: PermisSaisieSchema })
+  .superRefine(({ permis }, ctx) =>
+    Object.entries(erreursPermis(permis)).forEach(([champ, message]) =>
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['permis', champ],
+        message,
+      }),
+    ),
+  );
 
 /** Les quatre champs recueillis auprès du public sur un événement conducteurs. */
 export type DriverEssentials = {
@@ -70,37 +96,38 @@ export function DriverRecordDialog({
     },
   });
 
-  // Une chaîne vide venue du serveur ne doit pas écraser le défaut du
-  // formulaire : `allow_blank=True` côté API rend ce cas courant.
-  const valeur = (v: string | null | undefined) =>
-    v && v.trim() ? v.trim() : undefined;
+  // Une chaîne vide venue du serveur ne compte pas comme une réponse :
+  // `allow_blank=True` côté API rend ce cas courant.
+  const recus = Object.fromEntries(
+    Object.entries(driverData ?? {}).flatMap(([champ, valeur]) =>
+      valeur?.trim() && CHAMPS_PERMIS.includes(champ as ChampPermis)
+        ? [[champ, valeur.trim()]]
+        : [],
+    ),
+  );
+  const nbPreremplis = Object.keys(recus).length;
 
-  const prefill: Partial<DriverCreate> = {
-    ...(valeur(driverData?.numero_permis) && {
-      numero_permis: valeur(driverData?.numero_permis),
-    }),
-    ...(valeur(driverData?.type_permis) && {
-      type_permis: valeur(
-        driverData?.type_permis,
-      ) as DriverCreate['type_permis'],
-    }),
-    ...(valeur(driverData?.service) && {
-      service: valeur(driverData?.service) as DriverCreate['service'],
-    }),
-    ...(valeur(driverData?.zone_de_residence) && {
-      zone_de_residence: valeur(
-        driverData?.zone_de_residence,
-      ) as DriverCreate['zone_de_residence'],
-    }),
-  };
+  const form = useForm<FormulaireAvecPermis>({
+    resolver: zodResolver(schema),
+    defaultValues: { permis: { ...PERMIS_VIDE, ...recus } },
+  });
 
-  const soumettre = (data: DriverCreate) => {
-    // `patient` est écarté : l'endpoint prend un patient_id.
-    const { patient: _patient, ...champsConducteur } = data;
-    mutate({ ...champsConducteur, patient_id: patientId });
-  };
-
-  const nbPreremplis = Object.keys(prefill).length;
+  const soumettre = form.handleSubmit(({ permis }) =>
+    mutate(
+      { ...permisPourApi(permis), patient_id: patientId },
+      {
+        // Le message général est déjà affiché par le client d'API.
+        onError: (erreur) =>
+          Object.entries(erreursParChamp(erreur)).forEach(
+            ([champ, message]) => {
+              if (CHAMPS_PERMIS.includes(champ as ChampPermis)) {
+                form.setError(`permis.${champ as ChampPermis}`, { message });
+              }
+            },
+          ),
+      },
+    ),
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -114,13 +141,16 @@ export function DriverRecordDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <DriverForm
-          defaultValues={prefill}
-          hidePatientSection
-          submitLabel="Créer le dossier conducteur"
-          isPending={isPending}
-          onSubmit={soumettre}
-        />
+        <FormProvider {...form}>
+          <form onSubmit={soumettre} noValidate className="space-y-4">
+            <ChampsPermis patientId={patientId} />
+            <DialogFooter>
+              <Button type="submit" isLoading={isPending} disabled={isPending}>
+                Créer le dossier conducteur
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );

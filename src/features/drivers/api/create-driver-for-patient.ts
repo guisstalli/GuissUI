@@ -15,8 +15,9 @@ export type DriverForPatientInput = Omit<DriverCreate, 'patient'> & {
   patient_id: number;
 };
 
-const createDriverForPatient = (data: DriverForPatientInput): Promise<Driver> =>
-  api.post('/conducteurs/create-for-patient/', data);
+export const createDriverForPatient = (
+  data: DriverForPatientInput,
+): Promise<Driver> => api.post('/conducteurs/create-for-patient/', data);
 
 export const useCreateDriverForPatient = ({
   mutationConfig,
@@ -28,6 +29,10 @@ export const useCreateDriverForPatient = ({
     mutationFn: createDriverForPatient,
     onSuccess: (driver) => {
       queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      queryClient.invalidateQueries({ queryKey: ['patients'] });
+      queryClient.invalidateQueries({
+        queryKey: ['patient', driver.patient.id],
+      });
       // L'écran d'accueil affiche l'état de chaque inscription : sans cette
       // invalidation, l'action resterait proposée après coup.
       queryClient.invalidateQueries({ queryKey: ['events'] });
