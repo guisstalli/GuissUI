@@ -120,11 +120,6 @@ export const useUpdateAntecedent = ({
       queryClient.invalidateQueries({
         queryKey: getAntecedentQueryOptions(variables.patientId).queryKey,
       });
-      addNotification({
-        type: 'success',
-        title: 'Antécédents mis à jour',
-        message: 'Les antécédents du patient ont été enregistrés.',
-      });
       onSuccess?.(data, variables, ...args);
     },
     onError: () => {
