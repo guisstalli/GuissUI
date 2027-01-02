@@ -195,12 +195,11 @@ export function RefractionForm({
   if (retinoOuverte === null && retinoRenseignee) setRetinoOuverte(true);
 
   const repondre = (oui: boolean | null) => {
-    // Sans prescription, l'acuité n'a pas de réponse à porter : on ne fait que
-    // retirer celle qu'un « Oui » y avait mise.
-    if (oui === true || acuite.correction === true) {
+    if (oui === true) return;
+    // On ne fait que retirer le « oui » qu'une acuité lue y avait mis.
+    if (acuite.correction === true) {
       form.setValue(`${prefixAcuite}correction`, oui);
     }
-    if (oui === true) return;
     PRESCRIPTION.forEach((champ) => form.setValue(prefix + champ, null));
     ACUITES_PRESCRITES.forEach((champ) =>
       form.setValue(prefixAcuite + champ, null),
@@ -212,10 +211,14 @@ export function RefractionForm({
     const copie = `${prefix}${oeil}_visual_acuity_avec_correction`;
     form.setValue(copie, valeur);
     form.clearErrors(copie);
-    // L'API vide cette acuité tant qu'aucune correction n'est dite prescrite.
-    if (valeurs.correction === true || valeur !== null) {
-      form.setValue(`${prefixAcuite}correction`, true);
-    }
+    // L'API vide ces acuités sans un « oui », et avec lui exige les trois :
+    // il suit donc ce qui est lu, pas la prescription du verre.
+    const lues = YEUX.some(
+      ({ cle }) =>
+        typeof (cle === oeil ? valeur : acuite[`avac_${cle}_prescrite`]) ===
+        'number',
+    );
+    form.setValue(`${prefixAcuite}correction`, lues ? true : null);
   };
 
   const avisCopie = (oeil: string): string | null => {

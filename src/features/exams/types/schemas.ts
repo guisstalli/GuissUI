@@ -441,7 +441,7 @@ export const VisualAcuitySchema = z
         if (data[field] === null || data[field] === undefined) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'À compléter : une correction est prescrite.',
+            message: 'À compléter : les trois acuités vont ensemble.',
             path: [field],
           });
         }
@@ -492,6 +492,45 @@ const MESSAGE_DP = 'La distance pupillaire doit être entre 40 et 80 mm.';
 
 const estVide = (valeur: unknown): boolean =>
   valeur === null || valeur === undefined;
+
+type MesureVerre = 'sphere' | 'cylinder' | 'axis';
+type SuffixeVerre = '' | '_avec_correction';
+
+/**
+ * Règle de l'API : sphère et cylindre vont ensemble, l'axe suit un cylindre non
+ * nul. Elle vaut ici pour le verre prescrit aussi : une sphère pure ou un seul
+ * œil se prescrivent sans inventer de valeur.
+ */
+function jugerVerre(
+  data: {
+    [champ in `${'od' | 'og'}_${MesureVerre}${SuffixeVerre}`]?: number | null;
+  },
+  ctx: z.RefinementCtx,
+  oeil: 'od' | 'og',
+  suffixe: SuffixeVerre,
+) {
+  const champ = (mesure: MesureVerre) => `${oeil}_${mesure}${suffixe}` as const;
+  const sphere = data[champ('sphere')];
+  const cylindre = data[champ('cylinder')];
+  const axe = data[champ('axis')];
+  const seul = suffixe !== '' && estVide(sphere) && estVide(cylindre);
+  if (seul || estVide(sphere) !== estVide(cylindre)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message:
+        "Sphère et cylindre vont ensemble : saisissez les deux (0 si l'un est nul).",
+      path: [
+        champ(estVide(cylindre) && !estVide(sphere) ? 'cylinder' : 'sphere'),
+      ],
+    });
+  } else if (cylindre && estVide(axe)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "L'axe est obligatoire quand le cylindre n'est pas nul.",
+      path: [champ('axis')],
+    });
+  }
+}
 
 /** Réfraction - Sphere (-30 to +30), Cylinder (-10 to +10), Axis (0-180) */
 export const RefractionSchema = z
@@ -620,47 +659,36 @@ export const RefractionSchema = z
     modified: z.string().datetime().optional(),
   })
   .superRefine((data, ctx) => {
-    // Mêmes règles que l'API : sphère et cylindre vont ensemble, l'axe suit un
-    // cylindre non nul.
-    for (const oeil of ['od', 'og'] as const) {
-      const sphere = data[`${oeil}_sphere`];
-      const cylindre = data[`${oeil}_cylinder`];
-      if (estVide(sphere) !== estVide(cylindre)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message:
-            "Sphère et cylindre vont ensemble : saisissez les deux (0 si l'un est nul).",
-          path: [estVide(cylindre) ? `${oeil}_cylinder` : `${oeil}_sphere`],
-        });
-      } else if (cylindre && estVide(data[`${oeil}_axis`])) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "L'axe est obligatoire quand le cylindre n'est pas nul.",
-          path: [`${oeil}_axis`],
-        });
-      }
-    }
-    if (data.correction) {
-      const requiredFields = [
-        'od_sphere_avec_correction',
-        'od_cylinder_avec_correction',
-        'od_axis_avec_correction',
-        'og_sphere_avec_correction',
-        'og_cylinder_avec_correction',
-        'og_axis_avec_correction',
-        'od_visual_acuity_avec_correction',
-        'og_visual_acuity_avec_correction',
-        'odg_visual_acuity_avec_correction',
-      ] as const;
+    for (const oeil of ['od', 'og'] as const) jugerVerre(data, ctx, oeil, '');
+    if (!data.correction) return;
 
-      requiredFields.forEach((field) => {
-        if (data[field] === null || data[field] === undefined) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'À compléter : une correction est prescrite.',
-            path: [field],
-          });
-        }
+    const prescrits = (['od', 'og'] as const).filter((oeil) =>
+      (['sphere', 'cylinder', 'axis'] as const).some(
+        (mesure) => !estVide(data[`${oeil}_${mesure}_avec_correction`]),
+      ),
+    );
+    prescrits.forEach((oeil) =>
+      jugerVerre(data, ctx, oeil, '_avec_correction'),
+    );
+    const manquants =
+      prescrits.length === 0
+        ? (['od_sphere_avec_correction', 'og_sphere_avec_correction'] as const)
+        : prescrits.length === 2
+          ? ([
+              'od_visual_acuity_avec_correction',
+              'og_visual_acuity_avec_correction',
+              'odg_visual_acuity_avec_correction',
+            ] as const)
+          : [];
+    for (const champ of manquants) {
+      if (!estVide(data[champ])) continue;
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          prescrits.length === 0
+            ? 'À compléter : une correction est prescrite, pour un œil au moins.'
+            : 'À compléter : une correction est prescrite.',
+        path: [champ],
       });
     }
   });
