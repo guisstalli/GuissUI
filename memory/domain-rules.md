@@ -64,4 +64,4 @@ Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessa
 
 ## Comptes — un droit ne s'élargit jamais d'un seul geste
 
-Réactiver un compte, changer un rôle, donner l'accès à une autre application ou ajouter un droit à un groupe passe toujours par une question qui dit ce qui change. Le rang (`src/lib/comptes.ts`) est un miroir de l'API : il évite un geste voué au refus, il ne protège rien.
+Réactiver un compte, changer un rôle, donner l'accès à une autre application ou ajouter un droit à un groupe passe toujours par une question qui dit ce qui change. Le rang (`src/lib/comptes.ts`) est un miroir de l'API, pour ne pas proposer un geste inutile ; seule l'API décide.

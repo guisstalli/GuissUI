@@ -75,7 +75,8 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 |---|---|---|---|---|
 | `/administration` | Vue d'ensemble | `analytics.admin` | `analytics.admin` | [administration](MODULES.md#administration) |
 | `/admin/utilisateurs` | Comptes. L'accueil lit la liste ; l'administration crée, désactive et ouvre la fiche | `users:view` | `users:view` ; gestes : `admin:users` et un rang inférieur | [admin](MODULES.md#admin) |
-| `/administration/permissions` | Groupes de permissions | `permissions.manage` | `permissions.manage` | [administration](MODULES.md#administration) |
+| `/admin/utilisateurs/depart` | Procédure de départ : désactiver le compte, le sortir des groupes, délier ses canaux. `?compte=` le choisit | Aucun (lien dans la liste) | `admin:users` et un rang inférieur | [admin](MODULES.md#admin) |
+| `/administration/permissions` | Droits : onglets Groupes et Personnes (`?onglet=`, `?groupe=`, `?compte=`) | `permissions.manage` | `permissions.manage` | [administration](MODULES.md#administration) |
 | `/administration/securite` | Journal de sécurité | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal` | Journal des modifications | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal-lectures` | Journal des lectures | `logs.reads.view` | `logs.reads.view` | [administration](MODULES.md#administration) |
