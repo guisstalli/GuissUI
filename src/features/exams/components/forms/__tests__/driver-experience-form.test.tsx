@@ -127,6 +127,7 @@ describe('accidents — plus de saisie par examen', () => {
     const user = userEvent.setup();
     renderForm();
 
+    await user.type(screen.getByLabelText('Km parcourus'), '50 000');
     await user.click(
       screen.getByRole('button', { name: /enregistrer et continuer/i }),
     );

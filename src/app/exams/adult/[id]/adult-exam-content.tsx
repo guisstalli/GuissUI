@@ -356,7 +356,6 @@ export function AdultExamContent(props: AdultExamContentProps) {
                 >
                   <AdultExamExperiencePanel
                     examId={numericExamId}
-                    dateExamen={examen?.created}
                     lectureSeule={isComplete}
                     permis={
                       patient.driverId ? (
