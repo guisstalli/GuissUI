@@ -75,7 +75,7 @@ async function photo(page: Page, role: string, route: string, suffixe = '') {
         const k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
         if (k < 4.4 && !h.closest('[disabled],[aria-disabled="true"],[aria-hidden="true"]')) defauts.push(`CONTRASTE ${k.toFixed(1)} ${texte.slice(0, 30)}`);
       }
-      const nav = Array.from(document.querySelectorAll('[data-sidebar="menu-button"], nav a')).map((x) => (x as HTMLElement).innerText.trim()).filter(Boolean);
+      const nav = Array.from(document.querySelectorAll('[data-sidebar] a, [data-sidebar] button, [data-sidebar="group-label"]')).map((x) => (x as HTMLElement).innerText.trim()).filter(Boolean);
       const corps = (document.querySelector('main') ?? document.body) as HTMLElement;
       return { nav: Array.from(new Set(nav)).join(' | '), corps: corps.innerText.replace(/\n+/g, ' / ').slice(0, 1800), defauts: Array.from(new Set(defauts)).slice(0, 12) };
     });
