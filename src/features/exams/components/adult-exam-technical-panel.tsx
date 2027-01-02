@@ -60,8 +60,18 @@ export function AdultExamTechnicalPanel({
             <RefractionForm namePrefix="refraction" />
           </TabsContent>
           <TabsContent value="tension" className="space-y-4">
-            <OcularTensionForm namePrefix="ocularTension" />
-            <PachymetryForm namePrefix="pachymetry" />
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">
+                Tension oculaire et pachymétrie
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Mesure œil par œil
+              </p>
+            </div>
+            <div className="grid items-start gap-5 lg:grid-cols-3">
+              <OcularTensionForm namePrefix="ocularTension" />
+              <PachymetryForm namePrefix="pachymetry" />
+            </div>
           </TabsContent>
         </fieldset>
       </Tabs>
