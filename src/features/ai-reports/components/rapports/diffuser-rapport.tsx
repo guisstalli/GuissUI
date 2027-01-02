@@ -30,7 +30,13 @@ export function DiffuserRapport({
   const envoi = useDeliverReport({
     mutationConfig: {
       onSuccess: () => {
-        addNotification({ type: 'success', title: 'Rapport diffusé' });
+        // Les messages partent après la réponse : rien n'est encore arrivé.
+        addNotification({
+          type: 'success',
+          title: 'Envoi lancé',
+          message:
+            "Si aucun message ne part, le rapport revient à l'état « Approuvé ».",
+        });
         onFermer();
       },
     },

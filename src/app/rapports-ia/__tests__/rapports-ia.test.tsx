@@ -1,6 +1,7 @@
 import { HttpResponse, http } from 'msw';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { useNotifications } from '@/components/ui/notifications';
 import { env } from '@/config/env';
 import { mockReportDetail } from '@/testing/mocks/handlers/ai-reports';
 import { server } from '@/testing/mocks/server';
@@ -73,7 +74,7 @@ function droits(role: string, capabilities: string[]) {
   personne.role = role;
   server.use(
     http.get(`${env.API_URL}/users/me/capabilities/`, () =>
-      HttpResponse.json({ capabilities, is_superuser: false }),
+      HttpResponse.json({ capabilities, is_superuser: role === 'SUPERUSER' }),
     ),
     http.get(`${env.API_URL}/depistage/sites/active/`, () =>
       HttpResponse.json({
@@ -133,7 +134,10 @@ const ouvrir = (ui: React.ReactElement) =>
   rtlRender(<QueryWrapper>{ui}</QueryWrapper>);
 const bouton = (name: string | RegExp) => screen.getByRole('button', { name });
 
-beforeEach(() => droits('DOCTEUR', MEDECIN));
+beforeEach(() => {
+  useNotifications.setState({ notifications: [] });
+  droits('DOCTEUR', MEDECIN);
+});
 
 describe('Rapports IA : liste', () => {
   test('les tuiles comptent par groupe et filtrent', async () => {
@@ -453,6 +457,12 @@ describe('Rapports IA : détail', () => {
       channels: ['whatsapp'],
       recipients: { whatsapp: ['+221771234567'] },
     });
+    // L'envoi se fait après la réponse : l'écran n'annonce pas l'arrivée.
+    await waitFor(() =>
+      expect(
+        useNotifications.getState().notifications.map(({ title }) => title),
+      ).toEqual(['Envoi lancé']),
+    );
   });
 
   test('deux formats : un seul bouton, qui demande lequel', async () => {
@@ -465,6 +475,20 @@ describe('Rapports IA : détail', () => {
       await screen.findByRole('menuitem', { name: 'PDF' }),
     ).toHaveAttribute('href', 'https://exemple.test/r.pdf');
     expect(screen.getByRole('menuitem', { name: 'Word' })).toBeInTheDocument();
+  });
+
+  test('le super-utilisateur relit et diffuse comme le médecin', async () => {
+    droits('SUPERUSER', []);
+    servirRapport();
+    ouvrir(<RapportIaDetailPage />);
+    await pret();
+
+    expect(bouton('Rejeter')).toBeVisible();
+    expect(bouton('Modifier le texte')).toBeVisible();
+    await userEvent.click(bouton('Approuver'));
+    expect(
+      await screen.findByRole('button', { name: 'Diffuser' }),
+    ).toBeVisible();
   });
 
   test('sans le droit de relire, on lit et on télécharge seulement', async () => {
