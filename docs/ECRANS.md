@@ -4,8 +4,10 @@ Retour au [sommaire](README.md).
 
 Cette page liste toutes les routes de `src/app`.
 
-- **Menu** : permission ou capacité qui fait apparaître l'entrée dans `src/components/layouts/sidebar.tsx`. Un tiret signifie que la page n'a pas d'entrée propre.
+- **Menu** : permission ou capacité qui fait apparaître l'entrée dans `src/components/layouts/menu.ts`, qui donne aussi l'ordre et les groupes de chaque rôle. Un tiret signifie que la page n'a pas d'entrée propre.
 - **Contrôle dans la page** : ce que la page vérifie elle-même. « Aucun » signifie que l'adresse tapée à la main affiche la page ; l'API refuse alors les données si le droit manque.
+
+« Provisoire » : la maquette range cette page ailleurs. L'entrée part quand cet ailleurs est livré.
 
 Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entrée dans l'application](ARCHITECTURE.md#entrée-dans-lapplication). Une permission s'écrit `patients:view` ; une capacité du serveur s'écrit `patients.read`. La différence est expliquée dans [Permissions à l'écran](ARCHITECTURE.md#permissions-à-lécran).
 
@@ -13,22 +15,22 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
-| `/` | Renvoie vers `/tableau-de-bord`, ou vers le site public sur le domaine racine | — | Aucun | — |
-| `/tableau-de-bord` | Tableau de bord | Tous | Liens et compteurs selon les droits | [dashboard](MODULES.md#dashboard), [a-relire](MODULES.md#a-relire) |
-| `/patients` | Liste des patients, hors conducteurs | `patients:view` | Aucun | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
+| `/` | Renvoie vers l'accueil du rôle, ou vers le site public sur le domaine racine | — | Aucun | — |
+| `/tableau-de-bord` | Tableau de bord | Tous sauf `ADMIN` | Liens et compteurs selon les droits | [dashboard](MODULES.md#dashboard), [a-relire](MODULES.md#a-relire) |
+| `/patients` | Liste des patients, hors conducteurs | `patients.read` | Aucun | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
 | `/patients/[id]` | Dossier d'un patient | — | Aucun | [patients](MODULES.md#patients), [exams](MODULES.md#exams) |
-| `/patients/corbeille` | Patients supprimés | `patients:view` | Boutons : `patients:restore`, `patients:hard-delete` | [patients](MODULES.md#patients) |
-| `/conducteurs` | Liste des conducteurs | `drivers:view` | Aucun | [drivers](MODULES.md#drivers), [patients](MODULES.md#patients) |
+| `/patients/corbeille` | Patients supprimés | `patients.delete` (provisoire) | Boutons : `patients:restore`, `patients:hard-delete` | [patients](MODULES.md#patients) |
+| `/conducteurs` | Liste des conducteurs | `drivers:view` (provisoire) | Aucun | [drivers](MODULES.md#drivers), [patients](MODULES.md#patients) |
 | `/conducteurs/[id]` | Dossier d'un conducteur | — | Aucun | [drivers](MODULES.md#drivers), [patients](MODULES.md#patients), [exams](MODULES.md#exams) |
-| `/conducteurs/corbeille` | Conducteurs supprimés | `drivers:view` | Boutons : `patients:restore`, `patients:hard-delete` | [drivers](MODULES.md#drivers) |
-| `/conducteurs/examens` | Examens des conducteurs | `exams:view` | Aucun | [exams](MODULES.md#exams) |
-| `/conducteurs/analytics` | Statistiques des conducteurs | `analytics:view` | `analytics:view` | [analytics](MODULES.md#analytics) |
+| `/conducteurs/corbeille` | Conducteurs supprimés | `patients.delete` (provisoire) | Boutons : `patients:restore`, `patients:hard-delete` | [drivers](MODULES.md#drivers) |
+| `/conducteurs/examens` | Examens des conducteurs | `drivers:view` (provisoire) | Aucun | [exams](MODULES.md#exams) |
+| `/conducteurs/analytics` | Statistiques des conducteurs | `analytics:view` (provisoire) | `analytics:view` | [analytics](MODULES.md#analytics) |
 
 ## Examens
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
-| `/exams` | Tous les examens | `exams:view` | Suppression : `exams:delete` | [exams](MODULES.md#exams) |
+| `/exams` | Tous les examens | `exams.read` | Suppression : `exams:delete` | [exams](MODULES.md#exams) |
 | `/exams/adult` | Examens adultes | — | Aucun | [exams](MODULES.md#exams) |
 | `/exams/child` | Examens enfants | — | Aucun | [exams](MODULES.md#exams) |
 | `/exams/incomplete` | Examens non terminés | — | Aucun | [exams](MODULES.md#exams) |
@@ -40,11 +42,11 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/analytics` | Statistiques | `analytics:view` | `analytics:view` | [analytics](MODULES.md#analytics) |
-| `/a-relire` | Examens à relire | `analytics:view` et `patients.read` | `patients.read` | [a-relire](MODULES.md#a-relire) |
-| `/signalements` | Signalements reçus et envoyés | Tous | Aucun : l'API ne rend que ceux de l'utilisateur | [signalements](MODULES.md#signalements) |
-| `/assistant-ia` | Nouvelle conversation | `ai-reports:generate` et `ai.chat.access` | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
+| `/a-relire` | Examens à relire | Super-utilisateur : `analytics:view` et `patients.read`. Le médecin y va depuis le tableau de bord | `patients.read` | [a-relire](MODULES.md#a-relire) |
+| `/signalements` | Signalements reçus et envoyés | Tous (provisoire) | Aucun : l'API ne rend que ceux de l'utilisateur | [signalements](MODULES.md#signalements) |
+| `/assistant-ia` | Nouvelle conversation | `ai.chat.access` | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
 | `/assistant-ia/[conversationId]` | Conversation | — | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
-| `/rapports-ia` | Rapports produits par l'IA | `ai-reports:view` | `ai-reports:view` ; création : `ai-reports:generate` | [ai-reports](MODULES.md#ai-reports) |
+| `/rapports-ia` | Rapports produits par l'IA | `ai.reports.view`, sauf l'accueil | `ai-reports:view` ; création : `ai-reports:generate` | [ai-reports](MODULES.md#ai-reports) |
 | `/rapports-ia/[id]` | Lecture et validation d'un rapport | — | `ai-reports:view` ; `ai-reports:approve` ; `ai-reports:deliver` | [ai-reports](MODULES.md#ai-reports) |
 
 ## Agenda, journées et facturation
@@ -52,39 +54,39 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/gestion/rendez-vous` | Agenda | `appointments:view` | Actions : `appointments:edit` ; facture : `billing:view` | [appointments](MODULES.md#appointments), [billing](MODULES.md#billing) |
-| `/gestion/rendez-vous/config` | Horaires et jours fermés | `appointments:view` | Aucun | [appointments](MODULES.md#appointments) |
-| `/gestion/evenements` | Journées de dépistage | `appointments:view` | Rétablir ou rouvrir : `config.manage` | [events](MODULES.md#events) |
+| `/gestion/rendez-vous/config` | Horaires et jours fermés | `appointments:view`, sauf le technicien (provisoire) | Aucun | [appointments](MODULES.md#appointments) |
+| `/gestion/evenements` | Journées de dépistage | `events:view` | Rétablir ou rouvrir : `config.manage` | [events](MODULES.md#events) |
 | `/gestion/evenements/nouveau` | Création d'une journée | — | Aucun | [events](MODULES.md#events) |
 | `/gestion/evenements/[id]/modifier` | Modification d'une journée | — | Aucun | [events](MODULES.md#events) |
 | `/gestion/evenements/[id]/inscriptions` | Inscrits, pointage, QR code | — | Aucun | [events](MODULES.md#events), [drivers](MODULES.md#drivers) |
-| `/facturation` | Factures | `billing:view` | Aucun | [billing](MODULES.md#billing) |
+| `/facturation` | Factures | `billing.view` | Aucun | [billing](MODULES.md#billing) |
 | `/facturation/[id]` | Une facture et ses paiements | — | Aucun | [billing](MODULES.md#billing) |
-| `/configuration/prestations` | Tarifs | `sites:view` | Aucun | [billing](MODULES.md#billing) |
+| `/configuration/prestations` | Tarifs | `billing.view` | Aucun | [billing](MODULES.md#billing) |
 
 ## Réglages et compte
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
-| `/sites` | Sites de dépistage | `sites:view` | `config.view` ; boutons : `sites:create`, `sites:hard-delete` | [sites](MODULES.md#sites) |
-| `/parametres` | Facturation, clinique, médicaments | `settings:view` | Onglets clinique et médicaments : `settings:manage` | [billing](MODULES.md#billing), [clinic](MODULES.md#clinic), [medicaments-admin](MODULES.md#medicaments-admin) |
+| `/sites` | Sites de dépistage | `config.view`, sauf l'agent de saisie | `config.view` ; boutons : `sites:create`, `sites:hard-delete` | [sites](MODULES.md#sites) |
+| `/parametres` | Facturation, clinique, médicaments | `config.view`, sauf l'agent de saisie | Onglets clinique et médicaments : `settings:manage` | [billing](MODULES.md#billing), [clinic](MODULES.md#clinic), [medicaments-admin](MODULES.md#medicaments-admin) |
 | `/parametres/notifications` | Règles d'envoi des notifications | — | `notifications.reglages` | [notifications](MODULES.md#notifications) |
 | `/parametres/canaux-assistant` | Accès à l'assistant par WhatsApp et e-mail | `admin:agent-channels` | `admin:agent-channels` | [agent-channels](MODULES.md#agent-channels) |
 | `/notifications` | Notifications, personnes à appeler, envois | Tous | Appels et envois : `notifications.appels` ; lien vers les réglages : `notifications.reglages` | [notifications](MODULES.md#notifications) |
-| `/profil` | Mon profil | — | Aucun | [users](MODULES.md#users) |
+| `/profil` | Mon profil : compte, mot de passe, droits, déconnexion | Tous, en bas du menu | Aucun | [users](MODULES.md#users) |
 
 ## Administration
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/administration` | Vue d'ensemble | `analytics.admin` | `analytics.admin` | [administration](MODULES.md#administration) |
-| `/admin/utilisateurs` | Comptes | `admin:users` | `admin:users` | [admin](MODULES.md#admin) |
+| `/admin/utilisateurs` | Comptes | `users.manage` | `users.manage` | [admin](MODULES.md#admin) |
 | `/administration/permissions` | Groupes de permissions | `permissions.manage` | `permissions.manage` | [administration](MODULES.md#administration) |
 | `/administration/securite` | Journal de sécurité | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal` | Journal des modifications | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal-lectures` | Journal des lectures | `logs.reads.view` | `logs.reads.view` | [administration](MODULES.md#administration) |
-| `/administration/qualite` | Qualité des données | `analytics.admin` | Boutons : `quality.arbitrate`, `quality.clean`, `quality.signal` | [qualite](MODULES.md#qualite) |
-| `/administration/arbitrages` | Valeurs à arbitrer | `quality.arbitrate` | `quality.arbitrate` | [qualite](MODULES.md#qualite) |
-| `/administration/regles-de-saisie` | Règles de saisie et leur source | `analytics.admin` | Aucun | [regles-saisie](MODULES.md#regles-saisie) |
+| `/administration/qualite` | Qualité des données | `quality:view` | Boutons : `quality.arbitrate`, `quality.clean`, `quality.signal` | [qualite](MODULES.md#qualite) |
+| `/administration/arbitrages` | Valeurs à arbitrer | `quality.arbitrate` (provisoire) | `quality.arbitrate` | [qualite](MODULES.md#qualite) |
+| `/administration/regles-de-saisie` | Règles de saisie et leur source | Médecin ; `ADMIN` et super-utilisateur (provisoire) | Aucun | [regles-saisie](MODULES.md#regles-saisie) |
 | `/administration/propositions-ia` | Insights et propositions de l'IA | `analytics.admin` | `analytics.admin` | [ai-insights](MODULES.md#ai-insights) |
 
 ## Pages sans connexion
@@ -101,7 +103,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | `/public/evenements/[slug]/inscription` | Inscription | [events](MODULES.md#events) |
 | `/public/evenements/inscription/annuler/[token]` | Annuler son inscription | [events](MODULES.md#events) |
 | `/dossier/[token]` | Dossier partagé par lien, non indexé | [exams](MODULES.md#exams) |
-| `/unauthorized` | Accès refusé | — |
+| `/unauthorized` | Accès refusé : nomme le droit qui manque et ramène à l'accueil du rôle | — |
 
 `/maintenance` est une page d'information ; elle demande une session, car elle ne fait pas partie des adresses publiques. `/dev/composants` montre les composants de base en développement et répond « introuvable » en production, sauf avec `NEXT_PUBLIC_ENABLE_DEV_PAGES`.
 

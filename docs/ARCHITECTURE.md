@@ -114,8 +114,10 @@ Le contrôle est fait deux fois : par `src/middleware.ts` côté serveur et par 
 
 Ce premier contrôle dépend du rôle :
 
-- `ADMIN` est un rôle technique, sans accès aux dossiers. Il n'ouvre que `/administration`, `/admin`, `/parametres`, `/sites`, `/signalements`, `/gestion/rendez-vous` et `/notifications`.
-- `DATA_ENTRY` n'ouvre pas `/gestion`, `/facturation`, `/configuration/prestations`, `/assistant-ia` et `/rapports-ia`.
+- `ADMIN` est un rôle technique, sans accès aux dossiers. Il n'ouvre que `/administration`, `/admin`, `/parametres`, `/sites`, `/signalements`, `/gestion/rendez-vous`, `/notifications` et `/profil`.
+- `DATA_ENTRY` n'ouvre pas `/gestion`, `/facturation`, `/configuration/prestations`, `/assistant-ia` et `/rapports-ia`. L'adresse du refus porte le code du droit qui manque (`/unauthorized?droit=…`) ; la page l'écrit en mots, avec `src/lib/libelles-droits.ts`.
+
+`accueilDuRole()` donne la page d'arrivée de chaque rôle : vue d'ensemble pour `ADMIN` et `SUPERUSER`, tableau de bord pour les autres. La connexion, la racine, le logo, le refus et la page introuvable s'en servent tous.
 - `STAFF`, `DOCTEUR`, `TECHNICIEN` et `SUPERUSER` passent partout ; chaque écran applique ensuite ses permissions.
 
 ## Connexion et session
@@ -216,7 +218,7 @@ Le serveur Next.js expose deux routes : `/api/auth/*` (NextAuth) et `/api/icd/se
 |---|---|
 | 401, session finie | Message, puis déconnexion |
 | 401, renouvellement impossible à cause d'une panne | « Connexion interrompue », la session est gardée |
-| 403 | « Accès refusé », sauf avec `silentForbidden` |
+| 403 | Les droits sont relus. « Action refusée : vos droits ont changé » si c'est vrai, sinon « Accès refusé ». Rien avec `silentForbidden` |
 | 429 | « Limite atteinte », avec l'attente si l'API la donne |
 | Pas de réponse à temps | Erreur ; pour un enregistrement, « Pas de réponse du serveur » |
 | Autre erreur | Message tiré de la réponse de l'API |
@@ -274,9 +276,13 @@ Deux systèmes cohabitent :
 
 Trois façons de tester :
 
-- `<Can permission="sites:create">` autour d'un bouton ou d'une page. Sans `fallback`, rien ne s'affiche en cas de refus. La propriété `capability` nomme la capacité quand elle ne se déduit pas de la permission ;
-- `<CapabilityGate capability={CAPABILITY.CONFIG_VIEW}>` autour d'une page : affiche « Accès non autorisé » ;
+- `<Can permission="sites:create">` autour d'un bouton. Sans `fallback`, rien ne s'affiche en cas de refus. Tant que le serveur n'a pas répondu, la place du bouton reste vide. La propriété `capability` nomme la capacité quand elle ne se déduit pas de la permission ;
+- `<CapabilityGate capability={CAPABILITY.CONFIG_VIEW}>` autour du contenu d'une page, ou `<PageGardee>` (`src/app/_page-gardee.tsx`) autour d'une page entière. Le refus nomme le droit qui manque ; une panne dit que ce n'est pas un refus et laisse réessayer ;
 - `hasCapability()` et `hasPermission()` dans une condition. `hasPermission()` ne regarde que le rôle.
+
+`src/lib/veille-droits.tsx` compare les droits à chaque relecture et prévient la personne s'ils ont changé.
+
+Le menu est dans `src/components/layouts/menu.ts` : une liste d'entrées avec leur droit, puis l'ordre et les groupes de chaque rôle. Le rôle ne décide que de l'ordre. Une capacité accordée par un groupe ajoute son entrée.
 
 Pour un nouvel écran : tester une capacité, jamais un nom de rôle. Certains endroits testent encore le rôle, dont le bouton d'ordonnance et la validation de la conclusion. Ne pas s'en servir de modèle.
 

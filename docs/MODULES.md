@@ -161,7 +161,7 @@ Agenda de l'équipe et prise de rendez-vous en ligne.
 - **Écrans** : `/gestion/rendez-vous`, `/gestion/rendez-vous/config`, `/public/rendez-vous` et ses liens d'annulation et de changement.
 - **API interne** : `/rendez-vous/`, `{id}/confirmer`, `annuler`, `present`, `absent`, `replanifier`, `statistiques`, `config`, `jours-fermes`.
 - **API publique** : `/rendez-vous/disponibilites/`, `disponibilites/semaine`, `reserver`, `annuler/{token}`, `changer/{token}`, `replanifier/confirmer/{token}`.
-- **Permissions** : `appointments:view`, `appointments:edit`.
+- **Permissions** : `appointments:view` (le technicien et l'`ADMIN` lisent seulement), `appointments:edit`.
 - **À savoir** : les pages publiques sont ouvertes depuis des liens envoyés par message. Garder leurs adresses. La clé du lien (`token`) remplace la connexion.
 
 ### events
@@ -171,7 +171,7 @@ Journées de dépistage : préparation, publication, inscriptions, pointage.
 - **Écrans** : `/gestion/evenements` et ses pages ; `/public/evenements/[slug]` et son inscription.
 - **API interne** : `/events/`, `creer`, `images`, `{id}/modifier`, `publier`, `depublier`, `demarrer`, `terminer`, `rouvrir`, `annuler`, `retablir`, `supprimer`, `inscriptions`, `checkin`, `statistiques`, `dossier`, `qr-code`.
 - **API publique** : `/events/public/{slug}/`, `inscrire`, `inscription/annuler/{token}`.
-- **Permissions** : `appointments:view` (menu) ; `config.manage` pour rétablir une journée annulée ou rouvrir une journée terminée.
+- **Permissions** : `events:view` (menu) ; `config.manage` pour rétablir une journée annulée ou rouvrir une journée terminée.
 - **Composants** : `editeur-description` (texte riche), `champ-photo` et `cadrage-photo`, `affiche-imprimable`, `campaign-dossier-dialog`.
 
 À savoir :
@@ -259,9 +259,15 @@ Formulaires de connexion et de mot de passe oublié.
 Profil de la personne connectée.
 
 - **Écran** : `/profil`.
-- **API** : `/users/me/`, `me/update`, `password/change`, `email/change/request` et `confirm`.
-- **Composants** : `profile-info-form`, `securite-du-compte`.
-- **À savoir** : avec Keycloak, le mot de passe se change dans la page de compte Keycloak.
+- **API** : `/users/me/`, `me/permissions`, `password/change`, et `/auth/jwt/logout-all/`.
+- **Composants** : `mon-compte`, `deconnexion`, `changer-mot-de-passe`, `mes-droits`.
+
+À savoir :
+
+- C'est le seul endroit où se déconnecter. S'il reste un examen non enregistré sur le poste, la page prévient avant de l'effacer.
+- L'identité, l'adresse e-mail et le numéro d'ordre se changent dans la fiche du compte, par un administrateur.
+- Changer le mot de passe ferme toutes les sessions, celle en cours comprise.
+- Avec Keycloak, le mot de passe et les sessions se gèrent sur la page du compte Keycloak : l'API refuse de le faire ici.
 
 ### admin
 
