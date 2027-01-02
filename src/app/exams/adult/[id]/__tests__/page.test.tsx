@@ -176,6 +176,51 @@ describe('étapes et droits', () => {
   });
 });
 
+describe('fichiers joints et commentaires', () => {
+  it('un fichier choisi et pas joint empêche de continuer', async () => {
+    server.use(http.get('*/attachments/', () => HttpResponse.json([])));
+    ouvrir({ url: 'section=clinical&sub=attachments' });
+    await userEvent.upload(
+      await screen.findByLabelText(/Déposez un fichier ici/),
+      new File(['x'], 'oct.pdf', { type: 'application/pdf' }),
+    );
+    const continuer = () =>
+      userEvent.click(
+        screen.getByRole('button', { name: 'Enregistrer et continuer' }),
+      );
+    await continuer();
+    expect(
+      screen.getByText('Joignez le fichier choisi, ou annulez-le.'),
+    ).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    await continuer();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('tab', { name: 'Fichiers joints' }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('on commente encore un examen terminé', async () => {
+    ouvrir({
+      url: 'section=clinical&sub=comments',
+      examen: { ...EXAMEN_ADULTE, is_completed: true },
+    });
+    expect(
+      await screen.findByRole('textbox', { name: 'Nouveau commentaire' }),
+    ).toBeEnabled();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Aller à la conclusion' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('textbox', { name: 'Nouveau commentaire' }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+});
+
 describe('enregistrer et continuer', () => {
   it('sans changement, mène à l’écran suivant sans rien envoyer', async () => {
     const serveur = ouvrir({ url: 'section=technical&sub=acuity' });

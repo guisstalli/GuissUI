@@ -476,6 +476,22 @@ export function useAdultExamPage() {
     [aRelire, addClinical, enregistrerVolet, form, numericExamId],
   );
 
+  /**
+   * Volet clinique d'un examen neuf, créé vide : les fichiers s'y rattachent.
+   * Il passe par le même envoi que la saisie pour garder la version à jour.
+   */
+  const ouvrirClinique = useCallback(async (): Promise<number | null> => {
+    const resultat = await enregistrer({
+      blocs: [],
+      forcer: true,
+      envoyer: (_, version) =>
+        addClinical({ id: numericExamId, version, data: {} }),
+    });
+    return resultat.statut === 'enregistre'
+      ? (resultat.examen.clinical_examen?.id ?? null)
+      : null;
+  }, [addClinical, enregistrer, numericExamId]);
+
   const handleSaveSection = useCallback(
     async (
       section: Section,
@@ -597,6 +613,7 @@ export function useAdultExamPage() {
     isUncompleting,
     mesuresManquantes,
     numericExamId,
+    ouvrirClinique,
     patient,
     retour,
     saisie,

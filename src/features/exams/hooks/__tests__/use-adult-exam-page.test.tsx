@@ -148,6 +148,26 @@ describe('B. blocs modifiés et version', () => {
     ]);
   });
 
+  it('ouvre un volet clinique vide pour joindre un fichier, sans rien affirmer', async () => {
+    const page = await ouvrir({
+      examen: { ...EXAMEN_ADULTE, clinical_examen: null },
+    });
+    page.taper('plaintes.autre', 'En cours');
+    let volet: number | null = null;
+    await act(async () => {
+      volet = await page.result.current.ouvrirClinique();
+    });
+
+    expect(volet).toEqual(expect.any(Number));
+    expect(page.serveur.envois).toEqual([
+      expect.objectContaining({ ifMatch: 'v1', corps: {} }),
+    ]);
+    expect(page.lire('plaintes.autre')).toBe('En cours');
+
+    await page.enregistrer('clinical');
+    expect(page.serveur.envois[1].ifMatch).toBe('v2');
+  });
+
   it('enregistre deux fois de suite avec la nouvelle version, sans attendre le rechargement', async () => {
     const page = await ouvrir();
     page.taper('ocularTension.od', 18);

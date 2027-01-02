@@ -115,6 +115,7 @@ interface AdultExamContentProps {
   isUncompleting: boolean;
   // Attachments
   clinicalExamId?: number;
+  ouvrirClinique: () => Promise<number | null>;
   /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
   dicteeNonRelue?: readonly string[];
   onUploaded?: () => void;
@@ -148,6 +149,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
     isCompleting,
     isUncompleting,
     clinicalExamId,
+    ouvrirClinique,
     dicteeNonRelue,
     onUploaded,
   } = props;
@@ -175,6 +177,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
     currentUser?.role === 'ADMIN' ||
     currentUser?.role === 'SUPERUSER';
 
+  const [fichierEnAttente, setFichierEnAttente] = useState(false);
   const [medicamentDialogOpen, setMedicamentDialogOpen] = useState(false);
   const [optiqueDialogOpen, setOptiqueDialogOpen] = useState(false);
 
@@ -208,6 +211,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
     active !== 'clinical';
 
   const ouvrir = ({ section, sub }: Ecran) => {
+    setFichierEnAttente(false);
     setActiveSection(section as Section);
     if (section === 'technical' && sub) {
       setTechnicalSubsection(sub as TechnicalSubsection);
@@ -249,6 +253,14 @@ export function AdultExamContent(props: AdultExamContentProps) {
     if (await handleSaveSection(active, sub && BLOCS_ECRANS[sub])) continuer();
   };
 
+  const continuerApresFichiers = () => {
+    if (!fichierEnAttente) return continuer();
+    setRetour({
+      ton: 'erreur',
+      texte: 'Joignez le fichier choisi, ou annulez-le.',
+    });
+  };
+
   const pied = (() => {
     if (sub === 'comments') {
       const conclusion = etapes.find(
@@ -263,7 +275,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
         )
       );
     }
-    if (lectureSeule || sub === 'attachments') {
+    if (lectureSeule) {
       const cible = suivant ?? null;
       return (
         cible && (
@@ -278,7 +290,11 @@ export function AdultExamContent(props: AdultExamContentProps) {
     return (
       <PiedEcran
         libelle={libelleSuite}
-        onContinuer={enregistrerEtContinuer}
+        onContinuer={
+          sub === 'attachments'
+            ? continuerApresFichiers
+            : enregistrerEtContinuer
+        }
         enCours={isSaving}
         disabled={isNewExam}
         retour={retour}
@@ -464,7 +480,12 @@ export function AdultExamContent(props: AdultExamContentProps) {
                       termine={isComplete}
                       commentairesSeuls={commentairesSeuls}
                       clinicalExamId={clinicalExamId}
+                      ouvrirClinique={ouvrirClinique}
                       onUploaded={onUploaded}
+                      onFichierEnAttente={(enAttente) => {
+                        setFichierEnAttente(enAttente);
+                        setRetour(null);
+                      }}
                       pied={commentairesSeuls ? null : pied}
                     />
                   )}

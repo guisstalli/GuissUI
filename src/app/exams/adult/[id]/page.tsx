@@ -37,6 +37,7 @@ function AdultExamPageInner() {
   const {
     activeSection,
     clinicalExamId,
+    ouvrirClinique,
     clinicalSubsection,
     examData,
     examId,
@@ -135,6 +136,7 @@ function AdultExamPageInner() {
         isUncompleting={isUncompleting}
         // Attachments
         clinicalExamId={clinicalExamId}
+        ouvrirClinique={ouvrirClinique}
         dicteeNonRelue={examData?.dictee_non_relue}
         onUploaded={handleAttachmentUploaded}
       />

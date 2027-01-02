@@ -27,7 +27,10 @@ interface AdultExamClinicalPanelProps {
   /** L'accueil ouvre les commentaires, pas le volet médical. */
   commentairesSeuls?: boolean;
   clinicalExamId?: number;
+  ouvrirClinique: () => Promise<number | null>;
   onUploaded?: () => void;
+  /** Un fichier est choisi mais pas encore joint. */
+  onFichierEnAttente?: (enAttente: boolean) => void;
   /** Bouton de l'écran ouvert. */
   pied: React.ReactNode;
 }
@@ -62,7 +65,9 @@ export function AdultExamClinicalPanel({
   termine,
   commentairesSeuls = false,
   clinicalExamId,
+  ouvrirClinique,
   onUploaded,
+  onFichierEnAttente,
   pied,
 }: AdultExamClinicalPanelProps) {
   const posterieur = clinicalSubsection === 'biomicroscopy_post';
@@ -157,12 +162,15 @@ export function AdultExamClinicalPanel({
           />
         </TabsContent>
 
-        {/* Ces deux onglets ont leurs propres droits et restent utilisables
-            sur un examen terminé (commentaires). */}
+        {/* Hors du bloc désactivé : on télécharge et on commente aussi un
+            examen terminé. */}
         <TabsContent value="attachments" className="p-4 sm:p-6">
           <ExamAttachmentsSection
             clinicalExamId={clinicalExamId}
+            ouvrirClinique={ouvrirClinique}
+            lectureSeule={lectureSeule}
             onUploaded={onUploaded}
+            onEnAttente={onFichierEnAttente}
           />
         </TabsContent>
         <TabsContent value="comments" className="p-4 sm:p-6">
