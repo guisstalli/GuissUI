@@ -123,6 +123,9 @@ describe('étapes et droits', () => {
       'CliniqueLecture seule',
       'ConclusionRéservée',
     ]);
+    expect(
+      screen.getByRole('link', { name: 'Retour à ma journée' }),
+    ).toHaveAttribute('href', '/ma-journee');
 
     // Il finit sur la tension.
     await userEvent.click(
