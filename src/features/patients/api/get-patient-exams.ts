@@ -30,7 +30,8 @@ export interface PatientExamChild {
   site: number | null;
   site_libelle: string | null;
   reflet_pupillaire: string | null;
-  is_completed: boolean;
+  /** Absent quand l'état n'a pas pu être lu : ne vaut pas « en cours ». */
+  is_completed?: boolean;
   fo: string | null;
   created: string;
   modified: string;
@@ -45,10 +46,37 @@ export interface PatientExamsResponse {
 // API FUNCTION
 // =============================================================================
 
+/**
+ * La liste ne dit pas si un examen d'enfant est terminé : on demande à part les
+ * terminés. En cas d'échec l'état reste inconnu, et la liste s'affiche.
+ */
+const getExamensEnfantTermines = (
+  patientId: number,
+): Promise<Set<number> | null> =>
+  api
+    .get<{ results: { id: number }[] }>('/depistage/examens/enfants/', {
+      params: { patient: patientId, is_completed: true, limit: 200 },
+      silentErrors: true,
+      silentForbidden: true,
+    })
+    .then(({ results }) => new Set(results.map(({ id }) => id)))
+    .catch(() => null);
+
 export const getPatientExams = async (
   patientId: number,
 ): Promise<PatientExamsResponse> => {
-  return api.get(`/depistage/patients/${patientId}/examens/`);
+  const examens = await api.get<PatientExamsResponse>(
+    `/depistage/patients/${patientId}/examens/`,
+  );
+  if (examens.child.length === 0) return examens;
+  const termines = await getExamensEnfantTermines(patientId);
+  return {
+    ...examens,
+    child: examens.child.map((examen) => ({
+      ...examen,
+      is_completed: termines ? termines.has(examen.id) : undefined,
+    })),
+  };
 };
 
 // =============================================================================
@@ -66,5 +94,7 @@ export const usePatientExams = ({
     queryKey: ['patient-exams', patientId],
     queryFn: () => getPatientExams(patientId),
     enabled: enabled && !!patientId,
+    // Un examen vient peut-être d'être terminé sur sa page.
+    staleTime: 0,
   });
 };

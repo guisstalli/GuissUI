@@ -25,55 +25,20 @@ const invalider = (queryClient: ReturnType<typeof useQueryClient>) => {
 };
 
 /**
- * Répare une date de naissance.
- *
- * L'import du 26/06/2026 a repris six conducteurs dont la date de naissance
- * en fait des enfants de 0 à 7 ans — avec permis et examens adultes. Aucun
- * écran ne permettait de les corriger.
- *
- * Le serveur refuse une date future, ou une date qui rendrait mineur un
- * titulaire de permis : ces refus arrivent en 400/409 et méritent d'être
- * lus, pas remplacés par un « erreur » générique.
+ * Corrige une date de naissance. Le serveur refuse une date future, ou une date
+ * qui rendrait mineur un titulaire de permis ou un patient qui a des examens
+ * adultes (400, 409) : ces refus s'affichent sous le champ, pas en notification.
  */
-export const useCorrigerDateNaissance = ({
-  onSuccess,
-}: { onSuccess?: () => void } = {}) => {
-  const queryClient = useQueryClient();
-  const { addNotification } = useNotifications();
-
-  return useMutation({
-    mutationFn: ({
-      patientId,
-      dateDeNaissance,
-      motif,
-    }: CorrigerNaissanceInput) =>
-      api.post<CorrectionResultat>(
-        `/depistage/patients/${patientId}/corriger-naissance/`,
-        { date_de_naissance: dateDeNaissance, motif: motif ?? '' },
-      ),
-    onSuccess: (resultat) => {
-      invalider(queryClient);
-      addNotification({
-        type: 'success',
-        title: 'Date de naissance corrigée',
-        message: resultat.is_adult
-          ? 'Le patient est désormais rattaché au parcours adulte.'
-          : 'Le patient est désormais rattaché au parcours enfant.',
-      });
-      onSuccess?.();
-    },
-    onError: (erreur: unknown) => {
-      const detail =
-        (erreur as { data?: { detail?: string } })?.data?.detail ??
-        'La date de naissance n’a pas pu être corrigée.';
-      addNotification({
-        type: 'error',
-        title: 'Correction refusée',
-        message: detail,
-      });
-    },
-  });
-};
+export const corrigerNaissance = ({
+  patientId,
+  dateDeNaissance,
+  motif = '',
+}: CorrigerNaissanceInput) =>
+  api.post<CorrectionResultat>(
+    `/depistage/patients/${patientId}/corriger-naissance/`,
+    { date_de_naissance: dateDeNaissance, motif },
+    { silentStatusCodes: [400, 409] },
+  );
 
 /**
  * Retire le statut conducteur en conservant le patient et ses examens.
