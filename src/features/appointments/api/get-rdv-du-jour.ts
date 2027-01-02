@@ -7,16 +7,21 @@ import type { RendezVous } from '../types/schemas';
 
 import { getRdvList } from './get-rdv-list';
 
-/** Tous les rendez-vous d'aujourd'hui, passés compris, avec leur motif. */
-export const useRdvDuJour = ({
-  enabled = true,
-}: { enabled?: boolean } = {}) => {
-  const jour = aujourdhui();
-  return useQuery({
-    queryKey: ['rdv', 'list', 'jour', jour],
+interface Options {
+  enabled?: boolean;
+}
+
+/** Tous les rendez-vous d'une période, bornes comprises. */
+export const useRdvPeriode = (
+  du: string,
+  au: string,
+  { enabled = true }: Options = {},
+) =>
+  useQuery({
+    queryKey: ['rdv', 'list', 'periode', du, au],
     queryFn: async (): Promise<RendezVous[]> => {
       const { results } = await fetchAllPages(
-        (page) => getRdvList({ date_from: jour, date_to: jour, ...page }),
+        (page) => getRdvList({ date_from: du, date_to: au, ...page }),
         100,
       );
       return results;
@@ -24,4 +29,9 @@ export const useRdvDuJour = ({
     staleTime: 30_000,
     enabled,
   });
-};
+
+/** Tous les rendez-vous d'un jour, passés compris, avec leur motif. */
+export const useRdvDuJour = ({
+  jour = aujourdhui(),
+  ...options
+}: Options & { jour?: string } = {}) => useRdvPeriode(jour, jour, options);

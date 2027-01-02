@@ -25,7 +25,6 @@ export const useBookAppointment = ({
     onSuccess: (data) => {
       // Une réservation publique rend stale les vues admin (liste + stats).
       queryClient.invalidateQueries({ queryKey: ['rdv'] });
-      queryClient.invalidateQueries({ queryKey: ['rdv-stats'] });
       onSuccess?.(data);
     },
   });

@@ -5,14 +5,7 @@ import { paths } from '@/config/paths';
 import type { RendezVous } from '../types/schemas';
 import { formatSlot } from '../utils/format';
 import { LIBELLES_STATUT } from '../utils/journee';
-
-const VARIANTES = {
-  en_attente: 'alerte',
-  confirme: 'info',
-  present: 'succes',
-  absent: 'neutre',
-  annule: 'neutre',
-} as const;
+import { VARIANTE_STATUT } from '../utils/statuts';
 
 interface LignesRdvProps {
   rendezVous: readonly RendezVous[];
@@ -40,7 +33,7 @@ export function LignesRdv({ rendezVous, libelle }: LignesRdvProps) {
                 {rdv.motif}
               </span>
             </span>
-            <Badge variant={VARIANTES[rdv.statut]}>
+            <Badge variant={VARIANTE_STATUT[rdv.statut]}>
               {LIBELLES_STATUT[rdv.statut]}
             </Badge>
           </LigneLien>

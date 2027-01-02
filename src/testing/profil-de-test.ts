@@ -16,17 +16,42 @@ const MEDICAL = [
   'exams.conclusion.write',
 ];
 
-/** Droits sur les dossiers par défaut de chaque rôle (`apps/users/capabilities.py`). */
+const ACTIVITE = ['appointments.manage', 'events.manage', 'config.view'];
+
+/** Droits par défaut de chaque rôle (`apps/users/capabilities.py`), IA et journaux exclus. */
 const CAPACITES: Partial<Record<Role, string[]>> = {
-  STAFF: [...LECTURE, 'patients.write', 'patients.delete', 'exams.create'],
-  DOCTEUR: [...LECTURE, ...MEDICAL],
+  ADMIN: [
+    'billing.view',
+    'billing.manage',
+    'events.manage',
+    'config.view',
+    'config.manage',
+    'notifications.reglages',
+  ],
+  STAFF: [
+    ...LECTURE,
+    ...ACTIVITE,
+    'patients.write',
+    'patients.delete',
+    'exams.create',
+    'billing.view',
+    'billing.manage',
+    'notifications.appels',
+  ],
+  DOCTEUR: [
+    ...LECTURE,
+    ...MEDICAL,
+    ...ACTIVITE,
+    'billing.view',
+    'notifications.appels',
+  ],
   TECHNICIEN: [
     ...LECTURE,
     'patients.write',
     'exams.create',
     'exams.technical.write',
   ],
-  DATA_ENTRY: [...LECTURE, ...MEDICAL],
+  DATA_ENTRY: [...LECTURE, ...MEDICAL, 'config.view'],
 };
 
 let role: Role = 'DOCTEUR';

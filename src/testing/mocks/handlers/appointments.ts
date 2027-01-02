@@ -68,16 +68,6 @@ export const appointmentsHandlers = [
     HttpResponse.json(mockPaginatedRdv),
   ),
 
-  http.get(`${env.API_URL}/rendez-vous/statistiques/`, () =>
-    HttpResponse.json({
-      en_attente: 5,
-      confirme: 3,
-      present: 10,
-      absent: 2,
-      annule: 1,
-    }),
-  ),
-
   http.get(`${env.API_URL}/rendez-vous/disponibilites/`, () =>
     HttpResponse.json({
       date: '2024-06-25',

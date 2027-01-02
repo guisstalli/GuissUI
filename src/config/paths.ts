@@ -1,3 +1,16 @@
+/** Ajoute les paramètres renseignés à l'adresse. */
+function avecParametres(
+  adresse: string,
+  parametres: Record<string, string | number | undefined>,
+): string {
+  const recherche = new URLSearchParams();
+  for (const [cle, valeur] of Object.entries(parametres)) {
+    if (valeur !== undefined) recherche.set(cle, String(valeur));
+  }
+  const suite = recherche.toString();
+  return suite ? `${adresse}?${suite}` : adresse;
+}
+
 export const paths = {
   // Authentication
   auth: {
@@ -136,7 +149,9 @@ export const paths = {
   // Billing (Facturation)
   billing: {
     list: {
-      getHref: () => '/facturation',
+      /** `rdv` ouvre la facture de ce rendez-vous. */
+      getHref: ({ rdv }: { rdv?: number } = {}) =>
+        avecParametres('/facturation', { rdv }),
     },
     detail: {
       getHref: (id: number | string) => `/facturation/${id}`,
@@ -280,7 +295,14 @@ export const paths = {
         `/public/rendez-vous/replanifier/confirmer/${token}`,
     },
     staff: {
-      agenda: { getHref: () => '/gestion/rendez-vous' },
+      agenda: {
+        getHref: ({
+          jour,
+          vue,
+          etat,
+        }: { jour?: string; vue?: 'semaine'; etat?: string } = {}) =>
+          avecParametres('/gestion/rendez-vous', { vue, jour, etat }),
+      },
       config: { getHref: () => '/gestion/rendez-vous/config' },
     },
   },

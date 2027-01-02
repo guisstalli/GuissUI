@@ -21,7 +21,6 @@ import {
   Receipt,
   Scale,
   ScrollText,
-  Settings,
   ShieldAlert,
   ShieldCheck,
   Sliders,
@@ -239,13 +238,6 @@ const ENTREES = {
 
   // --- Provisoires : pages que la maquette range ailleurs. Chaque entrée part
   // quand cet « ailleurs » est livré, sinon la page n'aurait plus de chemin. ---
-  // Vers un bouton de l'écran Rendez-vous.
-  reglagesAgenda: {
-    titre: "Réglages de l'agenda",
-    url: paths.rdv.staff.config.getHref(),
-    icone: Settings,
-    permission: 'appointments:view',
-  },
   // Vers l'onglet Conducteurs d'Analytiques.
   analytiquesConducteurs: {
     titre: 'Analytiques conducteurs',
@@ -284,13 +276,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       [null, ['tableauDeBord', 'patients', 'examens']],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       [
         'Analyse',
@@ -343,13 +329,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       [null, ['tableauDeBord', 'patients', 'examens']],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       ['Analyse', ['signalements', 'assistant']],
       ['Réglages', ['sites', 'prestations', 'parametres', 'utilisateurs']],
@@ -371,7 +351,7 @@ const MENUS: Record<Role, MenuDuRole> = {
           'signalements',
         ],
       ],
-      ['Activité', ['rendezVous', 'reglagesAgenda', 'notifications']],
+      ['Activité', ['rendezVous', 'notifications']],
       ['Assistant IA', ['canaux', 'propositions']],
       // Sites et Règles de saisie : provisoires ici, Paramètres ne les a pas.
       ['Réglages', ['sites', 'reglesSaisie', 'parametres']],
@@ -385,13 +365,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       ],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       [
         'Analyse',

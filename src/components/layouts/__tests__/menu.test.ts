@@ -74,13 +74,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
       [null, ['Tableau de bord', 'Patients', 'Examens']],
       [
         'Activité',
-        [
-          'Événements',
-          'Rendez-vous',
-          "Réglages de l'agenda",
-          'Facturation',
-          'Notifications',
-        ],
+        ['Événements', 'Rendez-vous', 'Facturation', 'Notifications'],
       ],
       [
         'Analyse',
@@ -102,13 +96,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
       [null, ['Tableau de bord', 'Patients', 'Examens']],
       [
         'Activité',
-        [
-          'Événements',
-          'Rendez-vous',
-          "Réglages de l'agenda",
-          'Facturation',
-          'Notifications',
-        ],
+        ['Événements', 'Rendez-vous', 'Facturation', 'Notifications'],
       ],
       ['Analyse', ['Signalements', 'Assistant IA']],
       ['Réglages', ['Sites', 'Prestations', 'Paramètres']],
@@ -161,7 +149,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
           'Signalements',
         ],
       ],
-      ['Activité', ['Rendez-vous', "Réglages de l'agenda", 'Notifications']],
+      ['Activité', ['Rendez-vous', 'Notifications']],
       ['Assistant IA', ['Canaux IA', "Propositions de l'assistant"]],
       ['Réglages', ['Sites', 'Règles de saisie', 'Paramètres']],
     ]);

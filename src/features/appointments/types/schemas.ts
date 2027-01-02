@@ -149,15 +149,3 @@ export const JourFermeSchema = z.object({
 });
 
 export type JourFerme = z.infer<typeof JourFermeSchema>;
-
-// Réponse de GET /rendez-vous/statistiques/ : un compteur par statut. Aligné
-// sur RdvStatutSchema et sur l'usage dans la page gestion (statsData.en_attente…).
-export const RdvStatsSchema = z.object({
-  en_attente: z.number(),
-  confirme: z.number(),
-  present: z.number(),
-  absent: z.number(),
-  annule: z.number(),
-});
-
-export type RdvStats = z.infer<typeof RdvStatsSchema>;
