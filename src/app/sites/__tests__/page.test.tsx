@@ -75,7 +75,7 @@ beforeEach(() => {
 });
 
 describe('Sites', () => {
-  test.each(['STAFF', 'DOCTEUR', 'ADMIN', 'SUPERUSER'] as const)(
+  test.each(['STAFF', 'DATA_ENTRY', 'DOCTEUR', 'ADMIN', 'SUPERUSER'] as const)(
     '%s ajoute, modifie et désactive ; personne n’efface',
     async (role) => {
       seConnecter(role);

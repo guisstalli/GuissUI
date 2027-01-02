@@ -52,6 +52,7 @@ import {
   useTelephoneConnu,
 } from '@/features/patients/components/telephone-connu';
 import type { PatientExistant, Sex } from '@/features/patients/types/types';
+import { useSiteSuggestionDuJour } from '@/features/sites/api/get-site-suggestion';
 import { SiteSelector } from '@/features/sites/components/site-selector';
 import { lienExamen, useDroitsExamen } from '@/lib/droits-examen';
 import { cn } from '@/lib/utils';
@@ -202,6 +203,7 @@ function FormulaireNouveauPatient({ onFerme }: { onFerme: () => void }) {
   const creerPatient = useCreatePatient();
   const creerConducteur = useCreateDriver();
   const ouvrirExamen = useOuvrirExamen();
+  const suggestionSite = useSiteSuggestionDuJour();
 
   const form = useForm<Saisie>({
     resolver: zodResolver(schema),
@@ -526,6 +528,14 @@ function FormulaireNouveauPatient({ onFerme }: { onFerme: () => void }) {
         )}
 
         <ChampSitePatient
+          suggestion={
+            suggestionSite.data?.site
+              ? {
+                  site: suggestionSite.data.site,
+                  libelle_raison: suggestionSite.data.libelle_raison,
+                }
+              : null
+          }
           selecteur={(site, changer) => (
             <SiteSelector value={site} onChange={changer} />
           )}
