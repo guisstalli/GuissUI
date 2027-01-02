@@ -6,7 +6,8 @@ import { randFloat, randNumber } from '@ngneat/falso';
 import type { APIRequestContext } from '@playwright/test';
 import { expect } from '@playwright/test';
 
-const apiUrl = () => process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1';
+const apiUrl = () =>
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1';
 
 // ---------------------------------------------------------------------------
 // API helpers
@@ -18,18 +19,17 @@ export const createPatientViaApi = async (
 ) => {
   // Use timestamp-based suffix for uniqueness across parallel test runs and reruns
   const uid = Date.now().toString(36) + randNumber({ min: 100, max: 999 });
-  const res = await request.post(
-    `${apiUrl()}/depistage/patients/create/`,
-    {
-      data: {
-        name: `E2E${uid}`,
-        last_name: `Test${uid}`,
-        date_de_naissance: '1985-06-15',
-        sex: 'H',
-        ...overrides,
-      },
+  const res = await request.post(`${apiUrl()}/depistage/patients/create/`, {
+    data: {
+      name: `E2E${uid}`,
+      last_name: `Test${uid}`,
+      date_de_naissance: '1985-06-15',
+      // L'API exige un site, ou la raison de son absence.
+      site_inconnu_motif: 'Essai automatique',
+      sex: 'H',
+      ...overrides,
     },
-  );
+  });
   expect(res.status()).toBe(201);
   return res.json();
 };
@@ -51,18 +51,17 @@ export const createChildPatientViaApi = async (
   overrides: Record<string, unknown> = {},
 ) => {
   const uid = Date.now().toString(36) + randNumber({ min: 100, max: 999 });
-  const res = await request.post(
-    `${apiUrl()}/depistage/patients/create/`,
-    {
-      data: {
-        name: `E2EChild${uid}`,
-        last_name: `Test${uid}`,
-        date_de_naissance: '2015-06-15',
-        sex: 'H',
-        ...overrides,
-      },
+  const res = await request.post(`${apiUrl()}/depistage/patients/create/`, {
+    data: {
+      name: `E2EChild${uid}`,
+      last_name: `Test${uid}`,
+      date_de_naissance: '2015-06-15',
+      // L'API exige un site, ou la raison de son absence.
+      site_inconnu_motif: 'Essai automatique',
+      sex: 'H',
+      ...overrides,
     },
-  );
+  });
   expect(res.status()).toBe(201);
   return res.json();
 };
