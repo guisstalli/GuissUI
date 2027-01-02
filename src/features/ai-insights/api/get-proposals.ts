@@ -2,39 +2,36 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 
 import { api } from '@/lib/api-client';
+import { fetchAllPages } from '@/lib/fetch-all-pages';
 import type { DjangoPaginatedResponse } from '@/types/api';
 
-import { proposalSchema, type Proposal, type ProposalStatus } from '../types';
+import { proposalSchema, type Proposal } from '../types';
 
-export type ProposalListParams = {
-  limit?: number;
-  offset?: number;
-  status?: ProposalStatus | '';
-};
-
-export const getProposals = async (
-  params: ProposalListParams = {},
-): Promise<DjangoPaginatedResponse<Proposal>> => {
-  const data = await api.get<DjangoPaginatedResponse<Proposal>>(
-    '/ai-reports/insights/proposals/',
-    { params },
-  );
-  const parsed = z.array(proposalSchema).safeParse(data?.results);
-  if (!parsed.success) {
-    console.warn(
-      '[ai-insights] Dérive de contrat proposals:',
-      parsed.error.issues,
+/**
+ * Toutes les propositions ; l'API ne compte pas par état, les tuiles le font.
+ * `null` quand le serveur ferme l'écran (il l'est en production).
+ */
+export const getProposals = async (): Promise<Proposal[] | null> => {
+  try {
+    const { results } = await fetchAllPages(
+      (page) =>
+        api.get<DjangoPaginatedResponse<Proposal>>(
+          '/ai-reports/insights/proposals/',
+          { params: page, silentErrors: true, silentForbidden: true },
+        ),
+      50,
     );
-    return data;
+    return z.array(proposalSchema).parse(results);
+  } catch (erreur) {
+    if ((erreur as { status?: number }).status === 403) return null;
+    throw erreur;
   }
-  return { ...data, results: parsed.data };
 };
 
-export const getProposalsQueryOptions = (params: ProposalListParams = {}) =>
+export const getProposalsQueryOptions = () =>
   queryOptions({
-    queryKey: ['ai-insights', 'proposals', params],
-    queryFn: () => getProposals(params),
+    queryKey: ['ai-insights', 'proposals'],
+    queryFn: getProposals,
   });
 
-export const useProposals = (params: ProposalListParams = {}) =>
-  useQuery(getProposalsQueryOptions(params));
+export const useProposals = () => useQuery(getProposalsQueryOptions());

@@ -50,6 +50,8 @@ const evenementEnCoursSchema = z.object({
   id: z.number(),
   titre: z.string(),
   lieu: z.string(),
+  // Personnes PAS ENCORE pointées : un présent quitte ce compte. Le total des
+  // inscrits est donc `inscrits + presents`.
   inscrits: z.number(),
   presents: z.number(),
 });
@@ -81,5 +83,4 @@ export const dashboardSchema = z.object({
 
 export type Dashboard = z.infer<typeof dashboardSchema>;
 export type ExamsLast7DaysItem = z.infer<typeof examsLast7DaysItemSchema>;
-export type ProchainsRendezVous = z.infer<typeof prochainsRendezVousSchema>;
 export type EvenementEnCours = z.infer<typeof evenementEnCoursSchema>;

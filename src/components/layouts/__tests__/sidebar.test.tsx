@@ -126,6 +126,7 @@ describe('AppSidebar', () => {
   test.each([
     ['ADMIN', '/administration'],
     ['DOCTEUR', '/tableau-de-bord'],
+    ['TECHNICIEN', '/ma-journee'],
   ])('%s : le logo mène à son accueil', (role, accueil) => {
     etat.role = role;
     avecDroits();
@@ -135,4 +136,36 @@ describe('AppSidebar', () => {
       accueil,
     );
   });
+
+  test.each([
+    ['servies ici', 200, true],
+    ['fermées par le serveur', 403, false],
+    ['injoignables', 500, true],
+  ])(
+    'propositions de l’assistant %s (%s) : entrée visible %s',
+    async (_, status, visible) => {
+      etat.role = 'ADMIN';
+      etat.chemin = '/administration';
+      avecDroits('analytics.admin', 'users.manage');
+      const sonde = vi.fn();
+      server.use(
+        http.get(`${env.API_URL}/ai-reports/insights/proposals/`, () => {
+          sonde();
+          return HttpResponse.json({ count: 0, results: [] }, { status });
+        }),
+      );
+      afficher();
+
+      const nom = "Propositions de l'assistant";
+      await screen.findByRole('link', { name: 'Canaux IA' });
+      await vi.waitFor(() => expect(sonde).toHaveBeenCalled());
+      if (visible) {
+        expect(await screen.findByRole('link', { name: nom })).toBeVisible();
+      } else {
+        expect(
+          screen.queryByRole('link', { name: nom }),
+        ).not.toBeInTheDocument();
+      }
+    },
+  );
 });

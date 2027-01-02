@@ -100,6 +100,8 @@ describe("LoginForm — page d'arrivée", () => {
   it.each([
     ['DOCTEUR', '/tableau-de-bord'],
     ['STAFF', '/tableau-de-bord'],
+    ['TECHNICIEN', '/ma-journee'],
+    ['DATA_ENTRY', '/ma-journee'],
     ['ADMIN', '/administration'],
     ['SUPERUSER', '/administration'],
   ])('%s arrive sur %s', async (role, chemin) => {

@@ -13,7 +13,7 @@ Les adresses d'API ci-dessous s'ajoutent à `NEXT_PUBLIC_API_URL`. Les permissio
 | Agenda et facturation | [appointments](#appointments), [events](#events), [billing](#billing) |
 | Statistiques et IA | [dashboard](#dashboard), [analytics](#analytics), [ai-reports](#ai-reports), [ai-insights](#ai-insights), [agent-channels](#agent-channels) |
 | Comptes et administration | [auth](#auth), [users](#users), [admin](#admin), [administration](#administration) |
-| Réglages | [sites](#sites), [clinic](#clinic), [medicaments-admin](#medicaments-admin), [notifications](#notifications) |
+| Réglages | [reglages](#reglages), [sites](#sites), [clinic](#clinic), [medicaments-admin](#medicaments-admin), [notifications](#notifications) |
 
 ## Dossiers et examens
 
@@ -121,10 +121,10 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 
 ### a-relire
 
-Liste des examens qui demandent une relecture, filtrée par motif.
+Relectures suggérées, personnes à orienter, et examens à relire par motif.
 
-- **Écran** : `/a-relire`, et un compteur dans `/tableau-de-bord`.
-- **API** : `/analytics/a-relire/` ; les compteurs viennent de `/analytics/overview/`.
+- **Écran** : `/a-relire`, et des chiffres dans `/tableau-de-bord`.
+- **API** : `/analytics/a-relire/`, `/analytics/relecture/reunion/`, `/analytics/a-orienter/` ; les compteurs viennent de `/analytics/overview/`.
 - **Permissions** : `analytics:view` et `patients.read`.
 - **À savoir** : le motif et la page sont dans l'adresse, donc un lien se partage.
 
@@ -196,9 +196,10 @@ Factures, paiements, tarifs et préférences de facturation.
 
 ### dashboard
 
-Données de `/tableau-de-bord` : examens récents, rendez-vous à venir, journées en cours, alertes.
+Accueil par métier : `/tableau-de-bord` (médecin et super-utilisateur, ou accueil) et `/ma-journee` (technicien, agent de saisie). Les pages sont composées dans `src/app/tableau-de-bord` et `src/app/ma-journee` ; la feature ne garde que le graphique des examens.
 
-- **API** : `/dashboard/`.
+- **API** : `/dashboard/`, et celle de chaque module composé.
+- **À savoir** : un chiffre qui n'a pas pu être lu s'affiche « — », jamais zéro.
 - **À savoir** : les liens vers les autres écrans n'apparaissent que si le compte peut les ouvrir.
 
 ### analytics
@@ -220,31 +221,34 @@ Statistiques du dépistage et constitution d'une cohorte.
 Assistant qui répond sur les données, et rapports rédigés par l'IA.
 
 - **Écrans** : `/assistant-ia`, `/assistant-ia/[conversationId]`, `/rapports-ia`, `/rapports-ia/[id]`. Une bulle de discussion apparaît aussi dans `/analytics` et `/conducteurs/analytics`.
-- **API** : `/ai-reports/` (`generate`, `{id}`, `markdown`, `approve`, `reject`, `deliver`), `/ai-reports/chat/`, `/ai-reports/conversations/`, `/ai-reports/memoire/`, `/ai/capabilities/`.
+- **API** : `/ai-reports/` (`generate`, `{id}`, `markdown`, `approve`, `reject`, `deliver`), `/ai-reports/chat/`, `/ai-reports/conversations/`.
 - **Permissions** : `ai.chat.access`, `ai-reports:view`, `ai-reports:generate`, `ai-reports:approve`, `ai-reports:deliver`.
-- **Composants** : `assistant-chat`, `chat-sources-accordion` (sources), `chat-trajectory-accordion` (étapes suivies), `document-panel` (lecture et correction d'un rapport).
+- **Composants** : `carnet/` (fiches, périmètre, « Comment j'ai compté »), `rapports/` (liste, demande, relecture et diffusion), `chat/data-chat-bubble` (bulle des analytiques).
 
 À savoir :
 
+- Le périmètre du carnet (site, période, public) part dans `filters` ; la ligne sous la réponse vient des sources rendues par l'API, pas de ce choix.
 - La réponse arrive en flux (`api/chat-stream.ts`) ; en cas d'échec du flux, `api/chat.ts` fait un appel ordinaire.
 - Un rapport est approuvé par une personne avant d'être envoyé.
 - Son avancement arrive par le [temps réel](ARCHITECTURE.md#temps-réel), avec une interrogation régulière en secours (`use-report-polling`).
 
 ### ai-insights
 
-Constats produits par l'IA et propositions de changement à accepter ou refuser.
+Leçons proposées par l'assistant, à appliquer, rejeter ou mettre de côté.
 
 - **Écran** : `/administration/propositions-ia`.
-- **API** : `/ai-reports/insights/`, `/ai-reports/insights/proposals/{id}/` : `apply`, `reject`, `quarantine`, `retract`.
+- **API** : `/ai-reports/insights/proposals/`, puis `{id}/` : `apply`, `reject`, `quarantine`, `retract`.
 - **Permission** : `analytics.admin`.
+- **À savoir** : l'API ferme cet écran en production (403) ; `src/lib/ecrans-de-chantier.ts` retire alors l'entrée du menu.
 
 ### agent-channels
 
 Qui peut écrire à l'assistant par WhatsApp ou par e-mail, et journal des messages.
 
 - **Écran** : `/parametres/canaux-assistant`.
-- **API** : `/agent-channels/senders/`, `messages`, `stats`.
+- **API** : `/agent-channels/senders/`, `messages`.
 - **Permission** : `admin:agent-channels`.
+- **À savoir** : une liaison n'est active qu'une fois le code confirmé par son titulaire. Refaire la demande d'une liaison en attente renvoie un code.
 
 ## Comptes et administration
 
@@ -300,6 +304,15 @@ Trois journaux, trois questions :
 | Lectures | Qui a consulté quel dossier ? |
 
 ## Réglages
+
+### reglages
+
+Modèle de l'assistant par usage (assistant, rapports, tâches planifiées) et interrupteur de la dictée vocale.
+
+- **Écran** : `/parametres`, onglet « Assistant IA ».
+- **API** : `/reglages/`, `/reglages/{cle}/`, `/reglages/profils-modele/{usage}/`.
+- **Permissions** : `admin:agent-channels` pour lire, `ai.models.manage` pour modifier.
+- **À savoir** : chaque changement exige un motif. La dictée ne s'allume qu'après l'accord de la Pre.
 
 ### sites
 

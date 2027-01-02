@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
+import type { EventStaff } from '../types/schemas';
+
 interface GetStaffEventsParams {
   statut?: string;
   pour_conducteurs?: boolean;
@@ -11,7 +13,11 @@ interface GetStaffEventsParams {
   offset?: number;
 }
 
-export const getStaffEvents = (params: GetStaffEventsParams = {}) =>
+type PageEvenements = { count: number; results: EventStaff[] };
+
+export const getStaffEvents = (
+  params: GetStaffEventsParams = {},
+): Promise<PageEvenements> =>
   api.get('/events/', {
     params: params as Record<
       string,
@@ -19,9 +25,13 @@ export const getStaffEvents = (params: GetStaffEventsParams = {}) =>
     >,
   });
 
-export const useStaffEvents = (params: GetStaffEventsParams = {}) =>
+export const useStaffEvents = (
+  params: GetStaffEventsParams = {},
+  { enabled = true }: { enabled?: boolean } = {},
+) =>
   useQuery({
     queryKey: ['events', 'staff', params],
     queryFn: () => getStaffEvents(params),
     staleTime: 30_000,
+    enabled,
   });

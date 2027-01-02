@@ -18,7 +18,6 @@ type StreamChatInput = {
   question: string;
   filters?: Record<string, unknown>;
   conversation_id?: number;
-  attachments?: File[];
   onEvent: (event: StreamEvent) => void;
   signal?: AbortSignal;
 };
@@ -33,35 +32,22 @@ export async function streamChat({
   question,
   filters,
   conversation_id,
-  attachments,
   onEvent,
   signal,
 }: StreamChatInput): Promise<ChatResponse> {
   const token = (await getSession())?.accessToken ?? null;
   const url = `${env.API_URL}/ai-reports/chat/stream/`;
 
-  let body: BodyInit;
   const headers: Record<string, string> = {
     Accept: 'text/event-stream',
+    'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
-  if (attachments && attachments.length > 0) {
-    const form = new FormData();
-    form.append('question', question);
-    form.append('filters', JSON.stringify(filters ?? {}));
-    if (conversation_id !== undefined) {
-      form.append('conversation_id', String(conversation_id));
-    }
-    for (const f of attachments) form.append('attachments', f);
-    body = form; // le navigateur pose le Content-Type multipart
-  } else {
-    headers['Content-Type'] = 'application/json';
-    body = JSON.stringify({
-      question,
-      filters: filters ?? {},
-      ...(conversation_id !== undefined ? { conversation_id } : {}),
-    });
-  }
+  const body = JSON.stringify({
+    question,
+    filters: filters ?? {},
+    ...(conversation_id !== undefined ? { conversation_id } : {}),
+  });
 
   // Le délai porte sur chaque SILENCE du serveur, pas sur la réponse entière :
   // une longue réponse qui avance n'est jamais coupée. Le contrôleur vit

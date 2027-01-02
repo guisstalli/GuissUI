@@ -41,15 +41,15 @@ describe('page de refus', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Retour au tableau de bord' }),
-    ).toHaveAttribute('href', '/tableau-de-bord');
+      screen.getByRole('link', { name: 'Retour à ma journée' }),
+    ).toHaveAttribute('href', '/ma-journee');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   test.each([
     ['ADMIN', "Retour à la vue d'ensemble", '/administration'],
     ['SUPERUSER', "Retour à la vue d'ensemble", '/administration'],
-    ['TECHNICIEN', 'Retour au tableau de bord', '/tableau-de-bord'],
+    ['TECHNICIEN', 'Retour à ma journée', '/ma-journee'],
     ['STAFF', 'Retour au tableau de bord', '/tableau-de-bord'],
     ['DOCTEUR', 'Retour au tableau de bord', '/tableau-de-bord'],
   ])('%s : « %s »', (role, retour, href) => {

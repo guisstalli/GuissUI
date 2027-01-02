@@ -23,6 +23,11 @@ export const paths = {
     getHref: () => '/tableau-de-bord',
   },
 
+  // Accueil du technicien et de l'agent de saisie
+  maJournee: {
+    getHref: () => '/ma-journee',
+  },
+
   // Patients
   patients: {
     /** Adultes, enfants et conducteurs dans une seule liste. */
@@ -226,6 +231,8 @@ export const paths = {
   aRelire: {
     getHref: (motif?: string) =>
       motif ? `/a-relire?motif=${encodeURIComponent(motif)}` : '/a-relire',
+    /** Troisième carte de l'écran : tous les motifs. */
+    examens: { getHref: () => '/a-relire#examens' },
   },
   signalements: {
     getHref: () => '/signalements',
@@ -321,6 +328,7 @@ export const paths = {
 // Active paths for the internal application (pages that exist in the App Router)
 export const activePaths = [
   '/',
+  '/ma-journee',
   '/patients',
   '/exams',
   '/conducteurs',

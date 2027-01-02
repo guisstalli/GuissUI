@@ -2,6 +2,9 @@ import { describe, expect, test } from 'vitest';
 
 import {
   entreesDuPerimetre,
+  filtresDuPerimetre,
+  PERIMETRE_ENTIER,
+  perimetreDesSources,
   restrictionsNonTransmises,
   resumePerimetre,
 } from '../perimetre';
@@ -91,5 +94,29 @@ describe('resumePerimetre', () => {
         { label: 'Sites', valeur: 'Centre Dakar' },
       ]),
     ).toBe('Sexe Femmes · Sites Centre Dakar');
+  });
+});
+
+describe('Périmètre du carnet', () => {
+  test('rien de restreint, rien d’envoyé', () => {
+    expect(filtresDuPerimetre(PERIMETRE_ENTIER)).toEqual({});
+  });
+
+  test.each([
+    ['adultes', { exam_type: 'adult', driver_scope: 'exclude' }],
+    ['enfants', { exam_type: 'child' }],
+    ['conducteurs', { driver_scope: 'only' }],
+  ] as const)('public %s', (publicVise, attendu) => {
+    expect(
+      filtresDuPerimetre({ ...PERIMETRE_ENTIER, public: publicVise }),
+    ).toEqual(attendu);
+  });
+
+  test('une lecture sans filtre est dite telle quelle', () => {
+    const source = { tool: 't', label: 'l', filters: [], cell_count: 3 };
+    expect(perimetreDesSources([source])).toBe(
+      'Toutes les données, sans filtre',
+    );
+    expect(perimetreDesSources([{ ...source, cell_count: null }])).toBe('');
   });
 });

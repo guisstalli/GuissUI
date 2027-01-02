@@ -15,6 +15,7 @@ import { ADRESSE_MES_CAPACITES, api } from '@/lib/api-client';
 /** Codes de capacités connus utilisés pour le gating des pages/menus. */
 export const CAPABILITY = {
   AI_CHAT_ACCESS: 'ai.chat.access',
+  ANALYTICS_READ: 'analytics.read',
   ANALYTICS_ADMIN: 'analytics.admin',
   // Trancher entre deux mesures cliniques concurrentes. Volontairement plus
   // étroit qu'analytics.admin : ni l'agent de saisie — dont l'identifiant
@@ -34,6 +35,10 @@ export const CAPABILITY = {
   PERMISSIONS_MANAGE: 'permissions.manage',
   USERS_MANAGE: 'users.manage',
   AI_REPORTS_VIEW: 'ai.reports.view',
+  AI_REPORTS_GENERATE: 'ai.reports.generate',
+  AI_REPORTS_DELIVER: 'ai.reports.deliver',
+  // Choisir le modèle de l'assistant et allumer la dictée.
+  AI_MODELS_MANAGE: 'ai.models.manage',
   // Capacités métier — miroir de apps/users/capabilities.py. Les codes doivent
   // rester identiques des deux côtés : le serveur fait autorité, le client ne
   // fait qu'afficher ou masquer en conséquence.

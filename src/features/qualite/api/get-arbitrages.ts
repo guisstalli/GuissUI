@@ -19,7 +19,12 @@ const construireUrl = (filtres: FiltresArbitrage) => {
 
 export const getArbitrages = (
   filtres: FiltresArbitrage,
-): Promise<Arbitrage[]> => api.get<Arbitrage[]>(construireUrl(filtres));
+  { silencieux = false }: { silencieux?: boolean } = {},
+): Promise<Arbitrage[]> =>
+  api.get<Arbitrage[]>(construireUrl(filtres), {
+    silentErrors: silencieux,
+    silentForbidden: silencieux,
+  });
 
 export const getArbitragesQueryOptions = (filtres: FiltresArbitrage) =>
   queryOptions({
@@ -29,3 +34,25 @@ export const getArbitragesQueryOptions = (filtres: FiltresArbitrage) =>
 
 export const useArbitrages = (filtres: FiltresArbitrage = {}) =>
   useQuery(getArbitragesQueryOptions(filtres));
+
+/**
+ * Nombre de valeurs à trancher, pour le tableau de bord. `null` quand le
+ * serveur ferme l'écran (il l'est en production) : rien à montrer, ce n'est pas
+ * une panne.
+ */
+export const useNombreArbitrages = ({
+  enabled = true,
+}: { enabled?: boolean } = {}) =>
+  useQuery({
+    queryKey: ['qualite', 'arbitrages', 'nombre'],
+    queryFn: async (): Promise<number | null> => {
+      try {
+        return (await getArbitrages({}, { silencieux: true })).length;
+      } catch (erreur) {
+        if ((erreur as { status?: number }).status === 403) return null;
+        throw erreur;
+      }
+    },
+    staleTime: 60_000,
+    enabled,
+  });
