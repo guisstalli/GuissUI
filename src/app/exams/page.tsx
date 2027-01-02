@@ -1,36 +1,25 @@
 'use client';
 
 import dayjs from 'dayjs';
-import {
-  Baby,
-  CalendarIcon,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Filter,
-  Search,
-  User,
-  X,
-} from 'lucide-react';
+import { ClipboardList, Loader2, Search } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
 import { BoutonSupprimerExamen } from '@/app/delete-exam-dialog';
 import { BoutonModifierSite } from '@/app/edit-exam-site-dialog';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/badge/badge';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/form/input';
-import { KpiCard } from '@/components/ui/kpi-card/kpi-card';
-import { Spinner } from '@/components/ui/spinner';
+import { Can } from '@/components/ui/can/can';
+import { Chiffre } from '@/components/ui/chiffre/chiffre';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { Initiales } from '@/components/ui/initiales/initiales';
+import { Input } from '@/components/ui/input';
+import { PiedPages } from '@/components/ui/pied-pages/pied-pages';
+import { Segments } from '@/components/ui/segments/segments';
 import {
   TableBody,
   TableCell,
@@ -38,448 +27,283 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { useAdultExams } from '@/features/exams/api/adult/get-adult-exams';
-import { useChildExams } from '@/features/exams/api/child/get-child-exams';
-import type { ExamenAdult, ExamenChild } from '@/features/exams/types/types';
-import { useSites } from '@/features/sites/api/get-sites';
+} from '@/components/ui/table/table';
+import {
+  type DebutPage,
+  type ExamenListe,
+  useListeExamens,
+} from '@/features/exams/api/liste-examens';
+import { useDebounce } from '@/hooks/use-debounce';
+import { lienExamen, useDroitsExamen } from '@/lib/droits-examen';
+import {
+  jourEnClair,
+  LIBELLE_TYPE,
+  type TypePatient,
+} from '@/utils/fiche-patient';
 
-const ITEMS_PER_PAGE = 15;
+const PAR_PAGE = 12;
+const JOURS = 28;
+const PERIODE = '4 dernières semaines';
 
-type ExamType = 'adult' | 'child';
-type CompletionFilter = 'all' | 'complete' | 'incomplete';
+type Choix = TypePatient | 'tous';
+type Etat = 'tous' | 'cours' | 'fini';
 
-type UnifiedExam = {
-  id: number;
-  numero_examen: string;
-  patient_name: string;
-  site: number | null | undefined;
-  site_libelle: string | null | undefined;
-  is_completed: boolean | undefined;
-  created: string;
-  type: ExamType;
-};
+const TYPES: { valeur: Choix; libelle: string }[] = [
+  { valeur: 'tous', libelle: 'Tous' },
+  { valeur: 'adulte', libelle: 'Adultes' },
+  { valeur: 'enfant', libelle: 'Enfants' },
+  { valeur: 'conducteur', libelle: 'Conducteurs' },
+];
+const PREMIERE: DebutPage[] = [{}];
 
-function toUnified(exam: ExamenAdult, type: 'adult'): UnifiedExam;
-function toUnified(exam: ExamenChild, type: 'child'): UnifiedExam;
-function toUnified(
-  exam: ExamenAdult | ExamenChild,
-  type: ExamType,
-): UnifiedExam {
-  return {
-    id: exam.id,
-    numero_examen: exam.numero_examen,
-    patient_name: exam.patient_name,
-    site: exam.site ?? null,
-    site_libelle: exam.site_libelle,
-    is_completed: 'is_completed' in exam ? exam.is_completed : undefined,
-    created: exam.created,
-    type,
-  };
+export default function ExamensPage() {
+  return (
+    <PageGardee titre="Examens" permission="exams:view" droit="exams.read">
+      <ListeExamens />
+    </PageGardee>
+  );
 }
 
-export default function ExamsPage() {
-  const [examType, setExamType] = useState<ExamType>('adult');
-  const [completion, setCompletion] = useState<CompletionFilter>('all');
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [createdAfter, setCreatedAfter] = useState('');
-  const [createdBefore, setCreatedBefore] = useState('');
-  const [siteId, setSiteId] = useState<number | undefined>(undefined);
-  const [showFilters, setShowFilters] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
+function ListeExamens() {
+  const router = useRouter();
+  const adresse = useSearchParams();
+  const type =
+    TYPES.find(({ valeur }) => valeur === adresse.get('type'))?.valeur ??
+    'tous';
+  const etatDemande = adresse.get('etat');
+  const etat: Etat =
+    etatDemande === 'cours' || etatDemande === 'fini' ? etatDemande : 'tous';
 
-  const { data: sitesData } = useSites({ params: { limit: 100 } });
+  const [saisie, setSaisie] = useState('');
+  // Une entrée par page déjà vue : le début de chaque liste fusionnée.
+  const [debuts, setDebuts] = useState(PREMIERE);
+  const recherche = useDebounce(saisie.trim());
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleSearchChange = useCallback((value: string) => {
-    setSearchInput(value);
-    setCurrentPage(1);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => setDebouncedSearch(value), 300);
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+  const { data, isLoading, isError, isFetching, refetch } = useListeExamens(
+    {
+      type: type === 'tous' ? undefined : type,
+      termine: etat === 'tous' ? undefined : etat === 'fini',
+      recherche: recherche || undefined,
+      // On cherche une personne, pas une période : toute la base alors.
+      depuis: recherche
+        ? undefined
+        : dayjs().subtract(JOURS, 'day').format('YYYY-MM-DD'),
     },
-    [],
+    debuts[debuts.length - 1],
+    PAR_PAGE,
   );
 
-  const queryParams = {
-    search: debouncedSearch || undefined,
-    is_completed: completion === 'all' ? undefined : completion === 'complete',
-    created_after: createdAfter || undefined,
-    created_before: createdBefore || undefined,
-    site: siteId,
-    limit: ITEMS_PER_PAGE,
-    offset: (currentPage - 1) * ITEMS_PER_PAGE,
+  const allerA = (suite: { type?: Choix; etat?: Etat }) => {
+    const choix = { type, etat, ...suite };
+    const params = new URLSearchParams();
+    if (choix.type !== 'tous') params.set('type', choix.type);
+    if (choix.etat !== 'tous') params.set('etat', choix.etat);
+    setDebuts(PREMIERE);
+    router.replace(params.size ? `/exams?${params}` : '/exams', {
+      scroll: false,
+    });
   };
 
-  const adultQuery = useAdultExams({
-    params: queryParams,
-    enabled: examType === 'adult',
-  });
-
-  const childQuery = useChildExams({
-    params: queryParams,
-    enabled: examType === 'child',
-  });
-
-  // KPI counts — independent of current filters
-  const { data: kpiAdult } = useAdultExams({ params: { limit: 1, offset: 0 } });
-  const { data: kpiChild } = useChildExams({ params: { limit: 1, offset: 0 } });
-  const { data: kpiIncomplete } = useAdultExams({
-    params: { limit: 1, offset: 0, is_completed: false },
-  });
-
-  const activeQuery = examType === 'adult' ? adultQuery : childQuery;
-  const { data, isLoading } = activeQuery;
-
-  const exams: UnifiedExam[] = (data?.results ?? []).map((e) =>
-    examType === 'adult'
-      ? toUnified(e as ExamenAdult, 'adult')
-      : toUnified(e as ExamenChild, 'child'),
-  );
-
-  const totalCount = data?.count ?? 0;
-  const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
-
-  const totalAdult = kpiAdult?.count ?? 0;
-  const totalChild = kpiChild?.count ?? 0;
-  const totalIncomplete = kpiIncomplete?.count ?? 0;
-
-  const hasActiveFilters =
-    completion !== 'all' ||
-    !!createdAfter ||
-    !!createdBefore ||
-    !!debouncedSearch ||
-    siteId !== undefined;
-
-  const clearFilters = () => {
-    setCompletion('all');
-    setCreatedAfter('');
-    setCreatedBefore('');
-    setSearchInput('');
-    setDebouncedSearch('');
-    setSiteId(undefined);
-    setCurrentPage(1);
+  const chiffres = data && {
+    tous: data.enCours + data.termines,
+    cours: data.enCours,
+    fini: data.termines,
   };
-
-  const handleTypeChange = (type: ExamType) => {
-    setExamType(type);
-    setCurrentPage(1);
-    if (type === 'child') setCompletion('all');
-  };
-
-  const examDetailPath = (exam: UnifiedExam) =>
-    exam.type === 'adult'
-      ? `/exams/adult/${exam.id}`
-      : `/exams/child/${exam.id}`;
+  const periode = recherche ? 'toutes dates, selon la recherche' : PERIODE;
+  const cartes: { etat: Etat; titre: string }[] = [
+    { etat: 'tous', titre: 'Tous les examens' },
+    { etat: 'cours', titre: 'En cours' },
+    { etat: 'fini', titre: 'Terminé' },
+  ];
+  const examens = data?.examens ?? [];
 
   return (
     <Shell title="Examens">
-      {/* KPI Cards */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <KpiCard
-          title="Examens adultes"
-          value={totalAdult}
-          subtitle="examens adultes enregistrés"
-          icon={User}
-        />
-        <KpiCard
-          title="Examens enfants"
-          value={totalChild}
-          subtitle="examens enfants enregistrés"
-          icon={Baby}
-          className="border-cyan-200 dark:border-cyan-900/40"
-        />
-        <KpiCard
-          title="En cours"
-          value={totalIncomplete}
-          subtitle="adultes non finalisés"
-          icon={Clock}
-          className="border-amber-200 dark:border-amber-900/40"
-        />
-      </div>
+      <div className="flex flex-col gap-4">
+        <div
+          role="group"
+          aria-label="État des examens"
+          className="grid grid-cols-3 gap-2 sm:gap-5"
+        >
+          {cartes.map((carte) => (
+            <Chiffre
+              key={carte.etat}
+              valeur={chiffres?.[carte.etat] ?? (isLoading ? '…' : undefined)}
+              libelle={carte.titre}
+              sousTexte={periode}
+              actif={etat === carte.etat}
+              onClick={() => allerA({ etat: carte.etat })}
+              className="px-3 sm:px-5"
+            />
+          ))}
+        </div>
 
-      <div className="space-y-4">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Liste des examens</h2>
-            <p className="text-sm text-muted-foreground">
-              {totalCount} examen{totalCount !== 1 ? 's' : ''} trouvé
-              {totalCount !== 1 ? 's' : ''}
-            </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segments
+            libelle="Type de patient"
+            options={TYPES}
+            valeur={type}
+            onChange={(valeur) => allerA({ type: valeur })}
+          />
+          <div className="relative w-full sm:ml-auto sm:w-[280px]">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Nom du patient"
+              placeholder="Nom du patient"
+              className="pl-8"
+              value={saisie}
+              onChange={(e) => {
+                setSaisie(e.target.value);
+                setDebuts(PREMIERE);
+              }}
+            />
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowFilters((v) => !v)}
-          >
-            <Filter className="mr-1.5 size-3.5" />
-            Filtres
-            {hasActiveFilters && (
-              <span className="ml-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">
-                !
-              </span>
-            )}
-          </Button>
         </div>
 
-        {/* Type toggle */}
-        <div className="flex w-fit gap-1 rounded-lg border bg-card p-1">
-          <button
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-              examType === 'adult'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-            onClick={() => handleTypeChange('adult')}
-          >
-            <User className="size-3.5" />
-            Adultes
-          </button>
-          <button
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-              examType === 'child'
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-            onClick={() => handleTypeChange('child')}
-          >
-            <Baby className="size-3.5" />
-            Enfants
-          </button>
-        </div>
-
-        {/* Filters panel */}
-        {showFilters && (
-          <div className="bg-muted/30 rounded-lg border p-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Search */}
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  className="pl-8"
-                  placeholder="Rechercher un patient..."
-                  value={searchInput}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                />
-              </div>
-
-              {/* Completion (adult only) */}
-              {examType === 'adult' && (
-                <div className="flex gap-1 rounded-lg border bg-background p-1">
-                  {(['all', 'complete', 'incomplete'] as const).map((opt) => (
-                    <button
-                      key={opt}
-                      className={`flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-                        completion === opt
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                      onClick={() => {
-                        setCompletion(opt);
-                        setCurrentPage(1);
-                      }}
-                    >
-                      {opt === 'all'
-                        ? 'Tous'
-                        : opt === 'complete'
-                          ? 'Complets'
-                          : 'Incomplets'}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Site */}
-              <Select
-                value={siteId !== undefined ? String(siteId) : 'all'}
-                onValueChange={(v) => {
-                  setSiteId(v === 'all' ? undefined : Number(v));
-                  setCurrentPage(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Tous les sites" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tous les sites</SelectItem>
-                  {(sitesData?.results ?? []).map((s) => (
-                    <SelectItem key={s.id} value={String(s.id)}>
-                      {s.libelle}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* Date after */}
-              <div className="relative">
-                <CalendarIcon className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  type="date"
-                  className="pl-8"
-                  placeholder="Après le..."
-                  value={createdAfter}
-                  onChange={(e) => {
-                    setCreatedAfter(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                />
-              </div>
-
-              {/* Date before */}
-              <div className="relative">
-                <CalendarIcon className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  type="date"
-                  className="pl-8"
-                  placeholder="Avant le..."
-                  value={createdBefore}
-                  onChange={(e) => {
-                    setCreatedBefore(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                />
-              </div>
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          {isLoading ? (
+            <div
+              role="status"
+              className="flex h-64 items-center justify-center"
+            >
+              <Loader2
+                className="size-8 animate-spin text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="sr-only">Chargement des examens</span>
             </div>
-
-            {hasActiveFilters && (
-              <div className="mt-3 flex justify-end">
-                <Button variant="ghost" size="sm" onClick={clearFilters}>
-                  <X className="mr-1.5 size-3.5" />
-                  Effacer les filtres
+          ) : isError ? (
+            <Bandeau
+              ton="anormal"
+              className="m-4"
+              action={
+                <Button variant="outline" onClick={() => void refetch()}>
+                  Réessayer
                 </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Table */}
-        {isLoading ? (
-          <div className="flex items-center justify-center py-16">
-            <Spinner />
-          </div>
-        ) : exams.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
-            <p className="font-medium text-muted-foreground">
-              Aucun examen trouvé
-            </p>
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mt-2"
-                onClick={clearFilters}
-              >
-                Effacer les filtres
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-lg border bg-card">
-            <Table className="bg-card">
+              }
+            >
+              Les examens n&apos;ont pas pu être chargés.
+            </Bandeau>
+          ) : examens.length === 0 ? (
+            <EtatVide icone={ClipboardList}>
+              {recherche
+                ? `Aucun examen ne correspond à « ${recherche} ».`
+                : 'Aucun examen dans cette liste sur les 4 dernières semaines.'}
+            </EtatVide>
+          ) : (
+            <Table>
+              <caption className="sr-only">
+                Examens, du plus récent au plus ancien
+              </caption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>N° Examen</TableHead>
+                  <TableHead className="pl-4 sm:pl-5">Date</TableHead>
                   <TableHead>Patient</TableHead>
-                  <TableHead>Site</TableHead>
-                  {examType === 'adult' && <TableHead>Statut</TableHead>}
-                  <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="hidden sm:table-cell">Type</TableHead>
+                  <TableHead className="hidden md:table-cell">Site</TableHead>
+                  <TableHead className="hidden sm:table-cell">État</TableHead>
+                  <TableHead className="pr-4 text-right sm:pr-5">
+                    Actions
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {exams.map((exam) => (
-                  <TableRow key={exam.id}>
-                    <TableCell className="font-mono text-sm text-muted-foreground">
-                      {exam.numero_examen}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {exam.patient_name}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {exam.site_libelle ?? '—'}
-                    </TableCell>
-                    {examType === 'adult' && (
-                      <TableCell>
-                        {exam.is_completed ? (
-                          <Badge className="gap-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                            <Check className="size-3" />
-                            Complet
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-amber-300 text-amber-600 dark:text-amber-400"
-                          >
-                            <Clock className="size-3" />
-                            En cours
-                          </Badge>
-                        )}
-                      </TableCell>
-                    )}
-                    <TableCell className="text-muted-foreground">
-                      {dayjs(exam.created).format('DD/MM/YYYY')}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="sm" asChild>
-                          <Link href={examDetailPath(exam)}>Ouvrir</Link>
-                        </Button>
-                        <BoutonModifierSite
-                          examenId={exam.id}
-                          numeroExamen={exam.numero_examen}
-                          estAdulte={exam.type === 'adult'}
-                          siteActuelId={exam.site}
-                          siteActuelLibelle={exam.site_libelle}
-                        />
-                        <BoutonSupprimerExamen
-                          examenId={exam.id}
-                          numeroExamen={exam.numero_examen}
-                          patientNom={exam.patient_name}
-                          estAdulte={exam.type === 'adult'}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                {examens.map((examen) => (
+                  <LigneExamen
+                    key={`${examen.type}-${examen.id}`}
+                    examen={examen}
+                  />
                 ))}
               </TableBody>
             </Table>
-          </div>
-        )}
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>
-              Page {currentPage} sur {totalPages} ({totalCount} résultats)
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-              >
-                <ChevronLeft className="size-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
-          </div>
-        )}
+          )}
+          <PiedPages
+            page={debuts.length}
+            pages={Math.ceil((chiffres?.[etat] ?? 0) / PAR_PAGE)}
+            enCours={isFetching}
+            onPrecedent={() => setDebuts(debuts.slice(0, -1))}
+            onSuivant={() => data && setDebuts([...debuts, data.suivante])}
+          />
+        </div>
       </div>
     </Shell>
+  );
+}
+
+function LigneExamen({ examen }: { examen: ExamenListe }) {
+  const droits = useDroitsExamen();
+  const estAdulte = examen.type !== 'enfant';
+  const reprendre = droits.saisir && !examen.termine;
+  const adresse = lienExamen(
+    { id: examen.id, estAdulte, termine: examen.termine },
+    droits.voirConclusion,
+  );
+  const etat = (
+    <Badge variant={examen.termine ? 'succes' : 'alerte'}>
+      {examen.termine ? 'Terminé' : 'En cours'}
+    </Badge>
+  );
+  return (
+    <TableRow className="h-[52px]">
+      <TableCell className="whitespace-nowrap pl-4 tabular-nums sm:pl-5">
+        {jourEnClair(examen.created)}
+      </TableCell>
+      <TableCell>
+        <Link
+          href={adresse}
+          className="inline-flex items-center gap-2.5 font-medium hover:underline"
+        >
+          <Initiales
+            nom={examen.patient_name}
+            type={examen.type}
+            className="hidden sm:inline-flex"
+          />
+          {examen.patient_name}
+        </Link>
+        <span className="mt-1 block sm:hidden">{etat}</span>
+      </TableCell>
+      <TableCell className="hidden sm:table-cell">
+        <Badge variant={examen.type}>{LIBELLE_TYPE[examen.type]}</Badge>
+      </TableCell>
+      <TableCell className="hidden text-muted-foreground md:table-cell">
+        {examen.site_libelle || 'Non renseigné'}
+      </TableCell>
+      <TableCell className="hidden sm:table-cell">{etat}</TableCell>
+      <TableCell className="pr-4 text-right sm:pr-5">
+        <span className="inline-flex items-center gap-1">
+          <Button
+            asChild
+            variant={reprendre ? 'default' : 'outline'}
+            className="hidden w-28 sm:inline-flex"
+          >
+            <Link
+              href={adresse}
+              aria-label={`${reprendre ? 'Reprendre' : 'Ouvrir'} l'examen de ${examen.patient_name}`}
+            >
+              {reprendre ? 'Reprendre' : 'Ouvrir'}
+            </Link>
+          </Button>
+          <Can permission="exams:edit-site">
+            <BoutonModifierSite
+              examenId={examen.id}
+              numeroExamen={examen.numero_examen}
+              estAdulte={estAdulte}
+              siteActuelId={examen.site}
+              siteActuelLibelle={examen.site_libelle}
+            />
+          </Can>
+          <BoutonSupprimerExamen
+            examenId={examen.id}
+            numeroExamen={examen.numero_examen}
+            patientNom={examen.patient_name}
+            estAdulte={estAdulte}
+          />
+        </span>
+      </TableCell>
+    </TableRow>
   );
 }

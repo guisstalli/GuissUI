@@ -37,7 +37,7 @@ type BoutonModifierSiteProps = {
  * correction. Le site est une donnée administrative ; les mesures cliniques
  * restent verrouillées par ailleurs.
  *
- * Place a la couche APPLICATION, comme create-exam-dialog : il compose deux
+ * Place a la couche APPLICATION : il compose deux
  * features (exams et sites), ce qu'un import inter-features interdit.
  */
 export function BoutonModifierSite({
