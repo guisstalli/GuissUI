@@ -26,6 +26,13 @@ const GROUPES: Record<string, RegExp[]> = {
     /^og_(sphere|cylinder|axis)$/,
     /^correction$|_avec_correction$/,
   ],
+  visionBinoculaire: [
+    /^hirschberg/,
+    /^pupillary_reflex/,
+    /^cover_test_vl/,
+    /^cover_test_vp/,
+  ],
+  clinicalCheck: [/^reflet/, /^(fond_oeil|fo_detail)$/],
   plaintes: [
     /^(eye_symptom|autre)$/,
     /^diplopie/,

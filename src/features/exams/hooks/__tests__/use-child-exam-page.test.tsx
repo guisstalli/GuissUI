@@ -107,6 +107,63 @@ describe('examen enfant : saisie conservée et envois réduits', () => {
     });
   });
 
+  // Le champ à préciser est resté vide : seule la réponse a changé.
+  it.each([
+    [
+      'visionBinoculaire.pupillary_reflex',
+      'leucocorie',
+      'visionBinoculaire.pupillary_reflex_laterality',
+    ],
+    [
+      'visionBinoculaire.pupillary_reflex',
+      'anormal',
+      'visionBinoculaire.pupillary_reflex_detail',
+    ],
+    [
+      'visionBinoculaire.hirschberg_type',
+      'esotropie',
+      'visionBinoculaire.hirschberg_detail',
+    ],
+    [
+      'visionBinoculaire.cover_test_vl_type',
+      'tropie',
+      'visionBinoculaire.cover_test_vl_direction',
+    ],
+    [
+      'visionBinoculaire.cover_test_vp_type',
+      'phorie',
+      'visionBinoculaire.cover_test_vp_direction',
+    ],
+    ['clinicalCheck.fond_oeil', 'anormal', 'clinicalCheck.fo_detail'],
+    [
+      'clinicalCheck.reflet_pupillaire',
+      'anormal',
+      'clinicalCheck.reflet_pupillaire_detail',
+    ],
+  ])(
+    '%s « %s » sans sa précision : rien ne part, le champ est montré',
+    async (champ, valeur, precision) => {
+      const view = await ouvrir({
+        examen: {
+          ...EXAMEN_ENFANT,
+          vision_binoculaire: { id: 1 },
+          reflet_pupillaire: null,
+          reflet_pupillaire_detail: null,
+          fo: null,
+          fo_detail: null,
+        },
+      });
+      view.taper(champ, valeur);
+
+      await act(() => view.page().handleSaveClinical());
+
+      expect(view.serveur.envois).toEqual([]);
+      expect(
+        view.page().form.getFieldState(precision as never).error,
+      ).toBeDefined();
+    },
+  );
+
   it('un reflet rouge vide la latéralité et la précision du dossier', async () => {
     const view = await ouvrir();
     view.taper('visionBinoculaire.pupillary_reflex', 'rouge');
