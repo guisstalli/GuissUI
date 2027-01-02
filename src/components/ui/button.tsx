@@ -2,22 +2,24 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Slot } from 'radix-ui';
 import * as React from 'react';
 
+import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  "group/button focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-lg border border-transparent bg-clip-padding text-sm font-medium outline-none transition-all focus-visible:border-ring focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "cible inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-lg border border-transparent bg-clip-padding text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 aria-[invalid=true]:border-destructive [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: 'hover:bg-primary/90 bg-primary text-primary-foreground',
+        default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
+        // Retour « Enregistré » (voir SavedButton)
+        saved: 'bg-success text-white dark:text-primary-foreground',
+        destructive: 'bg-destructive text-destructive-foreground',
         outline:
-          'dark:bg-input/30 dark:hover:bg-input/50 border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input',
+          'border-border bg-background text-foreground hover:border-border-strong hover:bg-accent aria-expanded:bg-accent',
         secondary:
-          'hover:bg-secondary/80 bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+          'bg-secondary text-secondary-foreground hover:bg-surface-subtle aria-expanded:bg-surface-subtle',
         ghost:
-          'dark:hover:bg-muted/50 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
-        destructive:
-          'bg-destructive/10 hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40 text-destructive',
+          'hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
@@ -25,10 +27,10 @@ const buttonVariants = cva(
         xs: "h-6 gap-1 px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 px-2.5 text-[0.8rem] [&_svg:not([class*='size-'])]:size-3.5",
         lg: 'h-9 gap-1.5 px-2.5',
-        icon: 'size-8',
-        'icon-xs': "size-6 [&_svg:not([class*='size-'])]:size-3",
-        'icon-sm': 'size-7',
-        'icon-lg': 'size-9',
+        icon: 'cible-icone size-8',
+        'icon-xs': "cible-icone size-6 [&_svg:not([class*='size-'])]:size-3",
+        'icon-sm': 'cible-icone size-7',
+        'icon-lg': 'cible-icone size-9',
       },
     },
     defaultVariants: {
@@ -41,6 +43,9 @@ const buttonVariants = cva(
 export type ButtonProps = React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
+    /** Affiche l'indicateur d'attente ; ne désactive pas le bouton. */
+    isLoading?: boolean;
+    icon?: React.ReactNode;
   };
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -49,6 +54,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     variant = 'default',
     size = 'default',
     asChild = false,
+    isLoading = false,
+    icon,
+    children,
     ...props
   },
   ref,
@@ -63,7 +71,17 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {/* Avec asChild, Slot n'accepte qu'un seul enfant. */}
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {isLoading ? <Spinner size="sm" className="text-current" /> : icon}
+          {children}
+        </>
+      )}
+    </Comp>
   );
 });
 Button.displayName = 'Button';

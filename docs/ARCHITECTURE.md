@@ -114,8 +114,10 @@ Le contrôle est fait deux fois : par `src/middleware.ts` côté serveur et par 
 
 Ce premier contrôle dépend du rôle :
 
-- `ADMIN` est un rôle technique, sans accès aux dossiers. Il n'ouvre que `/administration`, `/admin`, `/parametres`, `/sites`, `/signalements`, `/gestion/rendez-vous` et `/notifications`.
-- `DATA_ENTRY` n'ouvre pas `/gestion`, `/facturation`, `/configuration/prestations`, `/assistant-ia` et `/rapports-ia`.
+- `ADMIN` est un rôle technique, sans accès aux dossiers. Il n'ouvre que `/administration`, `/admin`, `/parametres`, `/sites`, `/signalements`, `/gestion/rendez-vous`, `/notifications` et `/profil`.
+- `DATA_ENTRY` n'ouvre pas `/gestion`, `/facturation`, `/configuration/prestations`, `/assistant-ia` et `/rapports-ia`. L'adresse du refus porte le code du droit qui manque (`/unauthorized?droit=…`) ; la page l'écrit en mots, avec `src/lib/libelles-droits.ts`.
+
+`accueilDuRole()` donne la page d'arrivée de chaque rôle : vue d'ensemble pour `ADMIN` et `SUPERUSER`, tableau de bord pour les autres. La connexion, la racine, le logo, le refus et la page introuvable s'en servent tous.
 - `STAFF`, `DOCTEUR`, `TECHNICIEN` et `SUPERUSER` passent partout ; chaque écran applique ensuite ses permissions.
 
 ## Connexion et session
@@ -216,7 +218,7 @@ Le serveur Next.js expose deux routes : `/api/auth/*` (NextAuth) et `/api/icd/se
 |---|---|
 | 401, session finie | Message, puis déconnexion |
 | 401, renouvellement impossible à cause d'une panne | « Connexion interrompue », la session est gardée |
-| 403 | « Accès refusé », sauf avec `silentForbidden` |
+| 403 | Les droits sont relus. « Action refusée : vos droits ont changé » si c'est vrai, sinon « Accès refusé ». Rien avec `silentForbidden` |
 | 429 | « Limite atteinte », avec l'attente si l'API la donne |
 | Pas de réponse à temps | Erreur ; pour un enregistrement, « Pas de réponse du serveur » |
 | Autre erreur | Message tiré de la réponse de l'API |
@@ -274,9 +276,13 @@ Deux systèmes cohabitent :
 
 Trois façons de tester :
 
-- `<Can permission="sites:create">` autour d'un bouton ou d'une page. Sans `fallback`, rien ne s'affiche en cas de refus. La propriété `capability` nomme la capacité quand elle ne se déduit pas de la permission ;
-- `<CapabilityGate capability={CAPABILITY.CONFIG_VIEW}>` autour d'une page : affiche « Accès non autorisé » ;
+- `<Can permission="sites:create">` autour d'un bouton. Sans `fallback`, rien ne s'affiche en cas de refus. Tant que le serveur n'a pas répondu, la place du bouton reste vide. La propriété `capability` nomme la capacité quand elle ne se déduit pas de la permission ;
+- `<CapabilityGate capability={CAPABILITY.CONFIG_VIEW}>` autour du contenu d'une page, ou `<PageGardee>` (`src/app/_page-gardee.tsx`) autour d'une page entière. Le refus nomme le droit qui manque ; une panne dit que ce n'est pas un refus et laisse réessayer ;
 - `hasCapability()` et `hasPermission()` dans une condition. `hasPermission()` ne regarde que le rôle.
+
+`src/lib/veille-droits.tsx` compare les droits à chaque relecture et prévient la personne s'ils ont changé.
+
+Le menu est dans `src/components/layouts/menu.ts` : une liste d'entrées avec leur droit, puis l'ordre et les groupes de chaque rôle. Le rôle ne décide que de l'ordre. Une capacité accordée par un groupe ajoute son entrée.
 
 Pour un nouvel écran : tester une capacité, jamais un nom de rôle. Certains endroits testent encore le rôle, dont le bouton d'ordonnance et la validation de la conclusion. Ne pas s'en servir de modèle.
 
@@ -287,8 +293,43 @@ Une entrée de menu masquée ne ferme pas l'adresse. Si la page doit être rése
 Les couleurs sont des variables CSS définies dans `src/styles/globals.css` et reprises par `tailwind.config.cjs`. Un composant utilise `bg-primary` ou `text-muted-foreground`, pas une couleur écrite en dur.
 
 - **Clair et sombre** : `next-themes` pose la classe `dark` sur `<html>`. Par défaut, l'application suit le système.
-- **Plein soleil** : fort contraste et grandes cibles, pour une tablette dehors. La classe `soleil` prend le dessus sur le mode sombre. Le choix est gardé sur l'appareil, et un petit script l'applique avant le premier affichage.
+- **Plein soleil** : fort contraste et grandes cibles, pour une tablette dehors. La classe `soleil` prend le dessus sur le mode sombre. Le choix est gardé sur l'appareil, et un petit script l'applique avant le premier affichage. Son bouton est sur les écrans d'examen et sur les pages qui le demandent (`soleil` sur `AppShell`) ; tant que le mode est actif, il reste partout pour pouvoir en sortir.
+- **Écran tactile** : les boutons, champs et onglets passent à 44 px de haut (classe `cible`).
+- **Moins de mouvement** : si l'appareil le demande, toutes les animations s'arrêtent.
 - **Pages publiques** : elles utilisent `site-public.css`. Leur couleur, bleue ou noire, est réglée dans le CMS et lue par `src/lib/couleur-du-site.ts`. Si le CMS ne répond pas, elles restent bleues.
+
+### Composants partagés
+
+Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` les montre tous. Les prendre avant d'écrire une couleur ou un bloc à la main.
+
+| Composant | Import (`@/components/ui/…`) | Pour |
+|---|---|---|
+| `Badge` | `badge/badge` | Un état (`neutre`, `info`, `succes`, `alerte`, `danger`) ou un type d'examen (`adulte`, `enfant`, `conducteur`), en `variant`. Toujours avec le mot |
+| `Chiffre` | `chiffre/chiffre` | Grand chiffre et libellé, sans icône ; lien avec `href`, filtre avec `onClick` et `actif`. `valeur={undefined}` affiche « — » |
+| `ListeLignes`, `LigneLien` | `ligne-lien/ligne-lien` | Liste dont chaque ligne mène à une page. Colonnes par `className` : `sm:grid-cols-[76px_minmax(0,1fr)_auto]` |
+| `PastillePassage` | `pastille-passage/pastille-passage` | Numéro de passage : `attente`, `courant`, `fini` |
+| `Bandeau` | `bandeau/bandeau` | Message qui reste dans la page : `alerte`, `anormal` (échec de chargement), `info` |
+| `PhraseLecture` | `phrase-lecture/phrase-lecture` | Phrase qui explique les chiffres ou le graphique |
+| `EtatVide` | `etat-vide/etat-vide` | Liste vide et suite possible. Jamais pour une erreur |
+| `Segments` | `segments/segments` | Choix court : `usage="filtre"`, ou `usage="reponse"` pour une question. `valeur={null}` : rien n'est choisi |
+| `TabsList` | `tabs/tabs` | Onglets d'une page : cadre gris, ou soulignés avec `variant="ligne"` |
+| `OngletsLiens`, `PastilleFait` | `onglets-liens/onglets-liens` | Onglets soulignés qui changent d'adresse ; pastille « fait » |
+| `PuceFiltre`, `PuceRetirable` | `puce-filtre/puce-filtre` | Filtre à bascule ; filtre choisi, avec sa croix |
+| `CarteGraphique` | `carte-graphique/carte-graphique` | Carte d'un graphique avec effectif, légende et « Voir en tableau » |
+| `TableauGraphique` | `carte-graphique/tableau-graphique` | « Voir en tableau » seul, pour un graphique hors carte |
+| `COULEUR_SERIE` | `carte-graphique/series` | Couleur d'une série : `fill={COULEUR_SERIE.enfant}` |
+| `LienExplorer` | `lien-explorer/lien-explorer` | Petit lien bleu pâle : « Voir les examens » |
+| `LibelleSection` | `libelle-section/libelle-section` | Petit titre gris en capitales |
+| `Button` | `button` | Bouton de 32 px ; `isLoading`, `icon`, `variant="saved"` |
+| `Input`, `Checkbox` | `input`, `checkbox/checkbox` | Les mêmes que dans `form` |
+
+L'en-tête se règle sur `AppShell` : `fil` (écrans parents), `info` (à droite du titre), `headerActions` (boutons, puis « Site du jour »), `soleil` et `theme`.
+
+Trois pièges de Tailwind 3 avec ces jetons, sans erreur à l'écran ni au build :
+
+- `bg-primary/10` ne produit rien : l'opacité ne marche pas sur une variable CSS. Prendre `bg-primary-subtle`, `bg-warning-subtle`… ;
+- `aria-invalid:` n'existe pas. Écrire `aria-[invalid=true]:` ;
+- l'anneau de focus est déjà posé pour tout le monde dans `globals.css`. `outline-none` l'enlève.
 
 ## Sécurité
 

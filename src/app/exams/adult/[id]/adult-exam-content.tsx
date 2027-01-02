@@ -200,6 +200,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
       <SidebarInset>
         <Header
           title="Examen Adulte"
+          soleil
           patientName={`${patient.lastName}, ${patient.firstName}`}
           actions={
             <ActionsSignalementExamen

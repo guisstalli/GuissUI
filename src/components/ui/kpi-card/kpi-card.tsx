@@ -48,13 +48,13 @@ export function KpiCard({
           {title}
         </CardTitle>
         {Icon && (
-          <div className="bg-primary/10 flex size-9 items-center justify-center rounded-lg">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-primary-subtle">
             <Icon className="size-5 text-primary" aria-hidden="true" />
           </div>
         )}
       </CardHeader>
       <CardContent>
-        <div className="text-3xl font-bold tracking-tight text-foreground">
+        <div className="text-3xl font-bold tabular-nums tracking-tight text-foreground">
           {value === undefined ? (
             <>
               <span aria-hidden="true">—</span>
@@ -69,7 +69,7 @@ export function KpiCard({
             <span
               className={cn(
                 'flex items-center gap-0.5 text-xs font-medium',
-                isPositive ? 'text-emerald-600' : 'text-destructive',
+                isPositive ? 'text-success' : 'text-destructive',
               )}
               aria-label={`${isPositive ? 'Augmentation' : 'Diminution'} de ${Math.abs(trend ?? 0)}`}
             >
@@ -93,10 +93,7 @@ export function KpiCard({
   if (!href) return card;
 
   return (
-    <Link
-      href={href}
-      className="block rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-    >
+    <Link href={href} className="block rounded-xl">
       {card}
     </Link>
   );

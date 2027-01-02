@@ -25,9 +25,6 @@ const VUES_RESERVEES: readonly Vue[] = ['a-appeler', 'envois'];
 
 const CLASSE_CARTE = 'mt-3 overflow-hidden rounded-xl border bg-card';
 
-const CLASSE_ONGLET =
-  'h-full flex-none gap-1.5 rounded-lg px-3 text-[13px] text-muted-foreground data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_2px_rgba(15,23,42,.1),inset_0_-2px_0_var(--primary)]';
-
 type CentreNotificationsProps = {
   /** Permission `notifications.appels` : ouvre « À appeler » et « Envois ». */
   peutAppeler: boolean;
@@ -84,12 +81,9 @@ export function CentreNotifications({
   return (
     <Tabs value={vue} onValueChange={changer}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <TabsList
-          aria-label="Vues des notifications"
-          className="h-11 max-w-full gap-0.5 rounded-[10px]"
-        >
+        <TabsList aria-label="Vues des notifications">
           {peutAppeler && (
-            <TabsTrigger value="a-appeler" className={CLASSE_ONGLET}>
+            <TabsTrigger value="a-appeler">
               À appeler
               <Compteur
                 nombre={appelsEnEchec ? undefined : aAppeler?.count}
@@ -97,15 +91,11 @@ export function CentreNotifications({
               />
             </TabsTrigger>
           )}
-          <TabsTrigger value="pour-moi" className={CLASSE_ONGLET}>
+          <TabsTrigger value="pour-moi">
             Pour moi
             <Compteur nombre={nonLues?.count} />
           </TabsTrigger>
-          {peutAppeler && (
-            <TabsTrigger value="envois" className={CLASSE_ONGLET}>
-              Envois
-            </TabsTrigger>
-          )}
+          {peutAppeler && <TabsTrigger value="envois">Envois</TabsTrigger>}
         </TabsList>
         {actions}
       </div>

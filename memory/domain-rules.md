@@ -53,3 +53,11 @@ Ne jamais utiliser `String(value)` directement sur un objet d'erreurs.
 `useSites()` vient de `src/features/sites/api/get-sites.ts`.
 Afficher `site.libelle` comme label dans le `<Select>`.
 Passer `site: Number(siteFilter)` dans queryParams si sélectionné.
+
+## Accueil du rôle — une seule source
+
+`accueilDuRole(role)` (`src/lib/authorization.ts`). Ne jamais écrire `/tableau-de-bord` ou `/administration` en dur pour un « retour à l'accueil » : l'ADMIN n'ouvre pas le tableau de bord, il serait renvoyé.
+
+## Refus et panne — ne pas les confondre
+
+Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas.

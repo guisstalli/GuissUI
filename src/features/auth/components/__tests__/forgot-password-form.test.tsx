@@ -53,7 +53,7 @@ describe('ForgotPasswordForm', () => {
 
     await screen.findByRole('alert');
     expect(screen.getByRole('alert')).toHaveTextContent(
-      /adresse e-mail invalide/i,
+      'Adresse incomplète. Exemple : nom@exemple.sn',
     );
   });
 
@@ -63,8 +63,9 @@ describe('ForgotPasswordForm', () => {
 
     await user.click(screen.getByRole('button', { name: /envoyer le lien/i }));
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Écrivez votre adresse e-mail.',
+    );
   });
 
   test('displays success message after a successful submission', async () => {
@@ -81,7 +82,13 @@ describe('ForgotPasswordForm', () => {
     await user.click(screen.getByRole('button', { name: /envoyer le lien/i }));
 
     const status = await screen.findByRole('status');
-    expect(status).toHaveTextContent(/si un compte est associé/i);
+    expect(status).toHaveTextContent(
+      "Si un compte existe pour user@guiss.sn, un lien vient d'être envoyé. Ouvrez vos e-mails et cliquez sur le lien.",
+    );
+    expect(status).toHaveFocus();
+    expect(
+      screen.queryByRole('button', { name: /envoyer le lien/i }),
+    ).not.toBeInTheDocument();
   });
 
   test('shows a "back to login" link after successful submission', async () => {

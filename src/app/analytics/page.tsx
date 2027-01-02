@@ -4,10 +4,10 @@ import { X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Can } from '@/components/ui/can';
 import { useNotifications } from '@/components/ui/notifications';
 import {
   ResizableHandle,
@@ -279,7 +279,11 @@ export default function AnalyticsPage() {
     reqOverview.data.population.examens_total === 0;
 
   return (
-    <Can permission="analytics:view">
+    <PageGardee
+      titre="Analytiques"
+      droit="analytics.read"
+      permission="analytics:view"
+    >
       <Shell title="Analytiques">
         <AnalyticsHeader
           lastUpdatedAt={reqOverview.dataUpdatedAt}
@@ -493,6 +497,6 @@ export default function AnalyticsPage() {
             affiche : le périmètre appliqué part avec la question. */}
         <DataChatBubble filters={appliedFilters} siteNames={siteNames} />
       </Shell>
-    </Can>
+    </PageGardee>
   );
 }

@@ -5,6 +5,7 @@ import { Suspense, useCallback } from 'react';
 
 import { AppShell as Shell } from '@/app/_shell';
 import { Spinner } from '@/components/ui/spinner';
+import { paths } from '@/config/paths';
 import { ListeARelire } from '@/features/a-relire/components/liste-a-relire';
 import {
   motifDepuisParametre,
@@ -48,7 +49,15 @@ function ARelireContenu() {
 
 export default function ARelirePage() {
   return (
-    <Shell title="Examens à relire">
+    <Shell
+      title="Examens à relire"
+      fil={[
+        {
+          libelle: 'Tableau de bord',
+          href: paths.dashboard.getHref(),
+        },
+      ]}
+    >
       <CapabilityGate capability={CAPABILITY.PATIENTS_READ}>
         <Suspense
           fallback={

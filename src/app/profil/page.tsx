@@ -1,108 +1,51 @@
 'use client';
 
 import { AppShell as Shell } from '@/app/_shell';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card/card';
+import { Button } from '@/components/ui/button/button';
 import { Spinner } from '@/components/ui/spinner/spinner';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs/tabs';
-import { ThemeSelect } from '@/components/ui/theme-select/theme-select';
 import { useGetMe } from '@/features/users/api/get-me';
-import { ProfileHeader } from '@/features/users/components/profile-header';
-import { ProfileInfoForm } from '@/features/users/components/profile-info-form';
-import { SecuriteDuCompte } from '@/features/users/components/securite-du-compte';
-import { usePersistentTabState } from '@/hooks/use-persistent-tab-state';
+import { ChangerMotDePasse } from '@/features/users/components/changer-mot-de-passe';
+import { Deconnexion } from '@/features/users/components/deconnexion';
+import { MesDroits } from '@/features/users/components/mes-droits';
+import { MonCompte } from '@/features/users/components/mon-compte';
 
 export default function ProfilPage() {
-  const { data: user, isLoading, isError } = useGetMe();
-  const [activeTab, setActiveTab] = usePersistentTabState({
-    paramKey: 'tab',
-    storageKey: 'guiss.tab.profil',
-    defaultValue: 'informations',
-    allowed: ['informations', 'securite'],
-  });
-
-  if (isLoading) {
-    return (
-      <Shell title="Mon profil">
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="text-center">
-            <Spinner size="lg" className="mx-auto" />
-            <p className="mt-4 text-sm text-muted-foreground">
-              Chargement du profil...
-            </p>
-          </div>
-        </div>
-      </Shell>
-    );
-  }
-
-  if (isError || !user) {
-    return (
-      <Shell title="Mon profil">
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <p className="text-sm text-destructive">
-            Impossible de charger le profil. Veuillez réessayer.
-          </p>
-        </div>
-      </Shell>
-    );
-  }
+  const { data: user, isPending, isFetching, refetch } = useGetMe();
 
   return (
     <Shell title="Mon profil">
-      <div className="space-y-6">
-        <ProfileHeader user={user} />
-
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
-            <TabsTrigger value="informations">Informations</TabsTrigger>
-            <TabsTrigger value="securite">Sécurité</TabsTrigger>
-          </TabsList>
-
-          {/* Tab: Informations */}
-          <TabsContent value="informations" className="mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Informations personnelles</CardTitle>
-                <CardDescription>
-                  Modifiez vos informations de profil
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ProfileInfoForm user={user} />
-              </CardContent>
-            </Card>
-
-            <Card className="mt-4">
-              <CardHeader>
-                <CardTitle>Apparence</CardTitle>
-                <CardDescription>
-                  Thème de l&apos;application sur cet appareil : suit le
-                  système, ou reste clair ou sombre
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ThemeSelect />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Tab: Sécurité */}
-          <TabsContent value="securite" className="mt-4 space-y-4">
-            <SecuriteDuCompte email={user.email} />
-          </TabsContent>
-        </Tabs>
-      </div>
+      {user ? (
+        <div className="grid max-w-[1000px] items-start gap-5 lg:grid-cols-2">
+          <MonCompte user={user} />
+          <ChangerMotDePasse />
+          <MesDroits role={user.role} className="lg:col-span-2" />
+        </div>
+      ) : isPending ? (
+        <div
+          role="status"
+          className="flex min-h-[40vh] flex-col items-center justify-center gap-4 text-sm text-muted-foreground"
+        >
+          <Spinner size="lg" />
+          Chargement du profil…
+        </div>
+      ) : (
+        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4">
+          <p role="alert" className="text-sm text-danger">
+            Impossible de charger le profil.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              type="button"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              Réessayer
+            </Button>
+            {/* Seul endroit où se déconnecter : il reste même en panne. */}
+            <Deconnexion />
+          </div>
+        </div>
+      )}
     </Shell>
   );
 }

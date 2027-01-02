@@ -33,6 +33,7 @@ surfaceSubtle: #e2e8f0       (slate-200)
 
 border: #e2e8f0
 borderStrong: #cbd5e1
+borderField: #8493a8        (contour des champs)
 
 textPrimary: #0f172a         (slate-900)
 textSecondary: #334155       (slate-700)
@@ -43,16 +44,16 @@ primary: #0ea5e9              (sky-500)
 primaryHover: #0284c7         (sky-600)
 primarySubtle: #e0f2fe        (sky-100)
 
-success: #16a34a
+success: #15803d
 successSubtle: #dcfce7
 
-warning: #d97706
+warning: #92400e
 warningSubtle: #fef3c7
 
-danger: #dc2626
+danger: #b91c1c
 dangerSubtle: #fee2e2
 
-info: #0284c7
+info: #0369a1
 infoSubtle: #e0f2fe
 
 ==================================================
@@ -76,16 +77,16 @@ primary: #38bdf8              (sky-400)
 primaryHover: #7dd3fc
 primarySubtle: #0c4a6e
 
-success: #22c55e
+success: #4ade80
 successSubtle: #14532d
 
-warning: #f59e0b
+warning: #fbbf24
 warningSubtle: #78350f
 
-danger: #ef4444
+danger: #fca5a5
 dangerSubtle: #7f1d1d
 
-info: #38bdf8
+info: #7dd3fc
 infoSubtle: #075985
 
 ==================================================

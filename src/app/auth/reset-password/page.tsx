@@ -13,10 +13,7 @@ export default function ResetPasswordPage() {
   if (!motDePasseActif) redirect(paths.auth.login.getHref());
 
   return (
-    <AuthShell
-      title="Nouveau mot de passe"
-      subtitle="Choisissez un mot de passe sécurisé pour votre compte"
-    >
+    <AuthShell title="Nouveau mot de passe">
       <Suspense>
         <ResetPasswordForm />
       </Suspense>

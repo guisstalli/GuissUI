@@ -3,7 +3,9 @@ import { http, HttpResponse } from 'msw';
 import { useSession } from 'next-auth/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { useNotifications } from '@/components/ui/notifications';
 import { env } from '@/config/env';
+import { CLE_MES_CAPACITES } from '@/lib/capabilities';
 import { server } from '@/testing/mocks/server';
 import { act, rtlRender, waitFor } from '@/testing/test-utils';
 
@@ -34,6 +36,7 @@ const NotificationFactice = Object.assign(
 );
 
 beforeEach(() => {
+  useNotifications.setState({ notifications: [] });
   vi.mocked(useSession).mockReturnValue({
     data: { accessToken: 'jeton-de-test' },
     status: 'authenticated',
@@ -85,4 +88,28 @@ test('la notification du navigateur ne montre ni le titre ni le message reçus',
   expect(titre).toBe('Nouvelle notification Guiss.');
   expect(options.body).toBe('Ouvrez l’application pour la lire.');
   expect(JSON.stringify([titre, options])).not.toMatch(/Awa|77 000|annulé/);
+});
+
+test('« vos droits ont changé » relit les droits, sans bulle vide', async () => {
+  const client = new QueryClient();
+  client.setQueryData(CLE_MES_CAPACITES, {
+    capabilities: [],
+    is_superuser: false,
+  });
+  rtlRender(
+    <QueryClientProvider client={client}>
+      <NotificationSocketProvider />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(SocketFactice.derniere?.onmessage).toBeTruthy());
+
+  act(() => {
+    SocketFactice.derniere?.onmessage?.({
+      data: JSON.stringify({ type: 'permissions_changed' }),
+    });
+  });
+
+  expect(client.getQueryState(CLE_MES_CAPACITES)?.isInvalidated).toBe(true);
+  expect(NotificationFactice).not.toHaveBeenCalled();
+  expect(useNotifications.getState().notifications).toEqual([]);
 });

@@ -1,12 +1,13 @@
 import { type ReactNode } from 'react';
 
 import { UniversiteLogo } from '@/components/ui/logo/universite-logo';
-import { ThemeToggle } from '@/components/ui/theme-toggle/theme-toggle';
 import { cn } from '@/utils/cn';
 
 interface AuthShellProps {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
+  /** Remplace le logo, pour une page qui signale quelque chose. */
+  icone?: ReactNode;
   children: ReactNode;
 }
 
@@ -44,7 +45,12 @@ function GuissLogo() {
   );
 }
 
-export function AuthShell({ title, subtitle, children }: AuthShellProps) {
+export function AuthShell({
+  title,
+  subtitle,
+  icone,
+  children,
+}: AuthShellProps) {
   return (
     <div className="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900 dark:bg-[#0a0a0f] dark:text-slate-100">
       {/* Ambient gradient — visible in dark mode only */}
@@ -65,23 +71,19 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
       <CornerOrnament position="bl" />
       <CornerOrnament position="br" />
 
-      <div className="absolute right-4 top-4 z-20">
-        <ThemeToggle className="size-9 text-slate-500 hover:bg-black/10 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100" />
-      </div>
-
       <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
         <div className="w-full max-w-md">
           <div className="rounded-2xl border border-black/10 bg-white p-8 shadow-xl dark:border-white/10 dark:bg-white/[0.03] dark:shadow-[0_0_64px_rgba(34,211,238,0.08)] dark:backdrop-blur-xl">
             <div className="space-y-6">
               <div className="space-y-3 text-center">
-                <GuissLogo />
+                {icone ?? <GuissLogo />}
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                  <div className="text-sm text-slate-600 dark:text-slate-400">
                     {subtitle}
-                  </p>
+                  </div>
                 )}
               </div>
 

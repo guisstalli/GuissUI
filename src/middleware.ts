@@ -2,11 +2,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { withAuth } from 'next-auth/middleware';
 
 import { clientEnv } from '@/config/env';
+import { paths } from '@/config/paths';
 import {
   INTERNAL_APP_ROLES,
   ROLES,
+  accueilDuRole,
+  droitManquant,
   isAdminAreaPath,
-  isPathBlockedForRole,
 } from '@/lib/authorization';
 import { accueilDomaineRacine } from '@/lib/domaine-racine';
 
@@ -25,26 +27,31 @@ const withAuthMiddleware = withAuth(
         userRole as (typeof ROLES)[keyof typeof ROLES],
       );
 
+    const { pathname } = req.nextUrl;
+    const renvoyer = (chemin: string) =>
+      NextResponse.redirect(new URL(chemin, req.url));
+
     if (hasInternalRole) {
+      if (pathname === '/') return renvoyer(accueilDuRole(userRole).href);
       // P27 / P27 ter : certaines pages sont fermées à l'agent de saisie.
-      if (isPathBlockedForRole(userRole, req.nextUrl.pathname)) {
-        return NextResponse.redirect(new URL('/unauthorized', req.url));
-      }
-      return NextResponse.next();
+      const droit = droitManquant(userRole, pathname);
+      return droit
+        ? renvoyer(paths.unauthorized.getHref(droit))
+        : NextResponse.next();
     }
 
     // ADMIN : rôle technique, exclu des écrans cliniques mais légitime dans
     // l'espace d'administration. Hors de cet espace on le renvoie vers SON
-    // tableau de bord, pas vers /unauthorized : le compte est valide, seule la
+    // accueil, pas vers /unauthorized : le compte est valide, seule la
     // destination ne l'est pas — et /unauthorized affirmait à tort « votre
     // compte n'a pas le rôle Administrateur ».
     if (userRole === ROLES.ADMIN) {
-      return isAdminAreaPath(req.nextUrl.pathname)
+      return isAdminAreaPath(pathname)
         ? NextResponse.next()
-        : NextResponse.redirect(new URL('/administration', req.url));
+        : renvoyer(accueilDuRole(userRole).href);
     }
 
-    return NextResponse.redirect(new URL('/unauthorized', req.url));
+    return renvoyer(paths.unauthorized.getHref());
   },
   {
     pages: {

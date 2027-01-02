@@ -22,12 +22,18 @@ vi.mock('@/app/_shell', () => ({
   AppShell: ({
     children,
     title,
+    theme = true,
+    soleil = false,
   }: {
     children: React.ReactNode;
     title: string;
+    theme?: boolean;
+    soleil?: boolean;
   }) => (
     <>
       <h1>{title}</h1>
+      {theme && <p>Bouton du thème</p>}
+      {soleil && <p>Bouton plein soleil</p>}
       {children}
     </>
   ),
@@ -65,6 +71,16 @@ function afficher() {
 }
 
 describe('Tableau de bord — charte v13', () => {
+  test('l’en-tête n’a que les notifications : ni thème ni plein soleil', () => {
+    server.use(...dashboardHandlers);
+    afficher();
+    expect(
+      screen.getByRole('heading', { name: 'Tableau de bord' }),
+    ).toBeVisible();
+    expect(screen.queryByText('Bouton du thème')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bouton plein soleil')).not.toBeInTheDocument();
+  });
+
   test('affiche les quatre effectifs du jour', async () => {
     server.use(...dashboardHandlers);
     afficher();

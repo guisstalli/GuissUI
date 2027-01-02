@@ -5,18 +5,26 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive focus-visible:ring-ring/50 inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring [&>svg]:pointer-events-none [&>svg]:size-3',
+  'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium transition-colors aria-[invalid=true]:border-destructive [&>svg]:pointer-events-none [&>svg]:size-3',
   {
     variants: {
       variant: {
         default:
-          '[a&]:hover:bg-primary/90 border-transparent bg-primary text-primary-foreground',
-        secondary:
-          '[a&]:hover:bg-secondary/90 border-transparent bg-secondary text-secondary-foreground',
-        destructive:
-          'focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90 border-transparent bg-destructive text-white',
+          'border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary-hover',
+        secondary: 'border-transparent bg-secondary text-secondary-foreground',
+        destructive: 'border-transparent bg-destructive text-white',
         outline:
           'text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
+        // États et types d'examen, en couleurs pâles. Le mot est toujours
+        // écrit : la couleur ne porte jamais seule l'information.
+        neutre: 'border-transparent bg-surface-muted text-text-secondary',
+        info: 'border-transparent bg-info-subtle text-info',
+        succes: 'border-transparent bg-success-subtle text-success',
+        alerte: 'border-transparent bg-warning-subtle text-warning',
+        danger: 'border-transparent bg-danger-subtle text-danger',
+        adulte: 'border-transparent bg-adulte-subtle text-adulte',
+        enfant: 'border-transparent bg-enfant-subtle text-enfant',
+        conducteur: 'border-transparent bg-conducteur-subtle text-conducteur',
       },
     },
     defaultVariants: {

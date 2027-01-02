@@ -238,25 +238,12 @@ export default function PatientDetailPage() {
 
       {/* Patient Tabs - 3 tabs now */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="w-full justify-start border-b border-border bg-transparent p-0">
-          <TabsTrigger
-            value="information"
-            className="rounded-none border-b-2 border-transparent px-4 pb-3 pt-2 data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            Etat civil & contact
-          </TabsTrigger>
-          <TabsTrigger
-            value="medical-history"
-            className="rounded-none border-b-2 border-transparent px-4 pb-3 pt-2 data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
+        <TabsList variant="ligne">
+          <TabsTrigger value="information">Etat civil & contact</TabsTrigger>
+          <TabsTrigger value="medical-history">
             Antécédents médicaux
           </TabsTrigger>
-          <TabsTrigger
-            value="exams"
-            className="rounded-none border-b-2 border-transparent px-4 pb-3 pt-2 data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            Examens réalisés
-          </TabsTrigger>
+          <TabsTrigger value="exams">Examens réalisés</TabsTrigger>
         </TabsList>
 
         {/* Information Tab */}

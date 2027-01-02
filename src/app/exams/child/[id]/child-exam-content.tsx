@@ -220,6 +220,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
       <SidebarInset>
         <Header
           title="Examen Enfant"
+          soleil
           patientName={`${patient.lastName}, ${patient.firstName}`}
           actions={
             <ActionsSignalementExamen

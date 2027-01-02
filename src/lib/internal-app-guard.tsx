@@ -8,9 +8,10 @@ import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import {
   ROLES,
+  accueilDuRole,
   canAccessInternalApp,
+  droitManquant,
   isAdminAreaPath,
-  isPathBlockedForRole,
 } from '@/lib/authorization';
 
 function isPublicPath(pathname: string): boolean {
@@ -60,22 +61,24 @@ export function InternalAppGuard({ children }: InternalAppGuardProps) {
     : null;
 
   // Un ADMIN sur une route d'administration est légitime : on le laisse passer
-  // et on le renvoie vers SON tableau de bord ailleurs, plutôt que vers
+  // et on le renvoie vers SON accueil ailleurs, plutôt que vers
   // /unauthorized qui lui affirmait ne pas avoir le rôle Administrateur.
-  const estAdmin = user?.role === ROLES.ADMIN;
+  const role = user?.role;
+  const estAdmin = role === ROLES.ADMIN;
+  const droit = droitManquant(role, pathname);
   const hasAccess =
-    (canAccessInternalApp(user) &&
-      !isPathBlockedForRole(user?.role, pathname)) ||
+    (canAccessInternalApp(user) && !droit) ||
     (estAdmin && isAdminAreaPath(pathname));
+  const renvoi = estAdmin
+    ? accueilDuRole(role).href
+    : paths.unauthorized.getHref(droit);
 
   useEffect(() => {
     if (isPublic || isLoading || !isAuthenticated) return;
     if (!hasAccess) {
-      router.replace(
-        estAdmin ? '/administration' : paths.unauthorized.getHref(),
-      );
+      router.replace(renvoi);
     }
-  }, [isPublic, isLoading, isAuthenticated, hasAccess, estAdmin, router]);
+  }, [isPublic, isLoading, isAuthenticated, hasAccess, renvoi, router]);
 
   // Radix UI Dialog leaves pointer-events:none on body when unmounted during navigation.
   // Clean up on every route change.
@@ -118,7 +121,7 @@ export function InternalAppGuard({ children }: InternalAppGuardProps) {
         <div className="text-center">
           <Spinner size="lg" className="justify-self-center" />
           <p className="mt-4 text-sm text-muted-foreground">
-            Vérification des permissions...
+            Vérification de vos droits…
           </p>
         </div>
       </div>

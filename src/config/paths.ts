@@ -331,7 +331,11 @@ export const paths = {
 
   // Unauthorized page
   unauthorized: {
-    getHref: () => '/unauthorized',
+    /** `droit` : code du droit qui manque, nommé par la page de refus. */
+    getHref: (droit?: string) =>
+      droit
+        ? `/unauthorized?droit=${encodeURIComponent(droit)}`
+        : '/unauthorized',
   },
 
   // Maintenance page

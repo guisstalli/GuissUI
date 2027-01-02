@@ -1,20 +1,20 @@
 'use client';
 
-import { Info, CircleAlert, CircleX, CircleCheck } from 'lucide-react';
+import { Check, CircleAlert, Info, X } from 'lucide-react';
 
-const icons = {
-  info: <Info className="size-6 text-blue-500" aria-hidden="true" />,
-  success: <CircleCheck className="size-6 text-green-500" aria-hidden="true" />,
-  warning: (
-    <CircleAlert className="size-6 text-yellow-500" aria-hidden="true" />
-  ),
-  error: <CircleX className="size-6 text-red-500" aria-hidden="true" />,
+import { cn } from '@/lib/utils';
+
+const TYPES = {
+  info: { icone: Info, classe: 'bg-info-subtle text-info' },
+  success: { icone: Check, classe: 'bg-success-subtle text-success' },
+  warning: { icone: CircleAlert, classe: 'bg-warning-subtle text-warning' },
+  error: { icone: X, classe: 'bg-danger-subtle text-danger' },
 };
 
 export type NotificationProps = {
   notification: {
     id: string;
-    type: keyof typeof icons;
+    type: keyof typeof TYPES;
     title: string;
     message?: string;
   };
@@ -25,37 +25,43 @@ export const Notification = ({
   notification: { id, type, title, message },
   onDismiss,
 }: NotificationProps) => {
+  const { icone: Icone, classe } = TYPES[type];
+
   return (
-    <div className="flex w-full flex-col items-center space-y-4 sm:items-end">
-      <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-lg bg-white shadow-lg ring-1 ring-black/5">
-        <div
-          className="p-4"
-          role={type === 'error' || type === 'warning' ? 'alert' : 'status'}
-          aria-label={title}
-        >
-          <div className="flex items-start">
-            <div className="shrink-0">{icons[type]}</div>
-            <div className="ml-3 w-0 flex-1 pt-0.5">
-              <p className="text-sm font-medium text-gray-900">{title}</p>
-              {message ? (
-                <p className="mt-1 text-sm text-gray-500">{message}</p>
-              ) : null}
-            </div>
-            <div className="ml-4 flex shrink-0">
-              <button
-                type="button"
-                className="inline-flex rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"
-                onClick={() => {
-                  onDismiss(id);
-                }}
-              >
-                <span className="sr-only">Fermer</span>
-                <CircleX className="size-5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div
+      role={type === 'error' || type === 'warning' ? 'alert' : 'status'}
+      aria-label={title}
+      className="pointer-events-auto flex max-w-full items-center gap-2.5 rounded-xl border border-border bg-popover py-2.5 pl-3.5 pr-2 text-sm text-popover-foreground shadow-lg duration-200 animate-in fade-in slide-in-from-bottom-2 sm:max-w-md"
+    >
+      <span
+        className={cn(
+          'inline-flex size-6 shrink-0 items-center justify-center rounded-full',
+          classe,
+        )}
+      >
+        <Icone className="size-3.5" strokeWidth={3} aria-hidden="true" />
+      </span>
+      {/* Une ligne quand le texte est court ; il passe à la ligne sinon,
+          jamais coupé : une erreur doit se lire en entier. */}
+      <p className="min-w-0 break-words">
+        <span className="font-medium">{title}</span>
+        {message ? (
+          <>
+            {' '}
+            <span className="text-muted-foreground">{message}</span>
+          </>
+        ) : null}
+      </p>
+      <button
+        type="button"
+        className="cible cible-icone inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+        onClick={() => {
+          onDismiss(id);
+        }}
+      >
+        <span className="sr-only">Fermer</span>
+        <X className="size-4" aria-hidden="true" />
+      </button>
     </div>
   );
 };

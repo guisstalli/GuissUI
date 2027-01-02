@@ -51,21 +51,63 @@ describe('jetons de la charte v13', () => {
     ).toBeGreaterThanOrEqual(4.5);
   });
 
+  test('le contour des champs se voit sur une carte (3:1)', () => {
+    expect(clair['input']).toBe('var(--border-field)');
+    expect(
+      contraste(clair['border-field'], clair['card']),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
   test('plus aucun jeton Registre', () => {
     for (const nom of ['papier', 'encre', 'vert-dossier', 'vert-nuit']) {
       expect(clair[nom]).toBeUndefined();
     }
   });
 
-  test.each(['success', 'warning', 'danger', 'info'])(
-    'le thème sombre définit --%s',
-    (nom) => {
-      expect(jetons(bloc('.dark:not(.soleil)'))[nom]).toBeDefined();
-    },
-  );
+  test('les états ont les valeurs foncées de la maquette', () => {
+    expect(clair['success']).toBe('#15803d');
+    expect(clair['warning']).toBe('#92400e');
+    expect(clair['danger']).toBe('#b91c1c');
+    expect(clair['info']).toBe('#0369a1');
+  });
+
+  describe.each([
+    ['clair', ':root'],
+    ['sombre', '.dark:not(.soleil)'],
+  ])('thème %s', (_, selecteur) => {
+    const theme = jetons(bloc(selecteur));
+
+    test.each([
+      'success',
+      'warning',
+      'danger',
+      'info',
+      'adulte',
+      'enfant',
+      'conducteur',
+    ])('%s a 4,5:1 sur son fond pâle et sur une carte', (nom) => {
+      expect(
+        contraste(theme[nom], theme[`${nom}-subtle`]),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(contraste(theme[nom], theme['card'])).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
+  test('chaque type d examen garde sa couleur de graphique', () => {
+    expect(clair['serie-adulte']).toBe('#3b82f6');
+    expect(clair['serie-enfant']).toBe('#10b981');
+    expect(clair['serie-conducteur']).toBe('#8b5cf6');
+  });
 });
 
 describe('thème sombre en charte v13', () => {
+  test('le contour des champs se voit sur une carte (3:1)', () => {
+    const sombre = jetons(bloc('.dark:not(.soleil)'));
+    expect(
+      contraste(sombre['border-field'], sombre['card']),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
   test('un seul bloc sombre : aucun jeton oklch hérité ne vient écraser la charte', () => {
     expect(css.match(/\n\.dark:not\(\.soleil\) \{/g)).toHaveLength(1);
     expect(css).not.toContain('ADMIN DESIGN TOKENS - DARK MODE');
@@ -83,6 +125,19 @@ describe('mode plein soleil en charte v13', () => {
   test('fond blanc, texte noir', () => {
     expect(soleil['background']).toBe('#ffffff');
     expect(soleil['foreground']).toBe('#000000');
+  });
+
+  test('gris, filets et bouton de la maquette', () => {
+    expect(soleil['muted-foreground']).toBe('#1e293b');
+    expect(soleil['border']).toBe('#64748b');
+    expect(soleil['border-field']).toBe('#0f172a');
+    expect(soleil['primary']).toBe('#075985');
+  });
+
+  test('agrandit les boutons, pas les cases, interrupteurs et boutons radio', () => {
+    expect(css).toContain(
+      "button:not([role='checkbox'], [role='switch'], [data-slot='radio-group-item'])",
+    );
   });
 
   test('le bouton primaire a 4,5:1 (texte blanc sur fond)', () => {
@@ -112,5 +167,23 @@ describe('mode plein soleil en charte v13', () => {
       'utf8',
     );
     expect(config).toContain('.dark:not(.soleil)');
+  });
+});
+
+describe('adaptation à l’appareil', () => {
+  test('au doigt, les cibles passent à 44 px sans activer le plein soleil', () => {
+    const debut = css.indexOf('@media (pointer: coarse)');
+    expect(debut).toBeGreaterThan(-1);
+    const regle = css.slice(debut, css.indexOf('\n  }\n', debut));
+    expect(regle).toContain('.cible,');
+    expect(regle).toContain('min-height: 44px');
+  });
+
+  test('moins de mouvement : animations et transitions CSS coupées partout', () => {
+    const debut = css.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(debut).toBeGreaterThan(-1);
+    const regle = css.slice(debut, css.indexOf('\n}\n', debut));
+    expect(regle).toContain('animation-duration: 1ms !important');
+    expect(regle).toContain('transition-duration: 1ms !important');
   });
 });

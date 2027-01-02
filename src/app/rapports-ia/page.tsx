@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
 import { Button } from '@/components/ui/button';
 import { Can } from '@/components/ui/can';
@@ -57,7 +58,11 @@ export default function RapportsIaPage() {
     router.push(paths.aiReports.detail.getHref(reportId));
 
   return (
-    <Can permission="ai-reports:view">
+    <PageGardee
+      titre="Rapports IA"
+      droit="ai.reports.view"
+      permission="ai-reports:view"
+    >
       <Shell title="Rapports IA">
         <div className="space-y-4">
           <p className="max-w-3xl text-sm text-muted-foreground">
@@ -170,6 +175,6 @@ export default function RapportsIaPage() {
           onGenerated={openDetail}
         />
       </Shell>
-    </Can>
+    </PageGardee>
   );
 }

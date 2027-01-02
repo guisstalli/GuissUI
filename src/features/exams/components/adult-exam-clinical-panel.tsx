@@ -66,38 +66,26 @@ export function AdultExamClinicalPanel({
         value={clinicalSubsection}
         onValueChange={(v) => setClinicalSubsection(v as ClinicalSubsection)}
       >
-        <TabsList className="w-full justify-start rounded-none border-b bg-transparent p-0">
-          <TabsTrigger
-            value="plaintes"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"
-          >
+        <TabsList variant="ligne" className="px-6">
+          <TabsTrigger value="plaintes">
             Plaintes
             {sectionStatus.clinical.plaintes && (
               <Check className="ml-1 size-3 text-primary" />
             )}
           </TabsTrigger>
-          <TabsTrigger
-            value="biomicroscopy"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"
-          >
+          <TabsTrigger value="biomicroscopy">
             Biomicroscopie
             {sectionStatus.clinical.biomicroscopy && (
               <Check className="ml-1 size-3 text-primary" />
             )}
           </TabsTrigger>
-          <TabsTrigger
-            value="perimetry"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"
-          >
+          <TabsTrigger value="perimetry">
             Examens complementaires
             {sectionStatus.clinical.perimetry && (
               <Check className="ml-1 size-3 text-primary" />
             )}
           </TabsTrigger>
-          <TabsTrigger
-            value="attachments"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"
-          >
+          <TabsTrigger value="attachments">
             <Paperclip className="mr-1 size-3" />
             Fichiers joints
             {sectionStatus.clinical.attachments && (
