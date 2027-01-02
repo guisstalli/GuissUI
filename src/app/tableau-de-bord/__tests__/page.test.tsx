@@ -279,7 +279,9 @@ test('écran d’arbitrage fermé par le serveur : pas de tuile, pas de panne', 
 
   await lien(/À orienter/);
   await waitFor(() =>
-    expect(screen.queryByLabelText('Chargement du chiffre')).toBeNull(),
+    expect(
+      screen.queryByLabelText('Chargement du chiffre'),
+    ).not.toBeInTheDocument(),
   );
   expect(screen.queryByText('Valeurs à arbitrer')).not.toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
