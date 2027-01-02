@@ -1,7 +1,7 @@
 'use client';
 
 import { MessageSquare } from 'lucide-react';
-import { useState, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Bandeau } from '@/components/ui/bandeau/bandeau';
@@ -16,8 +16,6 @@ import {
   type AllowedSender,
   type ChannelMessage,
 } from '../types';
-
-const PAR_PAGE = 50;
 
 type Etat = [
   libelle: string,
@@ -66,8 +64,15 @@ export function Messages({
   liaisons: AllowedSender[];
   nomDe: (liaison: AllowedSender) => string;
 }) {
-  const [limite, setLimite] = useState(PAR_PAGE);
-  const { data, isPending, isError, isFetching, refetch } = useMessages(limite);
+  const {
+    data,
+    isPending,
+    isError,
+    isFetching,
+    refetch,
+    hasNextPage,
+    fetchNextPage,
+  } = useMessages();
 
   if (isPending) return <Skeleton className="h-48" />;
 
@@ -77,7 +82,7 @@ export function Messages({
     );
     return liaison ? nomDe(liaison) : peer;
   };
-  const messages = data?.results ?? [];
+  const messages = data ?? [];
 
   return (
     <>
@@ -138,13 +143,13 @@ export function Messages({
           })}
         </ListeLignes>
       )}
-      {data && data.count > messages.length && messages.length > 0 && (
+      {hasNextPage && (
         <div className="mt-3 text-center">
           <Button
             variant="outline"
             size="sm"
             disabled={isFetching}
-            onClick={() => setLimite((n) => n + PAR_PAGE)}
+            onClick={() => fetchNextPage()}
           >
             Afficher plus
           </Button>

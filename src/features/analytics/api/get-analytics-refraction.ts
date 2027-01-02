@@ -21,7 +21,7 @@ export const getAnalyticsRefraction = (
   const normalizedFilters = normalizeAnalyticsFilters(filters);
   const endpoint = buildRefractionUrl(normalizedFilters);
 
-  return api.get<AnalyticsRefraction>(endpoint);
+  return api.get<AnalyticsRefraction>(endpoint, { silentErrors: true });
 };
 
 export const getAnalyticsRefractionQueryOptions = (

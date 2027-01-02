@@ -265,9 +265,6 @@ export const PERMISSIONS = {
 
   // L'endpoint DELETE ne supprime pas : il désactive. Le libellé le dit.
   'sites:delete': 'Désactiver un site',
-  // Irréversible, et le backend la réserve à IsAnyAdmin (ADMIN/SUPERUSER).
-  // ADMIN n'accédant pas à l'application interne, seul SUPERUSER la voit ici.
-  'sites:hard-delete': 'Supprimer définitivement un site',
 
   // Conducteurs : lus et écrits avec les droits du patient. Reste pour les
   // écrans d'analyse et la page de renvoi /conducteurs/[id].
@@ -277,6 +274,8 @@ export const PERMISSIONS = {
   'billing:view': 'Voir la facturation',
 
   // Admin
+  // Miroir de la garde de rôle `access.supervision` : l'accueil lit la liste.
+  'users:view': 'Voir la liste des comptes',
   'admin:users': 'Gérer les utilisateurs',
   'admin:agent-channels':
     "Gérer les canaux de l'assistant IA (WhatsApp, email)",
@@ -291,6 +290,7 @@ export type Permission = keyof typeof PERMISSIONS;
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // ADMIN : rôle technique (comptes, paramètres, sites, supervision) — sans accès dossiers patients ni facturation (P6)
   ADMIN: [
+    'users:view',
     'admin:users',
     'admin:agent-channels',
     'appointments:view',
@@ -301,7 +301,6 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sites:create',
     'sites:edit',
     'sites:delete',
-    'sites:hard-delete',
   ],
 
   // SUPERUSER : toutes les permissions sans restriction (pour tests)
@@ -352,12 +351,16 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sites:create',
     'sites:edit',
     'sites:delete',
-    'sites:hard-delete',
+    'users:view',
     'admin:users',
     'admin:agent-channels',
+    'ai-reports:view',
+    'ai-reports:generate',
+    'ai-reports:approve',
+    'ai-reports:deliver',
   ],
 
-  // STAFF : accueil (patients, RDV, facturation, événements) — ouvre un examen sans le remplir, pas de gestion de comptes
+  // STAFF : accueil (patients, RDV, facturation, événements) — ouvre un examen sans le remplir, lit la liste des comptes sans la gérer
   // (analytics volontairement exclu — réservé à DOCTEUR / SUPERUSER)
   STAFF: [
     'patients:view',
@@ -390,6 +393,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'billing:view',
     'sites:view',
     'settings:view',
+    'users:view',
     // L'assistant seulement : les rapports sont au médecin (P16).
     'ai-reports:generate',
   ],

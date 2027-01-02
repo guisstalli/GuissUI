@@ -15,22 +15,30 @@ type PaginatedPrestations = {
 
 // L'endpoint est PAGINÉ : on déplie `.results` pour exposer un tableau plat
 // (sinon `.length`/`.map` opèrent sur l'enveloppe → « undefined »).
-const getPrestations = async (): Promise<Prestation[]> => {
+const getPrestations = async (actives: boolean): Promise<Prestation[]> => {
   const res = await fetchAllPages<Prestation>(
     ({ limit, offset }) =>
       api.get<PaginatedPrestations>('/billing/prestations/', {
-        params: { limit, offset },
+        params: { limit, offset, active_only: actives || undefined },
       }),
     200,
   );
   return res.results;
 };
 
-export const getPrestationsQueryOptions = () =>
+interface PrestationsOptions {
+  /** Seulement celles proposées sur les nouvelles factures. */
+  actives?: boolean;
+}
+
+export const getPrestationsQueryOptions = ({
+  actives = false,
+}: PrestationsOptions = {}) =>
   queryOptions({
-    queryKey: ['prestations'],
-    queryFn: getPrestations,
+    queryKey: ['prestations', { actives }],
+    queryFn: () => getPrestations(actives),
     staleTime: 5 * 60 * 1000, // 5 minutes — catalogue changes rarely
   });
 
-export const usePrestations = () => useQuery(getPrestationsQueryOptions());
+export const usePrestations = (options?: PrestationsOptions) =>
+  useQuery(getPrestationsQueryOptions(options));

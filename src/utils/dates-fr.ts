@@ -57,6 +57,12 @@ export function jourCourt(iso: string): { nom: string; numero: string } {
   };
 }
 
+/** « oct. », pour la pastille d'une date. */
+export function moisCourt(iso: string): string {
+  const date = lireDate(iso);
+  return date ? ecrire(date, { month: 'short' }) : '';
+}
+
 export function nomDuJour(iso: string): string {
   const date = lireDate(iso);
   return date ? ecrire(date, { weekday: 'long' }) : '';

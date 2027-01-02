@@ -7,8 +7,12 @@ import { AppShell as Shell } from '@/app/_shell';
 import { Can, type CanProps } from '@/components/ui/can/can';
 import {
   EtatAccesRefuse,
+  EtatErreurDroits,
   EtatVerificationDroits,
 } from '@/components/ui/can/etats-droits';
+import { useUser } from '@/lib/auth';
+import { useMyCapabilities } from '@/lib/capabilities';
+import { isCapabilityBacked } from '@/lib/permission-capability-map';
 
 interface PageGardeeProps extends Pick<CanProps, 'permission' | 'capability'> {
   /** Titre de la page, gardé pendant la vérification et en cas de refus. */
@@ -20,7 +24,8 @@ interface PageGardeeProps extends Pick<CanProps, 'permission' | 'capability'> {
 
 /**
  * Page entière sous un droit : au lieu d'une page blanche, dit que le droit se
- * vérifie ou lequel manque. `children` porte son propre cadre.
+ * vérifie, lequel manque, ou que le serveur n'a pas pu répondre. `children`
+ * porte son propre cadre.
  */
 export function PageGardee({
   titre,
@@ -28,6 +33,15 @@ export function PageGardee({
   children,
   ...garde
 }: PageGardeeProps) {
+  const { user } = useUser();
+  const { data, errorUpdateCount, refetch } = useMyCapabilities({
+    enabled: !!user,
+  });
+  const leServeurDecide =
+    garde.capability !== undefined ||
+    (garde.permission !== undefined && isCapabilityBacked(garde.permission));
+  const panne = leServeurDecide && !data && errorUpdateCount > 0;
+
   return (
     <Can
       {...garde}
@@ -38,7 +52,11 @@ export function PageGardee({
       }
       fallback={
         <Shell title={titre}>
-          <EtatAccesRefuse droit={droit} />
+          {panne ? (
+            <EtatErreurDroits onReessayer={refetch} />
+          ) : (
+            <EtatAccesRefuse droit={droit} />
+          )}
         </Shell>
       }
     >

@@ -127,10 +127,10 @@ export const RdvConfigSchema = z.object({
   heure_fin: z.string(),
   capacite_par_slot: z.number(),
   buffer_avance_heures: z.number(),
-  reschedule_limit: z.number().optional(),
-  reschedule_token_ttl_minutes: z.number().optional(),
-  buffer_inter_slots: z.number().optional(),
-  max_rdv_par_jour: z.number().optional(),
+  reschedule_limit: z.number(),
+  reschedule_token_ttl_minutes: z.number(),
+  buffer_inter_slots: z.number(),
+  max_rdv_par_jour: z.number(),
   lundi: z.boolean(),
   mardi: z.boolean(),
   mercredi: z.boolean(),
@@ -149,15 +149,3 @@ export const JourFermeSchema = z.object({
 });
 
 export type JourFerme = z.infer<typeof JourFermeSchema>;
-
-// Réponse de GET /rendez-vous/statistiques/ : un compteur par statut. Aligné
-// sur RdvStatutSchema et sur l'usage dans la page gestion (statsData.en_attente…).
-export const RdvStatsSchema = z.object({
-  en_attente: z.number(),
-  confirme: z.number(),
-  present: z.number(),
-  absent: z.number(),
-  annule: z.number(),
-});
-
-export type RdvStats = z.infer<typeof RdvStatsSchema>;

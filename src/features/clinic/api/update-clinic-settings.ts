@@ -9,8 +9,7 @@ const updateClinicSettings = (data: FormData): Promise<ClinicSettings> =>
 
 export const useUpdateClinicSettings = ({
   onSuccess,
-  onError,
-}: { onSuccess?: () => void; onError?: () => void } = {}) => {
+}: { onSuccess?: () => void } = {}) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: updateClinicSettings,
@@ -18,6 +17,5 @@ export const useUpdateClinicSettings = ({
       qc.invalidateQueries({ queryKey: ['clinic', 'settings'] });
       onSuccess?.();
     },
-    onError,
   });
 };

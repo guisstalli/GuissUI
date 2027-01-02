@@ -229,6 +229,35 @@ describe.each(['DOCTEUR', 'SUPERUSER'])('%s', (role) => {
     );
   });
 
+  test('lecture limitée : le dit, sans prétendre compter les anciens', async () => {
+    servir(role);
+    server.use(
+      http.get(`${env.API_URL}/analytics/a-relire/`, ({ request }) =>
+        HttpResponse.json({
+          ...page(
+            new URL(request.url).searchParams.get('offset') === '0'
+              ? [examen({ date: plusJours(aujourdhui(), -12) })]
+              : [],
+          ),
+          count: 2300,
+        }),
+      ),
+    );
+    afficher();
+
+    expect(await lien(/à lire et conclure/)).toHaveTextContent(
+      '2300 examens à lire et conclure · au moins 1 depuis plus de 7 jours',
+    );
+    expect(
+      screen.getByText(
+        /1 examen lu sur 2300 : de plus anciens peuvent manquer/,
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/du plus ancien au plus récent/),
+    ).not.toBeInTheDocument();
+  });
+
   test('voit les quatre listes de la marge, drapeaux rouges compris', async () => {
     servir(role);
     afficher();
@@ -363,7 +392,7 @@ describe('Accueil (STAFF)', () => {
     afficher();
 
     expect(await lien(/À payer/)).toHaveTextContent(
-      /3 factures À payer 45.000 F CFA · dont 3 émises aujourd'hui/,
+      /3 factures À payer 45.000 F CFA · dont 3 créées aujourd'hui/,
     );
     expect(await lien(/Nouveaux patients/)).toHaveTextContent('38');
     expect(await lien(/Examens aujourd'hui/)).toHaveTextContent(

@@ -94,10 +94,12 @@ const nextConfig = {
       ...[
         ['/conducteurs', '/patients?type=conducteur'],
         ['/conducteurs/corbeille', '/patients/corbeille'],
+        ['/conducteurs/analytics', '/analytics?onglet=conducteurs'],
         ['/conducteurs/examens', '/exams?type=conducteur'],
         ['/exams/adult', '/exams?type=adulte'],
         ['/exams/child', '/exams?type=enfant'],
         ['/exams/incomplete', '/exams?etat=cours'],
+        ['/facturation/:id(\\d+)', '/facturation'],
       ].map(([source, destination]) => ({
         source,
         destination,

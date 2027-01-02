@@ -1,11 +1,12 @@
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { env } from '@/config/env';
+import { useMyCapabilities } from '@/lib/capabilities';
 import { server } from '@/testing/mocks/server';
 import { QueryWrapper } from '@/testing/query-wrapper';
-import { rtlRender } from '@/testing/test-utils';
+import { rtlRender, userEvent } from '@/testing/test-utils';
 
 import { PageGardee } from '../_page-gardee';
 
@@ -30,15 +31,16 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 const CAPACITES = `${env.API_URL}/users/me/capabilities/`;
-const afficher = () =>
+const afficher = (
+  garde: Partial<Parameters<typeof PageGardee>[0]> = {
+    permission: 'ai-reports:view',
+  },
+  contenu: React.ReactNode = <p>Contenu</p>,
+) =>
   rtlRender(
     <QueryWrapper>
-      <PageGardee
-        titre="Rapports IA"
-        droit="ai.reports.view"
-        permission="ai-reports:view"
-      >
-        <p>Contenu</p>
+      <PageGardee titre="Rapports IA" droit="ai.reports.view" {...garde}>
+        {contenu}
       </PageGardee>
     </QueryWrapper>,
   );
@@ -80,4 +82,67 @@ test('droit accordé : la page seule', async () => {
   afficher();
   expect(await screen.findByText('Contenu')).toBeInTheDocument();
   expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+});
+
+describe('panne des droits', () => {
+  const panne = () => new HttpResponse(null, { status: 500 });
+
+  test.each([
+    ['une capacité seule', { capability: 'billing.view' }],
+    [
+      'une permission que le serveur arbitre',
+      { permission: 'ai-reports:view' },
+    ],
+  ] as const)(
+    '%s : une panne, pas un refus, et on réessaie',
+    async (_, garde) => {
+      server.use(
+        http.get(CAPACITES, panne, { once: true }),
+        http.get(CAPACITES, () =>
+          HttpResponse.json({
+            capabilities: ['ai.reports.view', 'billing.view'],
+            is_superuser: false,
+          }),
+        ),
+      );
+      afficher(garde);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /Impossible de vérifier vos droits.*Ce n'est pas un refus/,
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Rapports IA' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/pas accès/)).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+      expect(await screen.findByText('Contenu')).toBeInTheDocument();
+    },
+  );
+
+  test('le rôle suffit : la page reste ouverte, sans redemander en boucle', async () => {
+    let demandes = 0;
+    server.use(
+      http.get(CAPACITES, () => {
+        demandes += 1;
+        return panne();
+      }),
+    );
+    function Menu() {
+      useMyCapabilities();
+      return <p>Contenu</p>;
+    }
+    afficher({ permission: 'patients:view' }, <Menu />);
+    expect(await screen.findByText('Contenu')).toBeInTheDocument();
+    await new Promise((fin) => setTimeout(fin, 300));
+    expect(screen.getByText('Contenu')).toBeInTheDocument();
+    expect(demandes).toBeLessThan(3);
+  });
+
+  test('un droit que seul le rôle décide reste un refus', async () => {
+    server.use(http.get(CAPACITES, panne));
+    afficher({ permission: 'quality:view' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Vous n'avez pas accès à cette page",
+    );
+  });
 });

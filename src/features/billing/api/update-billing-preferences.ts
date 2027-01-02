@@ -17,8 +17,7 @@ const updateBillingPreferences = (
 
 export const useUpdateBillingPreferences = ({
   onSuccess,
-  onError,
-}: { onSuccess?: () => void; onError?: () => void } = {}) => {
+}: { onSuccess?: () => void } = {}) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: updateBillingPreferences,
@@ -26,6 +25,5 @@ export const useUpdateBillingPreferences = ({
       qc.invalidateQueries({ queryKey: ['billing-preferences'] });
       onSuccess?.();
     },
-    onError,
   });
 };

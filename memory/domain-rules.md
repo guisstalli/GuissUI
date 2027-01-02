@@ -10,6 +10,8 @@ phone_number: z.string().min(8, 'Numéro invalide').optional().or(z.literal(''))
 
 Ne jamais mettre `required` sur le label "Téléphone" dans les formulaires conducteur.
 
+Une exception : la création d'un compte du **personnel** (`CreateUserSchema`) exige le téléphone, comme la maquette v15.
+
 ## DriverExperience — gérer `null`
 
 Le backend retourne `200 + null` si aucune expérience n'existe encore.
@@ -87,4 +89,26 @@ Après une écriture sur un examen, invalider `['exams']` et `['patient-exams']`
 
 ## Refus et panne — ne pas les confondre
 
-Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas.
+Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas. `PageGardee` et `CapabilityGate` font déjà cette différence.
+
+Un écran permis au rôle peut aussi répondre 403 : c'est `EtatFerme`, pas une erreur ni un droit qui manque.
+
+## Comptes — un droit ne s'élargit jamais d'un seul geste
+
+Réactiver un compte, changer un rôle, donner l'accès à une autre application ou ajouter un droit à un groupe passe toujours par une question qui dit ce qui change. Le rang (`src/lib/comptes.ts`) est un miroir de l'API, pour ne pas proposer un geste inutile ; seule l'API décide.
+
+## Analytiques et qualité — ce qu'un chiffre doit dire
+
+L'effectif est toujours affiché. Sous `min_display_n` (réglage clinique, 10 par défaut), écrire « < 10 » et taire la part. Un calcul sur une partie des examens le dit sur la carte.
+
+L'acuité se demande par examen (`unite=examen`), jamais par œil. Couleurs fixes : adulte, enfant, conducteur (`COULEUR_SERIE`).
+
+Qualité et arbitrages n'écrivent jamais le nom du patient. Seule la décision `remplacee` modifie le dossier, et le serveur refuse d'y revenir (409).
+
+## Facture d'un rendez-vous — un seul brouillon
+
+Confirmer un rendez-vous crée dans l'API un brouillon de facture vide. Le compléter par `PATCH /billing/factures/{id}/` (`useEnregistrerFacture`), jamais par un second `POST`. Si le paiement échoue après la création, reprendre à l'encaissement.
+
+## Menu qui ouvre une fenêtre — `modal={false}`
+
+`<DropdownMenu modal={false}>` quand un de ses choix ouvre un `Dialog` : sinon les deux se disputent le focus sans fin et la page se bloque.

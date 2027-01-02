@@ -1,3 +1,16 @@
+/** Ajoute les paramètres renseignés à l'adresse. */
+function avecParametres(
+  adresse: string,
+  parametres: Record<string, string | number | undefined>,
+): string {
+  const recherche = new URLSearchParams();
+  for (const [cle, valeur] of Object.entries(parametres)) {
+    if (valeur !== undefined) recherche.set(cle, String(valeur));
+  }
+  const suite = recherche.toString();
+  return suite ? `${adresse}?${suite}` : adresse;
+}
+
 export const paths = {
   // Authentication
   auth: {
@@ -52,13 +65,10 @@ export const paths = {
     },
   },
 
-  // Conducteurs : ils vivent dans Patients. Reste leur analytique.
+  // Conducteurs : ils vivent dans Patients, leurs chiffres dans Analytiques.
   drivers: {
     list: {
       getHref: () => '/patients?type=conducteur',
-    },
-    analytics: {
-      getHref: () => '/conducteurs/analytics',
     },
   },
 
@@ -150,10 +160,9 @@ export const paths = {
   // Billing (Facturation)
   billing: {
     list: {
-      getHref: () => '/facturation',
-    },
-    detail: {
-      getHref: (id: number | string) => `/facturation/${id}`,
+      /** `rdv` ouvre la facture de ce rendez-vous. */
+      getHref: ({ rdv }: { rdv?: number } = {}) =>
+        avecParametres('/facturation', { rdv }),
     },
   },
 
@@ -183,6 +192,13 @@ export const paths = {
     users: {
       getHref: () => '/admin/utilisateurs',
     },
+    /** Procédure de départ, avec le compte déjà choisi si on le donne. */
+    depart: {
+      getHref: (compte?: number | string) =>
+        compte
+          ? `/admin/utilisateurs/depart?compte=${compte}`
+          : '/admin/utilisateurs/depart',
+    },
   },
 
   // Administration (capacités serveur : tableau de bord, sécurité, permissions)
@@ -208,7 +224,11 @@ export const paths = {
       getHref: () => '/administration/journal-lectures',
     },
     permissions: {
-      getHref: () => '/administration/permissions',
+      /** Avec un compte : l'onglet Personnes, ouvert sur lui. */
+      getHref: (compte?: number | string) =>
+        compte
+          ? `/administration/permissions?onglet=personnes&compte=${compte}`
+          : '/administration/permissions',
     },
     aiInsights: {
       getHref: () => '/administration/propositions-ia',
@@ -294,7 +314,14 @@ export const paths = {
         `/public/rendez-vous/replanifier/confirmer/${token}`,
     },
     staff: {
-      agenda: { getHref: () => '/gestion/rendez-vous' },
+      agenda: {
+        getHref: ({
+          jour,
+          vue,
+          etat,
+        }: { jour?: string; vue?: 'semaine'; etat?: string } = {}) =>
+          avecParametres('/gestion/rendez-vous', { vue, jour, etat }),
+      },
       config: { getHref: () => '/gestion/rendez-vous/config' },
     },
   },
@@ -314,7 +341,8 @@ export const paths = {
 
   // Paramètres applicatifs
   parametres: {
-    getHref: () => '/parametres',
+    getHref: ({ tab }: { tab?: string } = {}) =>
+      avecParametres('/parametres', { tab }),
   },
 
   // Configuration prestations

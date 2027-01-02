@@ -1,16 +1,10 @@
-'use client';
+import { motDePasseActif } from '@/config/keycloak-serveur';
 
-import { AppShell as Shell } from '@/app/_shell';
-import { AdminDashboard } from '@/features/administration/components/admin-dashboard';
-import { CapabilityGate } from '@/features/administration/components/capability-gate';
-import { CAPABILITY } from '@/lib/capabilities';
+import { VueEnsemble } from './vue/vue-ensemble';
 
-export default function AdministrationDashboardPage() {
-  return (
-    <Shell title="Administration">
-      <CapabilityGate capability={CAPABILITY.ANALYTICS_ADMIN}>
-        <AdminDashboard />
-      </CapabilityGate>
-    </Shell>
-  );
+// Le mode de connexion se lit à l'exécution (voir `auth/login/page.tsx`).
+export const dynamic = 'force-dynamic';
+
+export default function AdministrationPage() {
+  return <VueEnsemble compteLesEchecs={motDePasseActif} />;
 }

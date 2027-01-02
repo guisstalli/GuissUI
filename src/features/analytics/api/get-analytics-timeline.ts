@@ -21,7 +21,7 @@ export const getAnalyticsTimeline = (
   const normalizedFilters = normalizeAnalyticsFilters(filters);
   const endpoint = buildTimelineUrl(normalizedFilters);
 
-  return api.get<AnalyticsTimeline>(endpoint);
+  return api.get<AnalyticsTimeline>(endpoint, { silentErrors: true });
 };
 
 export const getAnalyticsTimelineQueryOptions = (filters: AnalyticsFilters) => {

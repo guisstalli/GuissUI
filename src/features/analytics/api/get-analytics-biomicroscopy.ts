@@ -18,6 +18,7 @@ export const getAnalyticsBiomicroscopy = (
 ): Promise<AnalyticsBiomicroscopy> => {
   return api.get<AnalyticsBiomicroscopy>(
     buildUrl(normalizeAnalyticsFilters(filters)),
+    { silentErrors: true },
   );
 };
 

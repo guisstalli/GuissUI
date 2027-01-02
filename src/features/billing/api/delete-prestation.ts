@@ -7,8 +7,7 @@ const deletePrestation = (id: number): Promise<void> =>
 
 export const useDeletePrestation = ({
   onSuccess,
-  onError,
-}: { onSuccess?: () => void; onError?: () => void } = {}) => {
+}: { onSuccess?: () => void } = {}) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: deletePrestation,
@@ -16,6 +15,5 @@ export const useDeletePrestation = ({
       qc.invalidateQueries({ queryKey: ['prestations'] });
       onSuccess?.();
     },
-    onError,
   });
 };

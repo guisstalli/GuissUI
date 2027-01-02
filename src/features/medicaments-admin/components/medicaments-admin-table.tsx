@@ -1,329 +1,219 @@
 'use client';
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { Pill, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { Badge } from '@/components/ui/badge';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog/dialog';
-import {
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Switch,
-} from '@/components/ui/form';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { Input } from '@/components/ui/input';
 import { useNotifications } from '@/components/ui/notifications';
+import { PiedPages } from '@/components/ui/pied-pages/pied-pages';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
+import {
+  TableBody,
+  TableCell,
+  TableElement as Table,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table/table';
+import { useDebounce } from '@/hooks/use-debounce';
 
 import { useMedicamentsAdmin } from '../api/get-medicaments-admin';
-import {
-  useDeleteMedicament,
-  useToggleMedicament,
-} from '../api/medicament-mutations';
-import {
-  FORME_LABELS,
-  type FormeGalenique,
-  type MedicamentAdmin,
-} from '../types/schemas';
+import { useActiverMedicament } from '../api/medicament-mutations';
+import type { MedicamentAdmin } from '../types/schemas';
 
 import { MedicamentEditDialog } from './medicament-edit-dialog';
 
-const FORMES: FormeGalenique[] = [
-  'COLLYRE',
-  'POMMADE',
-  'COMPRIMES',
-  'INJECTION',
-  'GEL',
-  'SOLUTION',
-  'AUTRE',
-];
+const PAR_PAGE = 20;
 
-const PAGE_SIZE = 20;
-
+/** Médicaments que la prescription propose, avec leur posologie habituelle. */
 export function MedicamentsAdminTable() {
-  const { addNotification } = useNotifications();
-
-  // Filters / pagination
-  const [search, setSearch] = useState('');
-  const [forme, setForme] = useState<FormeGalenique | 'ALL'>('ALL');
-  const [actifFilter, setActifFilter] = useState<'ALL' | 'true' | 'false'>(
-    'ALL',
+  const [recherche, setRecherche] = useState('');
+  const [page, setPage] = useState(1);
+  const [fenetre, setFenetre] = useState<'ajout' | MedicamentAdmin | null>(
+    null,
   );
-  const [offset, setOffset] = useState(0);
+  const cherche = useDebounce(recherche.trim());
 
-  // Edit dialog state
-  const [editOpen, setEditOpen] = useState(false);
-  const [editing, setEditing] = useState<MedicamentAdmin | null>(null);
-  const [toDelete, setToDelete] = useState<MedicamentAdmin | null>(null);
-
-  const params = {
-    q: search.trim() || undefined,
-    forme: forme === 'ALL' ? undefined : forme,
-    actif: actifFilter === 'ALL' ? undefined : actifFilter === 'true',
-    limit: PAGE_SIZE,
-    offset,
-  };
-  const { data, isLoading, isFetching } = useMedicamentsAdmin(params);
-
-  const total = data?.count ?? 0;
-  const results = data?.results ?? [];
-
-  const { mutate: toggleMut } = useToggleMedicament();
-  const { mutate: deleteMut, isPending: deleting } = useDeleteMedicament({
-    onSuccess: () => {
-      addNotification({ type: 'success', title: 'Médicament supprimé' });
-      setToDelete(null);
+  const { data, isPending, isError, isFetching, refetch } = useMedicamentsAdmin(
+    {
+      q: cherche || undefined,
+      limit: PAR_PAGE,
+      offset: (page - 1) * PAR_PAGE,
     },
-  });
-
-  const resetOffsetAnd =
-    <T,>(setter: (v: T) => void) =>
-    (v: T) => {
-      setter(v);
-      setOffset(0);
-    };
-
-  const canPrev = offset > 0;
-  const canNext = offset + PAGE_SIZE < total;
+  );
+  // Un médicament désactivé n'est plus proposé : il ne compte pas.
+  const proposes = useMedicamentsAdmin({ actif: true, limit: 1 }).data?.count;
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative max-w-xs flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="DCI, nom commercial, ATC…"
-              className="pl-8"
-              value={search}
-              onChange={(e) => resetOffsetAnd(setSearch)(e.target.value)}
-            />
-          </div>
-          <Select
-            value={forme}
-            onValueChange={(v) =>
-              resetOffsetAnd(setForme)(v as FormeGalenique | 'ALL')
-            }
-          >
-            <SelectTrigger className="w-44">
-              <SelectValue placeholder="Forme" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Toutes les formes</SelectItem>
-              {FORMES.map((f) => (
-                <SelectItem key={f} value={f}>
-                  {FORME_LABELS[f]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={actifFilter}
-            onValueChange={(v) =>
-              resetOffsetAnd(setActifFilter)(v as 'ALL' | 'true' | 'false')
-            }
-          >
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="Statut" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Tous</SelectItem>
-              <SelectItem value="true">Actifs</SelectItem>
-              <SelectItem value="false">Désactivés</SelectItem>
-            </SelectContent>
-          </Select>
+    <section
+      aria-labelledby="titre-medicaments"
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
+        <h2 id="titre-medicaments" className="text-base font-semibold">
+          Médicaments proposés à la prescription
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Dans la liste{' '}
+          <strong className="text-lg tabular-nums text-foreground">
+            {proposes ?? '—'}
+          </strong>
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="relative w-full sm:w-80">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label="Chercher un médicament"
+            placeholder="Chercher un médicament"
+            className="pl-8"
+            value={recherche}
+            onChange={(e) => {
+              setRecherche(e.target.value);
+              setPage(1);
+            }}
+          />
         </div>
         <Button
-          onClick={() => {
-            setEditing(null);
-            setEditOpen(true);
-          }}
-          className="gap-2"
+          icon={<Plus aria-hidden="true" />}
+          onClick={() => setFenetre('ajout')}
         >
-          <Plus className="size-4" />
-          Ajouter
+          Ajouter un médicament
         </Button>
       </div>
 
-      {/* Table */}
-      {isLoading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-12 rounded-md" />
+      {isPending ? (
+        <div role="status" className="space-y-2 p-4">
+          <span className="sr-only">Chargement des médicaments</span>
+          {[1, 2, 3].map((n) => (
+            <Skeleton key={n} className="h-11" />
           ))}
         </div>
-      ) : results.length === 0 ? (
-        <div className="rounded-md border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-          Aucun médicament — ajustez les filtres ou cliquez sur « Ajouter ».
-        </div>
-      ) : (
-        <div
-          className={cn(
-            'overflow-x-auto rounded-md border border-border bg-card',
-            isFetching && 'opacity-70',
-          )}
+      ) : isError ? (
+        <Bandeau
+          ton="anormal"
+          className="m-4"
+          action={
+            <Button variant="outline" onClick={() => void refetch()}>
+              Réessayer
+            </Button>
+          }
         >
-          <table className="w-full text-sm">
-            <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 text-left font-semibold">DCI</th>
-                <th className="px-3 py-2 text-left font-semibold">Forme</th>
-                <th className="px-3 py-2 text-left font-semibold">
-                  Nom commercial
-                </th>
-                <th className="px-3 py-2 text-left font-semibold">ATC</th>
-                <th className="px-3 py-2 text-left font-semibold">Dosage</th>
-                <th className="px-3 py-2 text-center font-semibold">Actif</th>
-                <th className="px-3 py-2 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {results.map((m) => (
-                <tr key={m.id} className="hover:bg-muted/40">
-                  <td className="px-3 py-2 font-medium text-foreground">
-                    {m.dci}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">
-                    {m.forme_galenique_label}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">
-                    {m.nom_commercial || '—'}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                    {m.atc_code || '—'}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">
-                    {m.dosage_defaut || '—'}
-                  </td>
-                  <td className="px-3 py-2 text-center">
-                    <Switch
-                      checked={m.actif}
-                      onCheckedChange={() => toggleMut(m.id)}
-                      aria-label={
-                        m.actif
-                          ? 'Désactiver le médicament'
-                          : 'Activer le médicament'
-                      }
-                    />
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setEditing(m);
-                          setEditOpen(true);
-                        }}
-                        aria-label="Modifier"
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setToDelete(m)}
-                        className="text-destructive hover:text-destructive"
-                        aria-label="Supprimer"
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          Les médicaments n&apos;ont pas pu être chargés.
+        </Bandeau>
+      ) : data.results.length === 0 ? (
+        <EtatVide icone={Pill}>
+          {cherche
+            ? 'Aucun médicament trouvé.'
+            : 'Aucun médicament dans la liste.'}
+        </EtatVide>
+      ) : (
+        <Table>
+          <caption className="sr-only">Médicaments</caption>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-4">Nom</TableHead>
+              <TableHead>Forme</TableHead>
+              <TableHead className="hidden sm:table-cell">
+                Posologie habituelle
+              </TableHead>
+              <TableHead className="pr-4 text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.results.map((medicament) => (
+              <Ligne
+                key={medicament.id}
+                medicament={medicament}
+                onModifier={() => setFenetre(medicament)}
+              />
+            ))}
+          </TableBody>
+        </Table>
       )}
-
-      {/* Pagination */}
-      {total > PAGE_SIZE && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} sur {total}
-          </span>
-          <div className="flex gap-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!canPrev}
-              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-            >
-              <ChevronLeft className="size-4" />
-              Précédent
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!canNext}
-              onClick={() => setOffset(offset + PAGE_SIZE)}
-            >
-              Suivant
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Edit dialog */}
-      <MedicamentEditDialog
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        medicament={editing}
+      <PiedPages
+        page={page}
+        pages={Math.ceil((data?.count ?? 0) / PAR_PAGE)}
+        enCours={isFetching}
+        onPrecedent={() => setPage((p) => p - 1)}
+        onSuivant={() => setPage((p) => p + 1)}
       />
 
-      {/* Delete confirm */}
-      <Dialog open={!!toDelete} onOpenChange={(v) => !v && setToDelete(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Supprimer ce médicament ?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            <strong>{toDelete?.dci}</strong> ({toDelete?.forme_galenique_label})
-            sera supprimé du référentiel. Les lignes de prescription existantes
-            conservent leur libellé texte mais perdent la référence FK.
-          </p>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setToDelete(null)}
-            >
-              Annuler
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => toDelete && deleteMut(toDelete.id)}
-            >
-              Supprimer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+      {fenetre && (
+        <MedicamentEditDialog
+          medicament={fenetre === 'ajout' ? undefined : fenetre}
+          onFermer={() => setFenetre(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+function Ligne({
+  medicament: { id, dci, nom_commercial, actif, ...medicament },
+  onModifier,
+}: {
+  medicament: MedicamentAdmin;
+  onModifier: () => void;
+}) {
+  const { addNotification } = useNotifications();
+  const basculer = useActiverMedicament({
+    onSuccess: (enregistre) =>
+      addNotification({
+        type: 'success',
+        title: enregistre.actif
+          ? `${enregistre.dci} : de nouveau proposé`
+          : `${enregistre.dci} : n'est plus proposé`,
+      }),
+  });
+  const posologie = medicament.posologie_defaut;
+  return (
+    <TableRow className="h-12">
+      <TableCell className="pl-4">
+        <span className="font-semibold">{dci}</span>{' '}
+        {!actif && <Badge variant="neutre">Désactivé</Badge>}
+        {nom_commercial && (
+          <span className="block text-xs text-muted-foreground">
+            {nom_commercial}
+          </span>
+        )}
+        {posologie && (
+          <span className="block text-xs text-muted-foreground sm:hidden">
+            {posologie}
+          </span>
+        )}
+      </TableCell>
+      <TableCell>
+        <Badge variant="info">{medicament.forme_galenique_label}</Badge>
+      </TableCell>
+      <TableCell className="hidden sm:table-cell">{posologie || '—'}</TableCell>
+      <TableCell className="pr-4">
+        <span className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="outline"
+            aria-label={`Modifier ${dci}`}
+            onClick={onModifier}
+          >
+            Modifier
+          </Button>
+          <Button
+            variant="outline"
+            aria-label={`${actif ? 'Désactiver' : 'Réactiver'} ${dci}`}
+            disabled={basculer.isPending}
+            onClick={() => basculer.mutate({ id, actif: !actif })}
+          >
+            {actif ? 'Désactiver' : 'Réactiver'}
+          </Button>
+        </span>
+      </TableCell>
+    </TableRow>
   );
 }

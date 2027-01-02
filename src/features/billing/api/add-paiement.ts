@@ -4,14 +4,18 @@ import { api } from '@/lib/api-client';
 
 import type { Paiement, PaiementCreate } from '../types/schemas';
 
-const addPaiement = ({
+import { rafraichirFactures } from './rafraichir-factures';
+
+export const addPaiement = ({
   factureId,
   data,
 }: {
   factureId: number;
   data: PaiementCreate;
 }): Promise<Paiement> =>
-  api.post(`/billing/factures/${factureId}/paiements/`, data);
+  api.post(`/billing/factures/${factureId}/paiements/`, data, {
+    silentErrors: true,
+  });
 
 export const useAddPaiement = ({
   mutationConfig,
@@ -21,12 +25,9 @@ export const useAddPaiement = ({
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: addPaiement,
-    onSuccess: (paiement, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['factures'] });
-      queryClient.invalidateQueries({
-        queryKey: ['factures', variables.factureId],
-      });
-      mutationConfig?.onSuccess?.(paiement);
-    },
+    onSuccess: (paiement) => mutationConfig?.onSuccess?.(paiement),
+    // Après un échec aussi : si la réponse s'est perdue, le paiement peut être
+    // enregistré, et le reste dû doit le montrer avant une seconde tentative.
+    onSettled: () => void rafraichirFactures(queryClient),
   });
 };

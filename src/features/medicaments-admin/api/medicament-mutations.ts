@@ -12,23 +12,9 @@ const updateMedicament = ({
   data,
 }: {
   id: number;
-  data: Partial<MedicamentInput>;
+  data: Partial<MedicamentInput> & { actif?: boolean };
 }): Promise<MedicamentAdmin> =>
   api.patch(`/depistage/medicaments/${id}/`, data);
-
-const deleteMedicament = (id: number): Promise<void> =>
-  api.delete(`/depistage/medicaments/${id}/`);
-
-const toggleMedicament = (id: number): Promise<MedicamentAdmin> =>
-  api.post(`/depistage/medicaments/${id}/toggle/`);
-
-const importFromRxnorm = (
-  data: Partial<MedicamentInput> & {
-    dci: string;
-    forme_galenique: MedicamentInput['forme_galenique'];
-  },
-): Promise<MedicamentAdmin> =>
-  api.post('/depistage/medicaments/import-rxnorm/', data);
 
 function useInvalidator() {
   const qc = useQueryClient();
@@ -57,34 +43,19 @@ export const useUpdateMedicament = (opts: { onSuccess?: () => void } = {}) => {
   });
 };
 
-export const useDeleteMedicament = (opts: { onSuccess?: () => void } = {}) => {
-  const invalidate = useInvalidator();
-  return useMutation({
-    mutationFn: deleteMedicament,
-    onSuccess: () => {
-      invalidate();
-      opts.onSuccess?.();
-    },
-  });
-};
-
-export const useToggleMedicament = () => {
-  const invalidate = useInvalidator();
-  return useMutation({
-    mutationFn: toggleMedicament,
-    onSuccess: () => invalidate(),
-  });
-};
-
-export const useImportMedicamentFromRxnorm = (
-  opts: { onSuccess?: (m: MedicamentAdmin) => void } = {},
+/**
+ * Propose ou retire un médicament. L'état voulu part tel quel : un second clic,
+ * ou une autre personne au même moment, ne peut pas le retourner.
+ */
+export const useActiverMedicament = (
+  opts: { onSuccess?: (medicament: MedicamentAdmin) => void } = {},
 ) => {
   const invalidate = useInvalidator();
   return useMutation({
-    mutationFn: importFromRxnorm,
-    onSuccess: (m) => {
-      invalidate();
-      opts.onSuccess?.(m);
-    },
+    mutationFn: ({ id, actif }: { id: number; actif: boolean }) =>
+      updateMedicament({ id, data: { actif } }),
+    onSuccess: (medicament) => opts.onSuccess?.(medicament),
+    // Rendue : le bouton attend la liste relue, qui dit l'état réel.
+    onSettled: invalidate,
   });
 };

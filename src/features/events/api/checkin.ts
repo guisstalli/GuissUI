@@ -2,27 +2,25 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-interface CheckinInput {
-  phone_number?: string;
-  numero_inscription?: string;
-}
+import type { Inscription } from '../types/inscription';
 
-export const useCheckin = (
+/** Pointe une personne arrivée, par son numéro d'inscription. */
+export const usePointer = (
   eventId: number,
-  {
-    onSuccess,
-    onError,
-  }: { onSuccess?: (data: unknown) => void; onError?: () => void } = {},
+  { onSuccess }: { onSuccess?: () => void } = {},
 ) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: CheckinInput) =>
-      api.post(`/events/${eventId}/checkin/`, data),
-    onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ['events', eventId, 'inscriptions'] });
-      qc.invalidateQueries({ queryKey: ['events', eventId, 'stats'] });
-      onSuccess?.(data);
-    },
-    onError,
+    mutationFn: ({ numero_inscription }: Inscription) =>
+      api.post(
+        `/events/${eventId}/checkin/`,
+        { numero_inscription },
+        // Le refus s'écrit dans la page, à côté de la liste.
+        { silentErrors: true },
+      ),
+    onSuccess: () => onSuccess?.(),
+    // Même après un refus : la personne a pu être pointée d'un autre poste.
+    onSettled: () =>
+      qc.invalidateQueries({ queryKey: ['events', eventId], exact: false }),
   });
 };

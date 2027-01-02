@@ -1,320 +1,216 @@
 'use client';
 
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { Search } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { Badge } from '@/components/ui/badge/badge';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/form/input';
-import { Spinner } from '@/components/ui/spinner/spinner';
-import { TablePagination } from '@/components/ui/table/pagination';
-import {
-  TableBody,
-  TableCell,
-  TableElement,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table/table';
+import { Chiffre } from '@/components/ui/chiffre/chiffre';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { classeChamp, Input } from '@/components/ui/input';
+import { ListeLignes } from '@/components/ui/ligne-lien/ligne-lien';
+import { PiedPages } from '@/components/ui/pied-pages/pied-pages';
+import { Spinner } from '@/components/ui/spinner';
+import { useUser } from '@/lib/auth';
+import { getRoleLabel, hasPermission, ROLES } from '@/lib/authorization';
+import { nomDuCompte, pourRecherche } from '@/lib/comptes';
+import { cn } from '@/lib/utils';
 
 import { useUsers } from '../api/get-users';
-import type { UserListItem } from '../types/schemas';
 
 import { GererCompte } from './compte/gerer-compte';
 import { CreateUserDialog } from './create-user-dialog';
-import { UserRowActions } from './user-row-actions';
+import { LigneCompte } from './ligne-compte';
 
-const ITEMS_PER_PAGE = 20;
+const LIGNES_PAR_PAGE = 20;
 
-function getRoleLabel(role: UserListItem['role']): string {
-  switch (role) {
-    case 'ADMIN':
-      return 'Admin';
-    case 'STAFF':
-      return 'Staff';
-    case 'DOCTEUR':
-      return 'Médecin';
-    case 'TECHNICIEN':
-      return 'Technicien';
-    case 'DATA_ENTRY':
-      return 'Saisie de données';
-    case 'SUPERUSER':
-      return 'Superuser';
-    default:
-      return role;
-  }
-}
+type Etat = '' | 'actif' | 'inactif';
+const SANS_FILTRE = { texte: '', role: '', etat: '' as Etat };
 
-function RoleBadge({ role }: { role: UserListItem['role'] }) {
-  const variants: Record<UserListItem['role'], string> = {
-    ADMIN: 'bg-red-100 text-red-700 border-red-200',
-    STAFF: 'bg-blue-100 text-blue-700 border-blue-200',
-    DOCTEUR: 'bg-green-100 text-green-700 border-green-200',
-    TECHNICIEN: 'bg-amber-100 text-amber-700 border-amber-200',
-    DATA_ENTRY: 'bg-purple-100 text-purple-700 border-purple-200',
-    SUPERUSER: 'bg-gray-100 text-gray-700 border-gray-200',
-  };
-  return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${variants[role]}`}
-    >
-      {getRoleLabel(role)}
-    </span>
-  );
-}
+const ROLES_DU_FILTRE = [
+  ROLES.TECHNICIEN,
+  ROLES.DATA_ENTRY,
+  ROLES.DOCTEUR,
+  ROLES.STAFF,
+  ROLES.ADMIN,
+  ROLES.SUPERUSER,
+];
 
-function StatusBadge({ isActive }: { isActive: boolean }) {
-  return isActive ? (
-    <Badge variant="default" className="bg-green-500 hover:bg-green-500/90">
-      Actif
-    </Badge>
-  ) : (
-    <Badge variant="destructive">Inactif</Badge>
-  );
-}
-
-function UserAvatar({ user }: { user: UserListItem }) {
-  const initials = user.user_profile
-    ? `${user.user_profile.first_name[0] ?? ''}${user.user_profile.last_name[0] ?? ''}`.toUpperCase()
-    : user.email[0].toUpperCase();
-
-  const colors: Record<UserListItem['role'], string> = {
-    ADMIN: 'bg-red-500',
-    STAFF: 'bg-blue-500',
-    DOCTEUR: 'bg-green-500',
-    TECHNICIEN: 'bg-amber-500',
-    DATA_ENTRY: 'bg-purple-500',
-    SUPERUSER: 'bg-gray-500',
-  };
-
-  if (user.user_profile?.avatar) {
-    return (
-      <img
-        src={user.user_profile.avatar}
-        alt={initials}
-        className="size-8 rounded-full object-cover"
-      />
-    );
-  }
-
-  return (
-    <div
-      className={`flex size-8 items-center justify-center rounded-full text-xs font-semibold text-white ${colors[user.role]}`}
-    >
-      {initials}
-    </div>
-  );
-}
-
+/** Comptes de l'équipe. Qui ne les gère pas (l'accueil) les lit seulement. */
 export function UsersTable() {
-  const [page, setPage] = useState(1);
-  const [emailFilter, setEmailFilter] = useState('');
-  const [debouncedEmail, setDebouncedEmail] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
-  const [activeFilter, setActiveFilter] = useState('');
+  const { user } = useUser();
+  const gere = hasPermission(user, 'admin:users');
+  const { data, isPending, isError, refetch } = useUsers();
 
+  const [filtres, setFiltres] = useState(SANS_FILTRE);
+  const [page, setPage] = useState(1);
   const [compteOuvert, setCompteOuvert] = useState<number | null>(null);
 
-  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleEmailChange = useCallback((value: string) => {
-    setEmailFilter(value);
-    if (debounceTimer.current) {
-      clearTimeout(debounceTimer.current);
-    }
-    debounceTimer.current = setTimeout(() => {
-      setDebouncedEmail(value);
-      setPage(1);
-    }, 300);
-  }, []);
-
-  const offset = (page - 1) * ITEMS_PER_PAGE;
-  const params = {
-    limit: ITEMS_PER_PAGE,
-    offset,
-    ...(debouncedEmail && { email: debouncedEmail }),
-    ...(roleFilter && { role: roleFilter }),
-    ...(activeFilter !== '' && { is_active: activeFilter === 'true' }),
+  const filtrer = (suivant: Partial<typeof SANS_FILTRE>) => {
+    setFiltres((f) => ({ ...f, ...suivant }));
+    setPage(1);
   };
 
-  const { data, isLoading } = useUsers(params);
+  const comptes = data?.results ?? [];
+  const actifs = comptes.filter(({ is_active }) => is_active).length;
+  const tuiles: { etat: Etat; libelle: string; n: number }[] = [
+    { etat: '', libelle: 'Tous les comptes', n: comptes.length },
+    { etat: 'actif', libelle: 'Actifs', n: actifs },
+    { etat: 'inactif', libelle: 'Désactivés', n: comptes.length - actifs },
+  ];
 
-  const utilisateurOuvert = data?.results.find((u) => u.id === compteOuvert);
-
-  const totalPages = data ? Math.ceil(data.count / ITEMS_PER_PAGE) : 1;
+  const cherche = pourRecherche(filtres.texte);
+  const trouves = comptes.filter(
+    (compte) =>
+      (!filtres.role || compte.role === filtres.role) &&
+      (!filtres.etat || (filtres.etat === 'actif') === compte.is_active) &&
+      (pourRecherche(nomDuCompte(compte)).includes(cherche) ||
+        pourRecherche(compte.email).includes(cherche)),
+  );
+  const pages = Math.max(1, Math.ceil(trouves.length / LIGNES_PAR_PAGE));
+  // Un compte désactivé peut vider la dernière page d'une liste filtrée.
+  const pageVue = Math.min(page, pages);
+  const superActifs = comptes.filter(
+    ({ role, is_active }) => role === ROLES.SUPERUSER && is_active,
+  ).length;
+  const ouvert = comptes.find(({ id }) => id === compteOuvert);
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {/* Email filter */}
-          <div className="relative w-full sm:w-56">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+    <div className="space-y-5">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+        {tuiles.map(({ etat, libelle, n }) => (
+          <Chiffre
+            key={libelle}
+            valeur={data ? n : undefined}
+            libelle={libelle}
+            sousTexte={
+              filtres.etat === etat ? 'Filtre appliqué' : 'Cliquer pour filtrer'
+            }
+            actif={filtres.etat === etat}
+            onClick={() => filtrer({ etat })}
+          />
+        ))}
+      </div>
+
+      <section
+        aria-labelledby="comptes"
+        className="rounded-xl border border-border bg-card shadow-sm"
+      >
+        <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
+          <h2 id="comptes" className="min-w-0 flex-1 text-base font-semibold">
+            Comptes
+          </h2>
+          <div className="relative w-full sm:w-72">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
             <Input
-              placeholder="Rechercher par email..."
-              value={emailFilter}
-              onChange={(e) => handleEmailChange(e.target.value)}
+              type="search"
+              aria-label="Chercher un utilisateur"
+              placeholder="Nom ou adresse e-mail"
               className="pl-8"
+              value={filtres.texte}
+              onChange={(e) => filtrer({ texte: e.target.value })}
             />
           </div>
-
-          {/* Role filter */}
           <select
-            value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value);
-              setPage(1);
-            }}
-            className="focus:ring-ring/50 flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm outline-none focus:border-ring focus:ring"
+            aria-label="Filtrer par rôle"
+            className={cn(classeChamp, 'w-full sm:w-44')}
+            value={filtres.role}
+            onChange={(e) => filtrer({ role: e.target.value })}
           >
             <option value="">Tous les rôles</option>
-            <option value="STAFF">Staff</option>
-            <option value="DOCTEUR">Médecin</option>
-            <option value="TECHNICIEN">Technicien</option>
-            <option value="ADMIN">Administrateur</option>
-            {/* Non créables via l'interface, mais ces comptes EXISTENT en base :
-                sans ces deux entrées ils restaient introuvables par filtrage. */}
-            <option value="DATA_ENTRY">Saisie</option>
-            <option value="SUPERUSER">Superutilisateur</option>
+            {ROLES_DU_FILTRE.map((role) => (
+              <option key={role} value={role}>
+                {getRoleLabel(role)}
+              </option>
+            ))}
           </select>
-
-          {/* Active filter */}
-          <select
-            value={activeFilter}
-            onChange={(e) => {
-              setActiveFilter(e.target.value);
-              setPage(1);
-            }}
-            className="focus:ring-ring/50 flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm outline-none focus:border-ring focus:ring"
-          >
-            <option value="">Tous les statuts</option>
-            <option value="true">Actifs</option>
-            <option value="false">Inactifs</option>
-          </select>
+          {gere && user && (
+            <CreateUserDialog role={user.role} comptes={comptes} />
+          )}
         </div>
 
-        <CreateUserDialog />
-      </div>
-
-      {/* Table */}
-      <div className="rounded-lg border bg-card">
-        {isLoading ? (
-          <div className="flex h-64 items-center justify-center">
-            <Spinner size="md" />
-          </div>
-        ) : !data || data.results.length === 0 ? (
-          <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted-foreground">
-            <Search className="size-10" />
-            <p className="text-sm">Aucun utilisateur trouvé</p>
-            {(debouncedEmail || roleFilter || activeFilter) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setEmailFilter('');
-                  setDebouncedEmail('');
-                  setRoleFilter('');
-                  setActiveFilter('');
-                  setPage(1);
-                }}
-              >
-                Réinitialiser les filtres
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            <TableElement className="bg-card">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12" />
-                  <TableHead>Utilisateur</TableHead>
-                  <TableHead>Rôle</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead>Téléphone</TableHead>
-                  <TableHead>Inscrit le</TableHead>
-                  <TableHead className="w-32">
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.results.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell>
-                      <UserAvatar user={user} />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        {user.user_profile && (
-                          <span className="font-medium">
-                            {user.user_profile.first_name}{' '}
-                            {user.user_profile.last_name}
-                          </span>
-                        )}
-                        <span className="text-xs text-muted-foreground">
-                          {user.email}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <RoleBadge role={user.role} />
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge isActive={user.is_active} />
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {user.phone_number || '—'}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {format(new Date(user.date_joined), 'dd MMM yyyy', {
-                        locale: fr,
-                      })}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setCompteOuvert(user.id)}
-                          aria-label={`Gérer le compte de ${user.email}`}
-                        >
-                          Gérer
-                        </Button>
-                        <UserRowActions user={user} />
-                      </div>
-                    </TableCell>
-                  </TableRow>
+        <div className="px-4 py-1 sm:px-5">
+          {isPending ? (
+            <div
+              role="status"
+              aria-label="Chargement des comptes"
+              className="flex h-48 items-center justify-center"
+            >
+              <Spinner size="md" />
+            </div>
+          ) : isError ? (
+            <Bandeau
+              ton="anormal"
+              className="my-4"
+              action={
+                <Button variant="outline" size="sm" onClick={() => refetch()}>
+                  Réessayer
+                </Button>
+              }
+            >
+              La liste des comptes n&apos;a pas pu être chargée.
+            </Bandeau>
+          ) : trouves.length === 0 ? (
+            <EtatVide
+              icone={Search}
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setFiltres(SANS_FILTRE);
+                    setPage(1);
+                  }}
+                >
+                  Tout afficher
+                </Button>
+              }
+            >
+              Aucun utilisateur ne correspond.
+            </EtatVide>
+          ) : (
+            <ListeLignes aria-label="Comptes" className="border-t-0">
+              {trouves
+                .slice(
+                  (pageVue - 1) * LIGNES_PAR_PAGE,
+                  pageVue * LIGNES_PAR_PAGE,
+                )
+                .map((compte) => (
+                  <li key={compte.id}>
+                    <LigneCompte
+                      compte={compte}
+                      moi={{ id: String(user?.id), role: user?.role ?? '' }}
+                      gere={gere}
+                      dernierSuper={superActifs === 1}
+                      onGerer={() => setCompteOuvert(compte.id)}
+                    />
+                  </li>
                 ))}
-              </TableBody>
-            </TableElement>
-
-            {totalPages > 1 && (
-              <TablePagination
-                totalPages={totalPages}
-                currentPage={page}
-                onPageChange={setPage}
-              />
-            )}
-          </>
+            </ListeLignes>
+          )}
+        </div>
+        {data && data.count > comptes.length && (
+          <p className="border-t border-border px-5 py-2 text-xs text-warning">
+            {comptes.length} comptes chargés sur {data.count} : la recherche ne
+            porte que sur eux.
+          </p>
         )}
-      </div>
+        <PiedPages
+          page={pageVue}
+          pages={pages}
+          onPrecedent={() => setPage(pageVue - 1)}
+          onSuivant={() => setPage(pageVue + 1)}
+        />
+      </section>
 
-      {utilisateurOuvert && (
+      {ouvert && (
         <GererCompte
-          key={utilisateurOuvert.id}
-          user={utilisateurOuvert}
+          key={ouvert.id}
+          user={ouvert}
           onClose={() => setCompteOuvert(null)}
         />
-      )}
-
-      {data && (
-        <p className="text-xs text-muted-foreground">
-          {data.count} utilisateur{data.count > 1 ? 's' : ''} au total
-        </p>
       )}
     </div>
   );

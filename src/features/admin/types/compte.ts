@@ -32,7 +32,6 @@ export const ModifierCompteSchema = z.object({
   phone_number: optionalPhoneSchema,
   numero_ordre: z.string().trim().max(50),
   email: z.string().email('Email invalide'),
-  role: z.string(),
 });
 
 export type ApplicationDuCompte = z.infer<typeof ApplicationSchema>;

@@ -8,9 +8,9 @@ import { useId, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Segments } from '@/components/ui/segments/segments';
 import { Spinner } from '@/components/ui/spinner';
 import { TablePagination } from '@/components/ui/table/pagination';
-import { cn } from '@/utils/cn';
 
 import { useCloturerSignalement } from '../api/cloturer-signalement';
 import { useSignalements, type Sens } from '../api/get-signalements';
@@ -26,9 +26,9 @@ import {
 
 const PAR_PAGE = 10;
 
-const SENS: { cle: Sens; titre: string }[] = [
-  { cle: 'recus', titre: 'Reçus' },
-  { cle: 'emis', titre: 'Émis' },
+const SENS: { valeur: Sens; libelle: string }[] = [
+  { valeur: 'recus', libelle: 'Reçus' },
+  { valeur: 'emis', libelle: 'Émis' },
 ];
 
 const lienExamen = (s: Signalement) =>
@@ -139,32 +139,15 @@ export function ListeSignalements() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        {/* Boutons bascule : une seule liste filtrée, pas d'onglets à panneaux. */}
-        <div
-          role="group"
-          aria-label="Sens des signalements"
-          className="flex gap-2"
-        >
-          {SENS.map(({ cle, titre }) => (
-            <button
-              key={cle}
-              type="button"
-              aria-pressed={sens === cle}
-              onClick={() => {
-                setSens(cle);
-                setPage(1);
-              }}
-              className={cn(
-                'rounded-md border px-3 py-1.5 text-sm transition-colors',
-                sens === cle
-                  ? 'border-primary bg-primary/10 font-medium text-primary'
-                  : 'border-input hover:bg-accent',
-              )}
-            >
-              {titre}
-            </button>
-          ))}
-        </div>
+        <Segments
+          libelle="Sens des signalements"
+          options={SENS}
+          valeur={sens}
+          onChange={(valeur) => {
+            setSens(valeur);
+            setPage(1);
+          }}
+        />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           Statut
           <select

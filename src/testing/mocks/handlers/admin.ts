@@ -81,37 +81,16 @@ export const mockFicheCompte: FicheCompte = {
 };
 
 export const adminHandlers = [
-  // GET /users/ — paginated list with optional email/role/is_active filters
+  // GET /users/ — page par page
   http.get('http://localhost:8000/users/', ({ request }) => {
     const url = new URL(request.url);
-    const emailFilter = url.searchParams.get('email');
-    const roleFilter = url.searchParams.get('role');
-    const isActiveFilter = url.searchParams.get('is_active');
     const limit = Number(url.searchParams.get('limit') ?? 20);
     const offset = Number(url.searchParams.get('offset') ?? 0);
-
-    let results = [...mockAdminUsers];
-
-    if (emailFilter) {
-      results = results.filter((u) =>
-        u.email.toLowerCase().includes(emailFilter.toLowerCase()),
-      );
-    }
-    if (roleFilter) {
-      results = results.filter((u) => u.role === roleFilter);
-    }
-    if (isActiveFilter !== null && isActiveFilter !== '') {
-      const active = isActiveFilter === 'true';
-      results = results.filter((u) => u.is_active === active);
-    }
-
-    const paginated = results.slice(offset, offset + limit);
-
     return HttpResponse.json({
-      count: results.length,
+      count: mockAdminUsers.length,
       next: null,
       previous: null,
-      results: paginated,
+      results: mockAdminUsers.slice(offset, offset + limit),
     });
   }),
 
@@ -149,16 +128,6 @@ export const adminHandlers = [
       return HttpResponse.json(created, { status: 201 });
     },
   ),
-
-  // DELETE /users/:id/delete/
-  http.delete('http://localhost:8000/users/:id/delete/', ({ params }) => {
-    const id = Number(params.id);
-    const user = mockAdminUsers.find((u) => u.id === id);
-    if (!user) {
-      return HttpResponse.json({ detail: 'Not found.' }, { status: 404 });
-    }
-    return new HttpResponse(null, { status: 204 });
-  }),
 
   // Fiche d'un compte
   http.get('http://localhost:8000/users/:id/compte/', () =>
@@ -206,26 +175,4 @@ export const adminHandlers = [
       return HttpResponse.json({ ...user, is_active: body.is_active });
     },
   ),
-
-  // GET /users/:id/audit-log/
-  http.get('http://localhost:8000/users/:id/audit-log/', ({ params }) => {
-    const id = Number(params.id);
-    if (!mockAdminUsers.find((u) => u.id === id)) {
-      return HttpResponse.json({ detail: 'Not found.' }, { status: 404 });
-    }
-    return HttpResponse.json([
-      {
-        event: 'USER_LOGIN',
-        ip_address: '192.168.1.1',
-        metadata: { browser: 'Chrome' },
-        created_at: '2024-04-01T09:00:00Z',
-      },
-      {
-        event: 'PASSWORD_CHANGED',
-        ip_address: null,
-        metadata: {},
-        created_at: '2024-04-02T14:30:00Z',
-      },
-    ]);
-  }),
 ];

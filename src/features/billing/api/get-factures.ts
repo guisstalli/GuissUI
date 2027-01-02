@@ -1,15 +1,17 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-import type { PaginatedFactures } from '../types/schemas';
+import type { Facture, PaginatedFactures } from '../types/schemas';
 
 export type FacturesQueryParams = {
   limit?: number;
   offset?: number;
-  statut?: string;
-  search?: string;
-  rendez_vous_id?: number;
+  statut?: Facture['statut'];
 };
 
 const getFactures = (
@@ -25,4 +27,7 @@ export const getFacturesQueryOptions = (params?: FacturesQueryParams) =>
 export const useFactures = ({
   params,
 }: { params?: FacturesQueryParams } = {}) =>
-  useQuery(getFacturesQueryOptions(params));
+  useQuery({
+    ...getFacturesQueryOptions(params),
+    placeholderData: keepPreviousData,
+  });

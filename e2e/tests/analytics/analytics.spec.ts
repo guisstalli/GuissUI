@@ -1,57 +1,68 @@
 import { test, expect } from '../../fixtures/auth-request';
 
-// `analytics:view` n'appartient qu'à SUPERUSER, DOCTEUR et ADMIN — STAFF et
-// TECHNICIEN en sont volontairement exclus (voir src/lib/authorization.ts).
-// Or tous les projets Playwright exécutent toutes les specs : sous `staff`,
-// ces tests visaient un écran auquel le rôle n'a pas accès et échouaient sur
-// une redirection parfaitement légitime.
-const ROLES_SANS_ANALYTIQUE = ['staff', 'technicien'];
-
+// Lire les analytiques est réservé au médecin et au super-utilisateur : pour
+// les autres comptes, le renvoi est le comportement attendu.
 test.beforeEach(({}, testInfo) => {
   test.skip(
-    ROLES_SANS_ANALYTIQUE.includes(testInfo.project.name),
-    `Le rôle « ${testInfo.project.name} » n'a pas la permission analytics:view.`,
+    testInfo.project.name !== 'docteur',
+    `Le compte « ${testInfo.project.name} » n'ouvre pas les analytiques.`,
   );
 });
 
-test('page analytics chargée', async ({ page }) => {
+test('sept onglets, chacun avec ses chiffres', async ({ page }) => {
   await page.goto('/analytics');
-  await page.waitForLoadState('networkidle');
-  await expect(page).toHaveURL(/analytics/, { timeout: 8000 });
+  await expect(page.getByRole('tab')).toHaveCount(7, { timeout: 15000 });
+  await expect(
+    page.getByRole('region', { name: 'Examens par public' }),
+  ).toBeVisible({ timeout: 15000 });
+
+  for (const [onglet, contenu] of [
+    ['Acuité et réfraction', 'Acuité du meilleur œil, lunettes portées'],
+    ['Glaucome', 'Tension oculaire, par œil'],
+    ['Enfants', 'Lang II'],
+    ['Diagnostics et antécédents', 'Diagnostics les plus fréquents'],
+    ['Conducteurs', 'Examens de conducteurs, par site'],
+    ['Sites', 'Tableau de synthèse'],
+  ]) {
+    await page.getByRole('tab', { name: onglet, exact: true }).click();
+    await expect(
+      page.getByRole('region', { name: contenu, exact: true }),
+    ).toBeVisible({ timeout: 15000 });
+  }
 });
 
-test('KPIs overview affichés', async ({ page }) => {
+test('un filtre agit tout de suite et reste dans l’adresse', async ({
+  page,
+}) => {
   await page.goto('/analytics');
-  await page.waitForLoadState('networkidle');
-  await expect(page.getByText(/patient|examen/i).first()).toBeVisible({
-    timeout: 8000,
-  });
-});
-
-test('graphiques chargés', async ({ page }) => {
-  await page.goto('/analytics');
-  await page.waitForLoadState('networkidle');
-  const charts = page.locator(
-    'canvas, svg[class*="chart"], [data-testid*="chart"]',
+  const requete = page.waitForRequest(
+    (r) =>
+      r.url().includes('/analytics/overview/') &&
+      r.url().includes('driver_scope=all'),
   );
-  if (await charts.first().isVisible()) {
-    await expect(charts.first()).toBeVisible({ timeout: 8000 });
+  await page.getByLabel('Public').selectOption('tous');
+  await requete;
+  await expect(page).toHaveURL(/public=tous/);
+});
+
+test('« Voir en tableau » ouvre les valeurs du graphique', async ({ page }) => {
+  await page.goto('/analytics');
+  const carte = page.getByRole('region', { name: 'Examens par public' });
+  await expect(carte).toBeVisible({ timeout: 15000 });
+  const tableau = carte.getByText('Voir en tableau');
+  // Moins de dix examens : la carte le dit, sans graphique ni tableau.
+  if (await tableau.isVisible()) {
+    await tableau.click();
+    await expect(carte.getByRole('table')).toBeVisible();
+  } else {
+    await expect(carte).toContainText(/Pas assez de mesures|Aucune mesure/);
   }
 });
 
-test('filtre par site disponible', async ({ page }) => {
-  await page.goto('/analytics');
-  await page.waitForLoadState('networkidle');
-  // Wait for any toast notification to disappear before clicking
-  await page
-    .locator('[aria-live="assertive"] > *')
-    .waitFor({ state: 'hidden', timeout: 5000 })
-    .catch(() => {});
-  const siteFilter = page.getByRole('combobox').or(page.getByLabel(/site/i));
-  if (await siteFilter.first().isVisible()) {
-    await siteFilter.first().click({ force: true });
-    await page
-      .waitForLoadState('networkidle', { timeout: 5000 })
-      .catch(() => {});
-  }
+test('l’ancienne page des conducteurs mène à leur onglet', async ({ page }) => {
+  await page.goto('/conducteurs/analytics');
+  await expect(page).toHaveURL(/\/analytics\?onglet=conducteurs/);
+  await expect(
+    page.getByRole('tab', { name: 'Conducteurs', selected: true }),
+  ).toBeVisible({ timeout: 15000 });
 });

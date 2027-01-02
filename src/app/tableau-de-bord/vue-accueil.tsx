@@ -30,7 +30,7 @@ import { BandeauEchec } from './bandeau-echec';
 import { ChiffreCharge } from './chiffre-charge';
 import { ExamensDeLaSemaine } from './examens-de-la-semaine';
 
-const RDV_EN_ATTENTE = `${paths.rdv.staff.agenda.getHref()}?tab=liste&statut=en_attente`;
+const RDV_EN_ATTENTE = paths.rdv.staff.agenda.getHref({ etat: 'attente' });
 
 /** L'API ne compte dans `inscrits` que les personnes pas encore pointées. */
 const totalInscrits = ({ inscrits, presents }: EvenementEnCours) =>
@@ -222,7 +222,7 @@ export function VueAccueil() {
                 facturesDuJour.data &&
                   facturesDuJour.data.emise > 0 &&
                   `dont ${facturesDuJour.data.emise} ${
-                    facturesDuJour.data.emise > 1 ? 'émises' : 'émise'
+                    facturesDuJour.data.emise > 1 ? 'créées' : 'créée'
                   } aujourd'hui`,
               ]
                 .filter(Boolean)

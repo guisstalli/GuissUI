@@ -21,7 +21,7 @@ export const getAnalyticsSymptoms = (
   const normalizedFilters = normalizeAnalyticsFilters(filters);
   const endpoint = buildSymptomsUrl(normalizedFilters);
 
-  return api.get<AnalyticsSymptoms>(endpoint);
+  return api.get<AnalyticsSymptoms>(endpoint, { silentErrors: true });
 };
 
 export const getAnalyticsSymptomsQueryOptions = (filters: AnalyticsFilters) => {

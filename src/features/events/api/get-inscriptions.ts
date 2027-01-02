@@ -1,34 +1,35 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
+import { fetchAllPages, type PageEnvelope } from '@/lib/fetch-all-pages';
 
-interface GetInscriptionsParams {
-  statut?: string;
-  search?: string;
-  limit?: number;
-  offset?: number;
-}
+import type { Inscription } from '../types/inscription';
 
-export const getInscriptions = (
-  eventId: number,
-  params: GetInscriptionsParams = {},
-) =>
-  api.get(`/events/${eventId}/inscriptions/`, {
-    params: params as Record<string, string | number | undefined>,
-  });
+const TAILLE_PAGE = 200;
 
-export const useInscriptions = (
-  eventId: number,
-  params: GetInscriptionsParams = {},
-) =>
+/**
+ * Tous les inscrits d'un événement. L'écran cherche lui-même dedans : Entrée
+ * pointe la seule personne trouvée, la liste doit donc toujours suivre ce qui
+ * est tapé, sans attendre une réponse.
+ */
+export const useInscriptions = (eventId: number) =>
   useQuery({
-    queryKey: ['events', eventId, 'inscriptions', params],
-    queryFn: () => getInscriptions(eventId, params),
+    queryKey: ['events', eventId, 'inscriptions'],
+    queryFn: () =>
+      fetchAllPages(
+        (page) =>
+          api.get<PageEnvelope<Inscription>>(
+            `/events/${eventId}/inscriptions/`,
+            { params: page },
+          ),
+        TAILLE_PAGE,
+      ),
     enabled: !!eventId,
     staleTime: 15_000,
   });
 
 export type EventStats = {
+  /** Pas encore pointés : ni les présents, ni les absents. */
   inscrits: number;
   presents: number;
   absents: number;

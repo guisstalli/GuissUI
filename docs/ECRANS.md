@@ -22,7 +22,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | `/patients/[id]` | Fiche d'un patient, conducteur compris : onglets Examens et Identité (`?tab=identite`) | — | `patients.read`. Boutons : `patients:edit`, `patients:restore`, `exams.create` | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
 | `/patients/corbeille` | Fiches à la corbeille, tous types | — | `patients.delete`. Effacement définitif : super-utilisateur | [patients](MODULES.md#patients) |
 | `/conducteurs/[id]` | Ancienne adresse : renvoie vers la fiche du patient | — | `patients.read` | [drivers](MODULES.md#drivers) |
-| `/conducteurs/analytics` | Statistiques des conducteurs | `analytics:view` (provisoire) | `analytics:view` | [analytics](MODULES.md#analytics) |
+| `/conducteurs/analytics` | Ancienne adresse : renvoie vers `/analytics?onglet=conducteurs` | — | Aucun | [analytics](MODULES.md#analytics) |
 
 ## Examens
 
@@ -37,7 +37,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
-| `/analytics` | Statistiques | `analytics:view` | `analytics:view` | [analytics](MODULES.md#analytics) |
+| `/analytics` | Analytiques, en sept onglets (`?onglet=`) | `analytics:view` | `analytics:view` | [analytics](MODULES.md#analytics) |
 | `/a-relire` | Relectures suggérées, personnes à orienter, examens à relire | Super-utilisateur : `analytics:view` et `patients.read`. Le médecin y va depuis le tableau de bord | `patients.read` | [a-relire](MODULES.md#a-relire) |
 | `/signalements` | Signalements reçus et envoyés | Tous (provisoire) | Aucun : l'API ne rend que ceux de l'utilisateur | [signalements](MODULES.md#signalements) |
 | `/assistant-ia` | Nouveau carnet de questions | `ai.chat.access` | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
@@ -49,22 +49,21 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
-| `/gestion/rendez-vous` | Agenda | `appointments:view` | Actions : `appointments:edit` ; facture : `billing:view` | [appointments](MODULES.md#appointments), [billing](MODULES.md#billing) |
-| `/gestion/rendez-vous/config` | Horaires et jours fermés | `appointments:view`, sauf le technicien (provisoire) | Aucun | [appointments](MODULES.md#appointments) |
-| `/gestion/evenements` | Journées de dépistage | `events:view` | Rétablir ou rouvrir : `config.manage` | [events](MODULES.md#events) |
-| `/gestion/evenements/nouveau` | Création d'une journée | — | Aucun | [events](MODULES.md#events) |
-| `/gestion/evenements/[id]/modifier` | Modification d'une journée | — | Aucun | [events](MODULES.md#events) |
-| `/gestion/evenements/[id]/inscriptions` | Inscrits, pointage, QR code | — | Aucun | [events](MODULES.md#events), [drivers](MODULES.md#drivers) |
-| `/facturation` | Factures | `billing.view` | Aucun | [billing](MODULES.md#billing) |
-| `/facturation/[id]` | Une facture et ses paiements | — | Aucun | [billing](MODULES.md#billing) |
-| `/configuration/prestations` | Tarifs | `billing.view` | Aucun | [billing](MODULES.md#billing) |
+| `/gestion/rendez-vous` | Rendez-vous du jour et de la semaine | `appointments:view` | Gestes : `appointments:edit` ; facture : `billing.view`, « Facturer » : `billing.manage` | [appointments](MODULES.md#appointments), [billing](MODULES.md#billing) |
+| `/gestion/rendez-vous/config` | Réglages de l'agenda | — (bouton dans Rendez-vous) | `settings:view` ; modifier : `config.manage` | [appointments](MODULES.md#appointments) |
+| `/gestion/evenements` | Événements | `events:view` | `events:view` ; rétablir ou rouvrir : `config.manage` | [events](MODULES.md#events) |
+| `/gestion/evenements/nouveau` | Création d'un événement | — | `events:view` | [events](MODULES.md#events) |
+| `/gestion/evenements/[id]/modifier` | Modification d'un événement | — | `events:view` | [events](MODULES.md#events) |
+| `/gestion/evenements/[id]/inscriptions` | Inscrits et pointage | — | `events:view` | [events](MODULES.md#events) |
+| `/facturation` | Factures, encaissement, nouvelle facture | `billing.view` | `billing.view` ; créer, encaisser, annuler : `billing.manage` | [billing](MODULES.md#billing) |
+| `/configuration/prestations` | Prestations et prix | `billing.view` | `billing.view` ; modifier : `billing.manage` | [billing](MODULES.md#billing) |
 
 ## Réglages et compte
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
-| `/sites` | Sites de dépistage | `config.view`, sauf l'agent de saisie | `config.view` ; boutons : `sites:create`, `sites:hard-delete` | [sites](MODULES.md#sites) |
-| `/parametres` | Facturation, clinique, médicaments, assistant IA | `config.view`, sauf l'agent de saisie | Onglets clinique et médicaments : `settings:manage` ; onglet assistant : `admin:agent-channels`, et `ai.models.manage` pour modifier | [billing](MODULES.md#billing), [clinic](MODULES.md#clinic), [medicaments-admin](MODULES.md#medicaments-admin), [reglages](MODULES.md#reglages) |
+| `/sites` | Sites de dépistage | `config.view`, sauf l'agent de saisie | `config.view` | [sites](MODULES.md#sites) |
+| `/parametres` | Rubriques : réglages, assistant IA, agenda, facturation, établissement, médicaments | `config.view`, sauf l'agent de saisie | Facturation : `billing.view` ; établissement : `config.view` ; les autres : `config.manage` | [reglages](MODULES.md#reglages), [appointments](MODULES.md#appointments), [billing](MODULES.md#billing), [clinic](MODULES.md#clinic), [medicaments-admin](MODULES.md#medicaments-admin) |
 | `/parametres/notifications` | Règles d'envoi des notifications | — | `notifications.reglages` | [notifications](MODULES.md#notifications) |
 | `/parametres/canaux-assistant` | Accès à l'assistant par WhatsApp et e-mail | `admin:agent-channels` | `admin:agent-channels` | [agent-channels](MODULES.md#agent-channels) |
 | `/notifications` | Notifications, personnes à appeler, envois | Tous | Appels et envois : `notifications.appels` ; lien vers les réglages : `notifications.reglages` | [notifications](MODULES.md#notifications) |
@@ -75,14 +74,15 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/administration` | Vue d'ensemble | `analytics.admin` | `analytics.admin` | [administration](MODULES.md#administration) |
-| `/admin/utilisateurs` | Comptes | `users.manage` | `users.manage` | [admin](MODULES.md#admin) |
-| `/administration/permissions` | Groupes de permissions | `permissions.manage` | `permissions.manage` | [administration](MODULES.md#administration) |
+| `/admin/utilisateurs` | Comptes. L'accueil lit la liste ; l'administration crée, désactive et ouvre la fiche | `users:view` | `users:view` ; gestes : `admin:users` et un rang inférieur | [admin](MODULES.md#admin) |
+| `/admin/utilisateurs/depart` | Procédure de départ : désactiver le compte, le sortir des groupes, délier ses canaux. `?compte=` le choisit | Aucun (lien dans la liste) | `admin:users` et un rang inférieur | [admin](MODULES.md#admin) |
+| `/administration/permissions` | Droits : onglets Groupes et Personnes (`?onglet=`, `?groupe=`, `?compte=`) | `permissions.manage` | `permissions.manage` | [administration](MODULES.md#administration) |
 | `/administration/securite` | Journal de sécurité | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal` | Journal des modifications | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal-lectures` | Journal des lectures | `logs.reads.view` | `logs.reads.view` | [administration](MODULES.md#administration) |
-| `/administration/qualite` | Qualité des données | `quality:view` | Boutons : `quality.arbitrate`, `quality.clean`, `quality.signal` | [qualite](MODULES.md#qualite) |
-| `/administration/arbitrages` | Valeurs à arbitrer | `quality.arbitrate` (provisoire) | `quality.arbitrate` | [qualite](MODULES.md#qualite) |
-| `/administration/regles-de-saisie` | Règles de saisie et leur source | Médecin ; `ADMIN` et super-utilisateur (provisoire) | Aucun | [regles-saisie](MODULES.md#regles-saisie) |
+| `/administration/qualite` | Qualité des données, en six onglets (`?onglet=`) ; quatre pour l'agent de saisie | `quality:view` | `quality:view`. Boutons : `quality.arbitrate`, `quality.clean`, `quality.signal` | [qualite](MODULES.md#qualite) |
+| `/administration/arbitrages` | Valeurs à arbitrer | — (lien de Qualité et du tableau de bord) | `quality.arbitrate` | [qualite](MODULES.md#qualite) |
+| `/administration/regles-de-saisie` | Règles de saisie et leur source | Médecin ; `ADMIN` et super-utilisateur : rubrique de `/parametres` | Aucun | [regles-saisie](MODULES.md#regles-saisie) |
 | `/administration/propositions-ia` | Propositions de l'assistant | `analytics.admin`, et seulement là où l'API sert l'écran | `analytics.admin` | [ai-insights](MODULES.md#ai-insights) |
 
 ## Pages sans connexion
@@ -121,6 +121,7 @@ Ces redirections sont dans `next.config.mjs`. Des liens déjà envoyés à des p
 | `/events/public/[slug]` | `/public/evenements/[slug]` |
 | `/landing` | Site public, ou `/public/rendez-vous` s'il n'est pas configuré |
 | `/parametres?tab=rappels` | `/parametres/notifications` |
+| `/facturation/[id]` | `/facturation` |
 | `/conducteurs`, `/conducteurs/corbeille` | `/patients?type=conducteur`, `/patients/corbeille` |
 | `/conducteurs/examens` | `/exams?type=conducteur` |
 | `/exams/adult`, `/exams/child`, `/exams/incomplete` | `/exams?type=adulte`, `/exams?type=enfant`, `/exams?etat=cours` |

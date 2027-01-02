@@ -22,7 +22,7 @@ export function PiedPages({
   return (
     <nav
       aria-label="Pages"
-      className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-subtle px-4 py-2.5 text-[13px] text-muted-foreground"
+      className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-subtle px-4 py-2.5 text-[13px] text-text-secondary"
     >
       <span className="mr-1 tabular-nums" aria-live="polite">
         Page {page} sur {pages}

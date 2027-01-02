@@ -41,7 +41,7 @@ Dossier de conduite d'un patient : permis et accidents.
 - **Écrans** : onglet Identité de `/patients/[id]`, « Nouveau patient », et `/conducteurs/[id]` qui renvoie vers la fiche.
 - **API** : `/conducteurs/` : `create`, `create-for-patient`, `{id}/edit`, `{id}/accidents`, `restore`.
 - **Permissions** : celles des patients. Rendre un statut demande `patients:restore`.
-- **Composants** : `champs-permis` (création et fiche), `driver-record-dialog`.
+- **Composants** : `champs-permis` (création et fiche).
 
 À savoir :
 
@@ -152,12 +152,13 @@ Prévenir un profil qu'un examen est à corriger, et suivre la demande.
 
 ### qualite
 
-Anomalies de saisie, doublons, nettoyage et arbitrage de valeurs.
+Anomalies de saisie, signaux de la nuit, nettoyage et arbitrage de valeurs.
 
 - **Écrans** : `/administration/qualite`, `/administration/arbitrages`.
-- **API** : `/analytics/qualite/` : `tendance`, `doublons`, `nettoyage` (`simulation`, `historique`, `{id}/restaurer`), `sites` (`doublons`, `fusion`, `rattachement`) ; `/analytics/arbitrages/` et `{id}/decision`.
+- **API** : `/analytics/qualite/` : `jour`, `detecteurs`, `doublons`, `nettoyage` (`simulation`, `historique`, `{id}/restaurer`), `sites` (`doublons`, `fusion`) ; `/analytics/rappels/statistiques/` ; `/analytics/arbitrages/` (`?statut=` vide : toutes) et `{id}/decision`.
 - **Permissions** : `quality.arbitrate`, `quality.clean`, `quality.signal`.
-- **Composants** : `carte-anomalie`, `panneau-nettoyage`, `historique-nettoyages`, `panneau-lieux`, `carte-arbitrage`.
+- **Composants** : un par onglet (`a-corriger`, `en-direct`, `signaux-nuit`, `rapport-qualite`, `nettoyage-doublons` et `sites-doubles`) ; `ligne-arbitrage`. L'onglet Automatisations prend ses modes dans [reglages](#reglages).
+- **À savoir** : aucun patient n'y est nommé. Garder la valeur de l'examen supprimé modifie le dossier, et une décision ne s'annule pas.
 - **À savoir** : un nettoyage commence par une simulation et peut être restauré depuis l'historique. L'agent de saisie a une vue réduite à son périmètre.
 
 ### regles-saisie
@@ -166,7 +167,7 @@ Montre les règles qui imposent ou refusent une saisie, avec leur source et leur
 
 - **Écran** : `/administration/regles-de-saisie`.
 - **API** : `/depistage/regles-saisie/`, en lecture seule.
-- **À savoir** : les règles sont définies dans GuissAPI.
+- **À savoir** : les règles sont définies dans GuissAPI. L'écran les lit, il n'en change aucune.
 
 ## Agenda et facturation
 
@@ -175,20 +176,26 @@ Montre les règles qui imposent ou refusent une saisie, avec leur source et leur
 Agenda de l'équipe et prise de rendez-vous en ligne.
 
 - **Écrans** : `/gestion/rendez-vous`, `/gestion/rendez-vous/config`, `/public/rendez-vous` et ses liens d'annulation et de changement.
-- **API interne** : `/rendez-vous/`, `{id}/confirmer`, `annuler`, `present`, `absent`, `replanifier`, `statistiques`, `config`, `jours-fermes`.
+- **API interne** : `/rendez-vous/`, `{id}/confirmer`, `annuler`, `present`, `absent`, `config`, `jours-fermes`.
 - **API publique** : `/rendez-vous/disponibilites/`, `disponibilites/semaine`, `reserver`, `annuler/{token}`, `changer/{token}`, `replanifier/confirmer/{token}`.
 - **Permissions** : `appointments:view` (le technicien et l'`ADMIN` lisent seulement), `appointments:edit`.
-- **À savoir** : les pages publiques sont ouvertes depuis des liens envoyés par message. Garder leurs adresses. La clé du lien (`token`) remplace la connexion.
+- **Composants** : `journee-rdv` (tuiles et liste), `semaine-rdv`, `reglages-agenda` (page et rubrique de Paramètres).
+
+À savoir :
+
+- Les pages publiques sont ouvertes depuis des liens envoyés par message. Garder leurs adresses. La clé du lien (`token`) remplace la connexion.
+- Confirmer un rendez-vous crée un brouillon de facture vide dans l'API. « Facturer » le complète : ne pas en créer un second.
+- Dans les réglages, « 0 report » veut dire « sans limite ».
 
 ### events
 
 Journées de dépistage : préparation, publication, inscriptions, pointage.
 
 - **Écrans** : `/gestion/evenements` et ses pages ; `/public/evenements/[slug]` et son inscription.
-- **API interne** : `/events/`, `creer`, `images`, `{id}/modifier`, `publier`, `depublier`, `demarrer`, `terminer`, `rouvrir`, `annuler`, `retablir`, `supprimer`, `inscriptions`, `checkin`, `statistiques`, `dossier`, `qr-code`.
+- **API interne** : `/events/`, `creer`, `images`, `{id}/modifier`, `publier`, `depublier`, `terminer`, `rouvrir`, `annuler`, `retablir`, `supprimer`, `inscriptions`, `checkin`, `statistiques`, `qr-code`.
 - **API publique** : `/events/public/{slug}/`, `inscrire`, `inscription/annuler/{token}`.
 - **Permissions** : `events:view` (menu) ; `config.manage` pour rétablir une journée annulée ou rouvrir une journée terminée.
-- **Composants** : `editeur-description` (texte riche), `champ-photo` et `cadrage-photo`, `affiche-imprimable`, `campaign-dossier-dialog`.
+- **Composants** : `editeur-description` (texte riche), `champ-photo` et `cadrage-photo`, `affiche-imprimable`, `table-inscrits` (chercher et pointer), `geste-evenement-dialog` (annuler, clôturer, rouvrir…).
 
 À savoir :
 
@@ -200,10 +207,16 @@ Journées de dépistage : préparation, publication, inscriptions, pointage.
 
 Factures, paiements, tarifs et préférences de facturation.
 
-- **Écrans** : `/facturation`, `/facturation/[id]`, `/configuration/prestations`, onglet Facturation de `/parametres`.
+- **Écrans** : `/facturation`, `/configuration/prestations`, rubrique Facturation de `/parametres`.
 - **API** : `/billing/factures/` (`stats`, `{id}/emettre`, `annuler`, `paiements`, `pdf`), `/billing/prestations/`, `/billing/preferences/`.
-- **Permissions** : `billing:view` (menu) ; les prestations suivent `sites:view`.
-- **Composants** : `create-facture-form`, `paiement-form`, `facture-preview-dialog`, `factures-table`.
+- **Permissions** : `billing.view` pour lire, `billing.manage` pour créer, encaisser, annuler et changer les prix.
+- **Composants** : `factures-table`, `formulaire-facture`, `encaisser-dialog`, `prestations-table`, `preferences-facture`.
+
+À savoir :
+
+- « Créer et encaisser » enchaîne trois appels (créer, émettre, payer). Si le paiement échoue, `enregistrer-facture` relit la facture et l'écran reprend à l'encaissement : la facture n'est jamais recréée. Si la relecture échoue aussi, le paiement est « à vérifier », jamais « non payé ».
+- L'API ne cherche pas dans les factures : il n'y a pas de champ de recherche.
+- Un paiement partiel ou supérieur au reste dû se signale à l'écran, sans bloquer.
 
 ## Statistiques et IA
 
@@ -217,26 +230,27 @@ Accueil par métier : `/tableau-de-bord` (médecin et super-utilisateur, ou accu
 
 ### analytics
 
-Statistiques du dépistage et constitution d'une cohorte.
+Chiffres du dépistage.
 
-- **Écrans** : `/analytics`, `/conducteurs/analytics`.
-- **API** : `/analytics/`, une adresse par thème : `overview`, `timeline`, `sites`, `symptoms-diagnostics`, `symptoms-full`, `visual-acuity`, `visual-field`, `refraction`, `ocular-tension`, `pachymetry`, `glaucoma`, `biomicroscopy`, `risk-factors`, `pediatric`, `driver-experience`, `cohort`.
+- **Écran** : `/analytics`. Onglet et filtres (`site`, `periode`, `public`, `sexe`, `age`) sont dans l'adresse.
+- **API** : `/analytics/`, une adresse par thème : `overview`, `timeline`, `sites`, `classes-age`, `symptoms-diagnostics`, `visual-acuity`, `visual-field`, `refraction`, `ocular-tension`, `pachymetry`, `glaucoma`, `biomicroscopy`, `risk-factors`, `pediatric`.
 - **Permission** : `analytics:view`.
-- **Composants** : un graphique par thème dans `components/charts` ; `components/cohort` pour la liste des patients derrière un graphique et son export CSV.
+- **Composants** : un fichier par onglet dans `components/onglets` ; `barre-filtres` ; les graphiques partent de `carte-barres`, `carte-anneau` et `courbe-examens`, posés dans `CarteGraphique`.
 
 À savoir :
 
 - Les calculs et les seuils sont dans GuissAPI. L'interface affiche, elle ne recalcule pas un indicateur clinique.
-- L'export CSV d'une cohorte contient des données de santé.
+- Un effectif plus petit que le réglage `min_display_n` s'écrit « < 10 », et la part qui en dépend ne s'affiche pas.
+- L'effectif est écrit sur chaque carte. Un calcul fait sur une partie des examens le dit.
 
 ### ai-reports
 
 Assistant qui répond sur les données, et rapports rédigés par l'IA.
 
-- **Écrans** : `/assistant-ia`, `/assistant-ia/[conversationId]`, `/rapports-ia`, `/rapports-ia/[id]`. Une bulle de discussion apparaît aussi dans `/analytics` et `/conducteurs/analytics`.
+- **Écrans** : `/assistant-ia`, `/assistant-ia/[conversationId]`, `/rapports-ia`, `/rapports-ia/[id]`.
 - **API** : `/ai-reports/` (`generate`, `{id}`, `markdown`, `approve`, `reject`, `deliver`), `/ai-reports/chat/`, `/ai-reports/conversations/`.
 - **Permissions** : `ai.chat.access`, `ai-reports:view`, `ai-reports:generate`, `ai-reports:approve`, `ai-reports:deliver`.
-- **Composants** : `carnet/` (fiches, périmètre, « Comment j'ai compté »), `rapports/` (liste, demande, relecture et diffusion), `chat/data-chat-bubble` (bulle des analytiques).
+- **Composants** : `carnet/` (fiches, périmètre, « Comment j'ai compté »), `rapports/` (liste, demande, relecture et diffusion).
 
 À savoir :
 
@@ -293,20 +307,28 @@ Profil de la personne connectée.
 
 Gestion des comptes de l'équipe.
 
-- **Écran** : `/admin/utilisateurs`.
-- **API** : `/users/`, `admin/create`, `{id}/compte` (et ses actions, et `applications/{application}`), `{id}/sites`, `toggle-active`, `delete`, `hard-delete`, `audit-log`.
-- **Permission** : `admin:users`.
-- **Composants** : `users-table`, `create-user-dialog`, `compte/gerer-compte` (identité, sites, accès aux applications, sécurité).
-- **À savoir** : les comptes se gèrent ici, y compris avec Keycloak. Les groupes de permissions sont dans le module [administration](#administration).
+- **Écrans** : `/admin/utilisateurs`, `/admin/utilisateurs/depart` (composé dans `src/app`, avec les groupes et les canaux).
+- **API** : `/users/`, `admin/create`, `{id}/compte` (et ses actions, et `applications/{application}`), `{id}/sites`, `toggle-active`.
+- **Permissions** : `users:view` pour lire la liste (l'accueil aussi), `admin:users` pour agir.
+- **Composants** : `users-table`, `ligne-compte`, `create-user-dialog`, `compte/gerer-compte` (identité, sites, accès aux applications, sécurité), `compte/changer-role`.
+- **Recherche** : l'API ne cherche que l'adresse exacte. L'écran charge tous les comptes et cherche lui-même, par nom ou adresse.
+- **Rang** : `src/lib/comptes.ts` reprend la hiérarchie de l'API pour ne proposer que les gestes et les rôles qu'elle accepte. L'écran ne supprime aucun compte : il désactive.
+- **À savoir** : les comptes se gèrent ici, y compris avec Keycloak. Les groupes de droits sont dans le module [administration](#administration).
 
 ### administration
 
-Vue d'ensemble, groupes de permissions et journaux.
+Vue d'ensemble, droits et journaux.
 
 - **Écrans** : `/administration`, `/administration/permissions`, `/administration/securite`, `/administration/journal`, `/administration/journal-lectures`.
-- **API** : `/analytics/admin-dashboard/`, `/users/capabilities/`, `/users/permission-groups/`, `/users/security-audit/`, `/logs/audit/`, `/logs/reads/`.
+- **API** : `/analytics/admin-dashboard/`, `/users/capabilities/`, `/users/permission-groups/`, `/users/security-audit/`, `/logs/audit/`, `/logs/reads/`, `/health/`, `/operations/lots/`.
 - **Permissions** : `analytics.admin`, `permissions.manage`, `security.audit.view`, `logs.reads.view`.
-- **Composants** : `capability-gate`, utilisé par de nombreuses pages ; `permission-groups-manager`.
+- **Composants** : `capability-gate`, utilisé par de nombreuses pages ; `droits/*` ; `journaux/*`. Les cartes de la vue d'ensemble sont dans `src/app/administration/vue`, car elles lisent plusieurs modules.
+
+À savoir sur les droits :
+
+- Un groupe ajoute des droits à ceux du rôle, il n'en retire jamais. Les droits du rôle ne sont pas lisibles par l'API pour un autre compte : l'écran le dit.
+- Les changements s'empilent dans un brouillon, se vérifient, puis s'enregistrent groupe par groupe (`enregistrer-droits`). Après un échec, le reste est gardé.
+- Chaque route remplace une liste entière : les groupes sont relus juste avant.
 
 Trois journaux, trois questions :
 
@@ -316,41 +338,49 @@ Trois journaux, trois questions :
 | Modifications | Qui a changé quoi ? |
 | Lectures | Qui a consulté quel dossier ? |
 
+Un seul champ cherche un nom, une action ou une date : `use-recherche-journal` le traduit en filtres de l'API, et demande de préciser s'il y a plusieurs réponses. Sans la liste des comptes (`use-comptes-journal`), il dit que la recherche par personne est indisponible, jamais qu'il n'y a rien. L'adresse IP, la date exacte et les valeurs avant et après sont derrière « Détails ».
+
 ## Réglages
 
 ### reglages
 
-Modèle de l'assistant par usage (assistant, rapports, tâches planifiées) et interrupteur de la dictée vocale.
+Registre des réglages du serveur, modèle de l'assistant par usage (assistant, rapports, tâches planifiées), interrupteur de la dictée vocale et modes des automatisations de la qualité.
 
-- **Écran** : `/parametres`, onglet « Assistant IA ».
+- **Écran** : `/parametres`, rubriques « Réglages » et « Assistant IA » ; `/administration/qualite`, onglet « Automatisations ».
 - **API** : `/reglages/`, `/reglages/{cle}/`, `/reglages/profils-modele/{usage}/`.
-- **Permissions** : `admin:agent-channels` pour lire, `ai.models.manage` pour modifier.
-- **À savoir** : chaque changement exige un motif. La dictée ne s'allume qu'après l'accord de la Pre.
+- **Permissions** : `config.manage` ; `ai.models.manage` pour le modèle, la dictée et la passerelle d'IA. Détecteurs de nuit et nettoyage automatique : `quality.arbitrate` en plus.
+
+À savoir :
+
+- Chaque changement exige un motif. La dictée ne s'allume qu'après l'accord de la Pre.
+- Valeurs, bornes et types viennent de l'API. `utils/familles.ts` ne tient que le rangement, les noms et les mots des choix. Un réglage inconnu apparaît dans « Autres réglages ».
+- L'API ne dit ni qu'un réglage a plusieurs réponses, ni le droit qu'il exige en plus : voir `A_COCHER` et `droitDe`.
 
 ### sites
 
 Lieux de dépistage.
 
 - **Écran** : `/sites`. `site-selector` sert à la création d'un patient, d'un conducteur ou d'un examen.
-- **API** : `/depistage/sites/`, `{id}/reactivate`, `{id}/hard-delete`.
-- **Permissions** : `config.view` pour la page, `sites:create`, `sites:hard-delete`.
-- **À savoir** : supprimer un site le désactive. Seul `hard-delete` est définitif.
+- **API** : `/depistage/sites/`, `active`, `{id}`, `{id}/reactivate`.
+- **Permission** : `config.view` ; qui voit l'écran peut aussi y écrire, comme dans l'API.
+- **À savoir** : `DELETE` désactive. La liste n'a pas l'adresse : lire la fiche avant de modifier, sinon elle serait effacée.
 
 ### clinic
 
-Coordonnées de la clinique et paramètres cliniques.
+Identité de l'établissement, imprimée sur les ordonnances et les factures.
 
-- **Écran** : onglet Clinique de `/parametres`.
+- **Écran** : rubrique Établissement de `/parametres` (`?tab=clinique`).
 - **API** : `/clinic/settings/` et `/clinic/settings/update/`.
-- **Permission** : `settings:manage`.
+- **Permission** : `config.view` pour lire, `config.manage` pour modifier.
+- **À savoir** : les âges et seuils rendus avec ces réglages sont une copie du registre ; ils se modifient dans [reglages](#reglages).
 
 ### medicaments-admin
 
 Liste locale des médicaments proposés dans les ordonnances.
 
-- **Écran** : onglet Médicaments de `/parametres`.
-- **API** : `/depistage/medicaments/`, `{id}/toggle`, `import-rxnorm`.
-- **Permission** : `settings:manage`.
+- **Écran** : rubrique Médicaments de `/parametres`.
+- **API** : `/depistage/medicaments/`, `{id}/toggle`.
+- **Permission** : `config.manage`.
 
 ### notifications
 

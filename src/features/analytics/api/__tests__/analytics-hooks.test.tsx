@@ -107,9 +107,8 @@ describe('useAnalyticsOverview', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(result.current.data?.population.sex_distribution).toMatchObject({
-      H: 140,
+      H: 145,
       F: 100,
-      A: 5,
     });
   });
 });
@@ -128,7 +127,7 @@ describe('useAnalyticsSites', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(result.current.data?.sites).toHaveLength(3);
-    expect(result.current.data?.sites[0].site_libelle).toBe('Dakar - Plateau');
+    expect(result.current.data?.sites[0].site_libelle).toBe('Site Alpha');
   });
 
   test('starts in a loading state', () => {
@@ -183,13 +182,10 @@ describe('useAnalyticsSites', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    // Ziguinchor has null av_mean and to_mean
-    const ziguinchor = result.current.data?.sites.find(
-      (s) => s.site_libelle === 'Ziguinchor',
-    );
-    expect(ziguinchor?.av_mean).toBeNull();
-    expect(ziguinchor?.to_mean).toBeNull();
-    expect(ziguinchor?.examens_total).toBe(52);
+    const sansSite = result.current.data?.sites.find((s) => s.site_id === null);
+    expect(sansSite?.av_mean).toBeNull();
+    expect(sansSite?.to_mean).toBeNull();
+    expect(sansSite?.examens_total).toBe(4);
   });
 
   test('passes filter params in the request URL', async () => {

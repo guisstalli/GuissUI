@@ -1,21 +1,37 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-import type { ChannelMessagesPage } from '../types';
+import type { ChannelMessage, ChannelMessagesPage } from '../types';
 
-/** Derniers messages reçus et envoyés, tous canaux, du plus récent au plus ancien. */
-export const getMessagesQueryOptions = (limit: number) =>
-  queryOptions<ChannelMessagesPage>({
-    queryKey: ['agent-channel-messages', limit],
-    queryFn: () =>
-      api.get('/agent-channels/messages/', {
-        params: { limit },
+const PAR_TRANCHE = 50;
+
+const cle = ({ direction, id }: ChannelMessage) => `${direction}-${id}`;
+
+/** Messages reçus et envoyés, tous canaux, du plus récent au plus ancien. */
+export const getMessagesQueryOptions = () =>
+  infiniteQueryOptions({
+    queryKey: ['agent-channel-messages', 'liste'],
+    queryFn: ({ pageParam }) =>
+      api.get<ChannelMessagesPage>('/agent-channels/messages/', {
+        params: { limit: PAR_TRANCHE, offset: pageParam },
         silentErrors: true,
       }),
-    placeholderData: (precedents) => precedents,
+    initialPageParam: 0,
+    getNextPageParam: ({ count, results }, _tranches, debut) => {
+      const suite = debut + results.length;
+      return results.length > 0 && suite < count ? suite : undefined;
+    },
+    // Un message arrivé entre deux tranches décale la suivante : même ligne
+    // deux fois.
+    select: ({ pages }) => [
+      ...new Map(
+        pages
+          .flatMap(({ results }) => results)
+          .map((message) => [cle(message), message]),
+      ).values(),
+    ],
     refetchInterval: 15_000,
   });
 
-export const useMessages = (limit: number) =>
-  useQuery(getMessagesQueryOptions(limit));
+export const useMessages = () => useInfiniteQuery(getMessagesQueryOptions());

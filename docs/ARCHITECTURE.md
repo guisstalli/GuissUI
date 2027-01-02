@@ -311,6 +311,7 @@ Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` l
 | `Bandeau` | `bandeau/bandeau` | Message qui reste dans la page : `alerte`, `anormal` (échec de chargement), `info` |
 | `PhraseLecture` | `phrase-lecture/phrase-lecture` | Phrase qui explique les chiffres ou le graphique |
 | `EtatVide` | `etat-vide/etat-vide` | Liste vide et suite possible. Jamais pour une erreur |
+| `EtatFerme` | `etat-ferme/etat-ferme` | Écran que le serveur n'ouvre pas, avec `estFerme(erreur)` |
 | `Segments` | `segments/segments` | Choix court : `usage="filtre"`, ou `usage="reponse"` pour une question. `valeur={null}` : rien n'est choisi |
 | `QuestionOuiNon` | `segments/question-oui-non` | Question d'un formulaire clinique : Oui, Non, et « Non renseigné » si besoin. Aucune réponse d'avance |
 | `ChampNombre` | `champ-nombre/champ-nombre` | Mesure tapée avec virgule ou point, effaçable ; vide vaut `null`, jamais 0 |
@@ -326,6 +327,7 @@ Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` l
 | `Button` | `button` | Bouton de 32 px ; `isLoading`, `icon`, `variant="saved"` |
 | `Input`, `Checkbox` | `input`, `checkbox/checkbox` | Les mêmes que dans `form` |
 | `ChampSaisie`, `LigneLue` | `champ-saisie/champ-saisie` | Champ avec libellé, refus et avis, en pile ou en ligne ; la même ligne en lecture, dans une `<dl>` |
+| `CarteReglage` | `carte-reglage/carte-reglage` | Carte d'un groupe de réglages : titre, étiquette, champs, bande d'enregistrement ; `classeLectureSeule` garde les valeurs lisibles sans droit de modifier |
 | `Initiales` | `initiales/initiales` | Pastille d'initiales, colorée par type de patient |
 | `PiedPages` | `pied-pages/pied-pages` | « Page 1 sur 3 », Précédent et Suivant ; rien s'il n'y a qu'une page |
 
