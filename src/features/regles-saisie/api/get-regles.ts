@@ -34,7 +34,10 @@ export const registreSchema = z.object({
 export type Registre = z.infer<typeof registreSchema>;
 
 export const getReglesSaisie = (): Promise<Registre> =>
-  api.get<Registre>('/depistage/regles-saisie/');
+  api.get<Registre>('/depistage/regles-saisie/', {
+    silentErrors: true,
+    silentForbidden: true,
+  });
 
 export const getReglesSaisieQueryOptions = () =>
   queryOptions({
