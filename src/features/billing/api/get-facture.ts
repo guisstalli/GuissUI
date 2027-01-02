@@ -4,7 +4,7 @@ import { api } from '@/lib/api-client';
 
 import type { Facture } from '../types/schemas';
 
-const getFacture = (id: number): Promise<Facture> =>
+export const getFacture = (id: number): Promise<Facture> =>
   api.get(`/billing/factures/${id}/`);
 
 export const getFactureQueryOptions = (id: number) =>

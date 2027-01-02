@@ -18,8 +18,8 @@ vi.mock('next-auth/react', async () => {
 
 import { useAddPaiement } from '../add-paiement';
 import { useAnnulerFacture } from '../annuler-facture';
-import { useCreateFacture } from '../create-facture';
 import { useEmettreFacture } from '../emettre-facture';
+import { useEnregistrerFacture } from '../enregistrer-facture';
 import { useFacture } from '../get-facture';
 import { useFactures } from '../get-factures';
 
@@ -110,45 +110,118 @@ describe('useFacture', () => {
   });
 });
 
-// ─── useCreateFacture ─────────────────────────────────────────────────────────
+// ─── useEnregistrerFacture ────────────────────────────────────────────────────
 
-describe('useCreateFacture', () => {
-  test('calls the POST endpoint and invokes onSuccess callback', async () => {
-    const onSuccess = vi.fn();
-    const wrapper = createWrapper();
-    const { result } = renderHook(
-      () => useCreateFacture({ mutationConfig: { onSuccess } }),
-      { wrapper },
-    );
-
-    result.current.mutate({
-      site_id: 1,
-      patient_nom: 'Dupont',
-      patient_prenom: 'Alice',
-      lignes: [{ prestation_id: 1, quantite: 1, prix_unitaire: '25000.00' }],
+describe('useEnregistrerFacture', () => {
+  const API = 'http://localhost:8000/billing/factures/';
+  const creation = {
+    site_id: 1,
+    patient_nom: 'Dupont',
+    patient_prenom: 'Alice',
+    lignes: [{ prestation_id: 1, quantite: 1, prix_unitaire: '25000' }],
+  };
+  const paiement = {
+    montant: '25000',
+    mode: 'wave' as const,
+    date_paiement: '2026-05-11',
+    reference: '',
+  };
+  const rendre = () =>
+    renderHook(() => useEnregistrerFacture(), { wrapper: createWrapper() })
+      .result;
+  /** Note chaque appel d'écriture, dans l'ordre. */
+  const suivre = () => {
+    const appels: string[] = [];
+    server.events.removeAllListeners();
+    server.events.on('request:start', ({ request }) => {
+      if (request.method !== 'GET') {
+        appels.push(`${request.method} ${new URL(request.url).pathname}`);
+      }
     });
+    return appels;
+  };
 
+  test('sans paiement : crée un brouillon, et rien d’autre', async () => {
+    const appels = suivre();
+    const result = rendre();
+    result.current.mutate({ facture: { creation } });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(onSuccess).toHaveBeenCalledOnce();
-    expect(onSuccess.mock.calls[0][0].numero).toBe('FAC-2026-099');
+    expect(result.current.data?.etape).toBe('brouillon');
+    expect(appels).toEqual(['POST /billing/factures/']);
   });
 
-  test('enters an error state when the API returns a server error', async () => {
+  test('avec paiement : crée, émet, puis encaisse', async () => {
+    const appels = suivre();
+    const result = rendre();
+    result.current.mutate({ facture: { creation }, paiement });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.etape).toBe('encaissee');
+    expect(appels).toEqual([
+      'POST /billing/factures/',
+      'POST /billing/factures/99/emettre/',
+      'POST /billing/factures/99/paiements/',
+    ]);
+  });
+
+  test('complète un brouillon existant au lieu d’en créer un second', async () => {
+    let corps: unknown;
+    server.use(
+      http.patch(`${API}7/`, async ({ request }) => {
+        corps = await request.json();
+        return HttpResponse.json({ id: 7, numero: 'FAC-7', montant_paye: '0' });
+      }),
+    );
+    const appels = suivre();
+    const result = rendre();
+    const changement = { lignes: creation.lignes, notes: '' };
+    result.current.mutate({ facture: { brouillonId: 7, changement } });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(corps).toEqual(changement);
+    expect(appels).toEqual(['PATCH /billing/factures/7/']);
+  });
+
+  test('création refusée : erreur, et aucun paiement tenté', async () => {
+    server.use(http.post(API, () => new HttpResponse(null, { status: 500 })));
+    const appels = suivre();
+    const result = rendre();
+    result.current.mutate({ facture: { creation }, paiement });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(appels).toEqual(['POST /billing/factures/']);
+  });
+
+  const paiementPerdu = (montant_paye: string) =>
     server.use(
       http.post(
-        'http://localhost:8000/billing/factures/',
-        () => new HttpResponse(null, { status: 500 }),
+        `${API}:id/paiements/`,
+        () => new HttpResponse(null, { status: 502 }),
+      ),
+      http.get(`${API}99/`, () =>
+        HttpResponse.json({
+          id: 99,
+          numero: 'FAC-2026-099',
+          statut: montant_paye === '0.00' ? 'emise' : 'payee',
+          montant_paye,
+        }),
       ),
     );
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useCreateFacture(), { wrapper });
 
-    result.current.mutate({
-      site_id: 1,
-      lignes: [{ quantite: 1, prix_unitaire: '100.00' }],
+  test('paiement refusé : rend la facture émise, à reprendre', async () => {
+    paiementPerdu('0.00');
+    const result = rendre();
+    result.current.mutate({ facture: { creation }, paiement });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toMatchObject({
+      etape: 'interrompu',
+      facture: { id: 99, statut: 'emise' },
     });
+  });
 
-    await waitFor(() => expect(result.current.isError).toBe(true));
+  test('réponse perdue mais paiement enregistré : pas de seconde tentative', async () => {
+    paiementPerdu('25000.00');
+    const result = rendre();
+    result.current.mutate({ facture: { creation }, paiement });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.etape).toBe('encaissee');
   });
 });
 

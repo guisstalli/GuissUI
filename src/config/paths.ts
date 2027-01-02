@@ -153,9 +153,6 @@ export const paths = {
       getHref: ({ rdv }: { rdv?: number } = {}) =>
         avecParametres('/facturation', { rdv }),
     },
-    detail: {
-      getHref: (id: number | string) => `/facturation/${id}`,
-    },
   },
 
   // Sites

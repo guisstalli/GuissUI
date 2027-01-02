@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
@@ -15,6 +15,19 @@ const aStatut =
   ({ statut }: Facture) =>
     statuts.includes(statut);
 
+const lireFactureDuRdv = (rendezVousId: number) =>
+  queryOptions({
+    queryKey: ['factures', 'du-rdv', rendezVousId],
+    queryFn: async (): Promise<Facture | null> => {
+      const { results } = await getFacturesDuRdv(rendezVousId);
+      return (
+        results.find(aStatut('emise', 'payee')) ??
+        results.find(aStatut('brouillon')) ??
+        null
+      );
+    },
+  });
+
 /**
  * La facture d'un rendez-vous : d'abord celle déjà émise ou payée, sinon le
  * brouillon que l'API crée à la confirmation. Une facture annulée ne compte
@@ -22,14 +35,10 @@ const aStatut =
  */
 export const useFactureDuRdv = (rendezVousId: number | null) =>
   useQuery({
-    queryKey: ['factures', 'du-rdv', rendezVousId],
-    queryFn: async (): Promise<Facture | null> => {
-      const { results } = await getFacturesDuRdv(rendezVousId as number);
-      return (
-        results.find(aStatut('emise', 'payee')) ??
-        results.find(aStatut('brouillon')) ??
-        null
-      );
-    },
+    ...lireFactureDuRdv(rendezVousId ?? 0),
     enabled: rendezVousId !== null,
   });
+
+/** Les mêmes, pour plusieurs rendez-vous, dans leur ordre. */
+export const useFacturesDesRdv = (rendezVousIds: readonly number[]) =>
+  useQueries({ queries: rendezVousIds.map(lireFactureDuRdv) });
