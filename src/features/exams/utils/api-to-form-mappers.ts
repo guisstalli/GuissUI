@@ -122,15 +122,9 @@ export const mapVisualAcuityApiToForm = (
  * - og_a → og_axis (Axe OG)
  * - avog → og_visual_acuity (Acuité visuelle OG)
  *
- * Rétinoscopie OD:
- * - retinoscopie_focale_h → retino_od_sphere (Focale Horizontale)
- * - retinoscopie_focale_v → retino_od_cylinder (Focale Verticale)
- * - retinoscopie_axe_h → retino_od_axis (Axe Horizontal)
- *
- * Rétinoscopie OG:
- * - retinoscopie_avec_focale_h → retino_og_sphere (Focale Horizontale)
- * - retinoscopie_avec_focale_v → retino_og_cylinder (Focale Verticale)
- * - retinoscopie_avec_axe_h → retino_og_axis (Axe Horizontal)
+ * Rétinoscopie : l'API garde UNE mesure par examen, sans distinguer l'œil.
+ * - retinoscopie_focale_h / _focale_v / _axe_h → retino_* (sans cycloplégie)
+ * - retinoscopie_avec_focale_h / _avec_focale_v / _avec_axe_h → cyclo_* (avec)
  *
  * Global:
  * - dp → dp (Distance pupillaire)
@@ -172,21 +166,14 @@ export const mapRefractionApiToForm = (
     // Addition (vision de près)
     addition_od: toNumber(data.addition_od),
     addition_og: toNumber(data.addition_og),
-    // Rétinoscopie OD (Focale H, Focale V, Axe H)
-    retino_od_sphere: toNumber(data.retinoscopie_focale_h),
-    retino_od_cylinder: toNumber(data.retinoscopie_focale_v),
-    retino_od_axis: toNumber(data.retinoscopie_axe_h),
-    // Rétinoscopie OG (même base que standard, backend sans différenciation OG)
-    retino_og_sphere: toNumber(data.retinoscopie_focale_h),
-    retino_og_cylinder: toNumber(data.retinoscopie_focale_v),
-    retino_og_axis: toNumber(data.retinoscopie_axe_h),
-    // Rétinoscopie cycloplégique
-    cyclo_od_sphere: toNumber(data.retinoscopie_avec_focale_h),
-    cyclo_od_cylinder: toNumber(data.retinoscopie_avec_focale_v),
-    cyclo_od_axis: toNumber(data.retinoscopie_avec_axe_h),
-    cyclo_og_sphere: toNumber(data.retinoscopie_avec_focale_h),
-    cyclo_og_cylinder: toNumber(data.retinoscopie_avec_focale_v),
-    cyclo_og_axis: toNumber(data.retinoscopie_avec_axe_h),
+    // Rétinoscopie sans cycloplégie
+    retino_focale_h: toNumber(data.retinoscopie_focale_h),
+    retino_focale_v: toNumber(data.retinoscopie_focale_v),
+    retino_axe: toNumber(data.retinoscopie_axe_h),
+    // Rétinoscopie avec cycloplégie
+    cyclo_focale_h: toNumber(data.retinoscopie_avec_focale_h),
+    cyclo_focale_v: toNumber(data.retinoscopie_avec_focale_v),
+    cyclo_axe: toNumber(data.retinoscopie_avec_axe_h),
     // Distance pupillaire
     dp: toNumber(data.dp),
   };
@@ -259,7 +246,7 @@ export const mapBiomicroscopyAnteriorApiToForm = (
 ): BiomicroscopyAnterior | undefined => {
   if (!data) return undefined;
   return {
-    segment: (data.segment || 'NORMAL') as Segment,
+    segment: (data.segment || null) as Segment | null,
     cornee: data.cornee as BiomicroscopyAnterior['cornee'],
     cornee_autre: data.cornee_autre ?? null,
     profondeur: data.profondeur as BiomicroscopyAnterior['profondeur'],
@@ -288,7 +275,7 @@ export const mapBiomicroscopyPosteriorApiToForm = (
 ): BiomicroscopyPosterior | undefined => {
   if (!data) return undefined;
   return {
-    segment: (data.segment || 'NORMAL') as Segment,
+    segment: (data.segment || null) as Segment | null,
     vitre: data.vitre as BiomicroscopyPosterior['vitre'],
     vitre_autres: data.vitre_autres ?? null,
     papille: data.papille as BiomicroscopyPosterior['papille'],

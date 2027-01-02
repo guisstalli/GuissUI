@@ -33,7 +33,6 @@ import {
 } from '@/features/exams/types/schemas';
 import {
   BLOCS_ADULTE,
-  BLOCS_PREREMPLIS,
   BLOCS_TECHNIQUES,
   BLOCS_VOLET_CLINIQUE,
   blocsExamenAdulte,
@@ -231,25 +230,19 @@ export function useAdultExamPage() {
         og_cylinder: null,
         og_axis: null,
         og_visual_acuity: null,
-        retino_od_sphere: null,
-        retino_od_cylinder: null,
-        retino_od_axis: null,
-        retino_og_sphere: null,
-        retino_og_cylinder: null,
-        retino_og_axis: null,
-        cyclo_od_sphere: null,
-        cyclo_od_cylinder: null,
-        cyclo_od_axis: null,
-        cyclo_og_sphere: null,
-        cyclo_og_cylinder: null,
-        cyclo_og_axis: null,
+        retino_focale_h: null,
+        retino_focale_v: null,
+        retino_axe: null,
+        cyclo_focale_h: null,
+        cyclo_focale_v: null,
+        cyclo_axe: null,
         dp: null,
         cycloplegie: null,
       },
       ocularTension: { od: null, og: null },
       pachymetry: { od: null, og: null, cto_od: null, cto_og: null },
       plaintes: {
-        eye_symptom: ['AUCUN'],
+        eye_symptom: [],
         autre: null,
         diplopie: false,
         diplopie_type: null,
@@ -404,8 +397,6 @@ export function useAdultExamPage() {
         // Un médecin valide une conclusion préparée en l'enregistrant, même
         // sans la changer (PRE-8).
         toujours: section === 'conclusion' ? ['conclusion'] : [],
-        // Enregistrer la conclusion n'affirme rien sur le volet clinique.
-        siVus: section === 'clinical' ? BLOCS_PREREMPLIS : [],
         forcer: aRelire,
         valider: () =>
           validerSection(

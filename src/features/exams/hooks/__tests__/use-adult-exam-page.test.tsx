@@ -181,10 +181,6 @@ describe('B. blocs modifiés et version', () => {
     const page = await ouvrir({
       examen: { ...EXAMEN_ADULTE, clinical_examen: null },
     });
-    act(() => {
-      page.result.current.saisie.marquerVu('plaintes');
-      page.result.current.saisie.marquerVu('od.bp_sg_anterieur');
-    });
     page.taper('conclusion.observation', 'À revoir');
     await page.enregistrer('conclusion');
     expect(Object.keys(page.serveur.envois[0].corps)).toEqual(['conclusion']);
@@ -196,19 +192,15 @@ describe('B. blocs modifiés et version', () => {
     });
   });
 
-  it('premier enregistrement du volet : la saisie et les blocs préremplis affichés, pas les autres', async () => {
+  it("premier enregistrement du volet : seule la saisie part, rien n'est affirmé pour les autres blocs", async () => {
     const page = await ouvrir({
       examen: { ...EXAMEN_ADULTE, clinical_examen: null },
     });
-    act(() => page.result.current.saisie.marquerVu('plaintes'));
     page.taper('perimetry.score_esternmen', 5);
     await page.enregistrer('clinical');
-    expect(Object.keys(page.serveur.envois[0].corps).sort()).toEqual([
-      'perimetry',
-      'plaintes',
-    ]);
+    expect(Object.keys(page.serveur.envois[0].corps)).toEqual(['perimetry']);
     expect(page.result.current.sectionStatus.clinical).toMatchObject({
-      plaintes: true,
+      plaintes: false,
       biomicroscopy: false,
       perimetry: true,
     });

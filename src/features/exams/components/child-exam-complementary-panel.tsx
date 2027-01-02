@@ -9,13 +9,9 @@ import { BiomicroscopyPosteriorForm } from '@/features/exams/components/forms/bi
 import { ExamensAdditionelsSection } from '@/features/exams/components/forms/examens-additionnels-section';
 import { PerimetryForm } from '@/features/exams/components/forms/perimetry-form';
 import { PlaintesForm } from '@/features/exams/components/forms/plaintes-form';
-import { BLOCS_BIOMICROSCOPIE } from '@/features/exams/utils/blocs-examen';
 import { cn } from '@/lib/utils';
 
-import { BlocVu } from './bloc-vu';
 import { ChildExamAttachmentsSection } from './child-exam-attachments-section';
-
-const BLOC_PLAINTES = ['plaintes'] as const;
 
 type ComplementarySubsection =
   | 'plaintes'
@@ -40,7 +36,6 @@ interface ChildExamComplementaryPanelProps {
   setComplementarySubsection: (s: ComplementarySubsection) => void;
   handleSaveComplementary: () => void;
   isSaving: boolean;
-  marquerVu: (bloc: string) => void;
   clinicalExamId?: number;
 }
 
@@ -50,7 +45,6 @@ export function ChildExamComplementaryPanel({
   setComplementarySubsection,
   handleSaveComplementary,
   isSaving,
-  marquerVu,
   clinicalExamId,
 }: ChildExamComplementaryPanelProps) {
   return (
@@ -89,9 +83,7 @@ export function ChildExamComplementaryPanel({
       </div>
 
       {complementarySubsection === 'plaintes' && (
-        <BlocVu blocs={BLOC_PLAINTES} onVu={marquerVu}>
-          <PlaintesForm namePrefix="plaintes" />
-        </BlocVu>
+        <PlaintesForm namePrefix="plaintes" />
       )}
       {complementarySubsection === 'perimetry' && (
         <div className="rounded-lg border border-border bg-card p-4">
@@ -100,40 +92,38 @@ export function ChildExamComplementaryPanel({
         </div>
       )}
       {complementarySubsection === 'biomicroscopy' && (
-        <BlocVu blocs={BLOCS_BIOMICROSCOPIE} onVu={marquerVu}>
-          <div className="rounded-lg border border-border bg-card p-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Biomicroscopie — OD</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <BiomicroscopyAnteriorForm
-                  namePrefix="od.bp_sg_anterieur"
-                  eyeLabel="OD"
-                />
-                <BiomicroscopyPosteriorForm
-                  namePrefix="od.bp_sg_posterieur"
-                  eyeLabel="OD"
-                />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Biomicroscopie — OG</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <BiomicroscopyAnteriorForm
-                  namePrefix="og.bp_sg_anterieur"
-                  eyeLabel="OG"
-                />
-                <BiomicroscopyPosteriorForm
-                  namePrefix="og.bp_sg_posterieur"
-                  eyeLabel="OG"
-                />
-              </CardContent>
-            </Card>
-          </div>
-        </BlocVu>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Biomicroscopie — OD</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <BiomicroscopyAnteriorForm
+                namePrefix="od.bp_sg_anterieur"
+                eyeLabel="OD"
+              />
+              <BiomicroscopyPosteriorForm
+                namePrefix="od.bp_sg_posterieur"
+                eyeLabel="OD"
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Biomicroscopie — OG</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <BiomicroscopyAnteriorForm
+                namePrefix="og.bp_sg_anterieur"
+                eyeLabel="OG"
+              />
+              <BiomicroscopyPosteriorForm
+                namePrefix="og.bp_sg_posterieur"
+                eyeLabel="OG"
+              />
+            </CardContent>
+          </Card>
+        </div>
       )}
       {complementarySubsection !== 'attachments' && (
         <div className="mt-6 flex justify-end border-t border-border pt-4">

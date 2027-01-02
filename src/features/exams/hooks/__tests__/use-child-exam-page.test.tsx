@@ -159,11 +159,11 @@ describe('examen enfant : saisie conservée et envois réduits', () => {
     ]);
   });
 
-  it('un examen complémentaire vierge ne garde que ce qui a été affiché', async () => {
+  it("un examen complémentaire vierge n'écrit que ce qui a été saisi", async () => {
     const view = await ouvrir({
       examen: { ...EXAMEN_ENFANT, clinical_examen: null },
     });
-    act(() => view.page().saisie.marquerVu('plaintes'));
+    view.taper('plaintes.eye_symptom', ['AUCUN']);
     await act(() => view.page().handleSaveComplementary());
     expect(Object.keys(view.serveur.envois[0].corps)).toEqual([
       'simplified_clinical_exam',

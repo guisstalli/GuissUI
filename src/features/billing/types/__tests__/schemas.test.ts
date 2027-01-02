@@ -225,13 +225,12 @@ describe('PaiementCreateSchema', () => {
   });
 
   test('accepts all valid mode values', () => {
+    // Les quatre modes de GuissAPI (Paiement.Mode), ni plus ni moins.
     for (const mode of [
       'especes',
-      'cheque',
+      'wave',
+      'orange_money',
       'virement',
-      'carte',
-      'mobile_money',
-      'autre',
     ] as const) {
       const result = PaiementCreateSchema.safeParse({
         montant: '1000.00',

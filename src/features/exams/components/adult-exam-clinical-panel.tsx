@@ -10,14 +10,10 @@ import { ExamensAdditionelsSection } from '@/features/exams/components/forms/exa
 import { PerimetryForm } from '@/features/exams/components/forms/perimetry-form';
 import { PlaintesForm } from '@/features/exams/components/forms/plaintes-form';
 import type { ClinicalSubsection } from '@/features/exams/types/adult-exam';
-import { BLOCS_BIOMICROSCOPIE } from '@/features/exams/utils/blocs-examen';
 import { usePersistentLocalTabState } from '@/hooks/use-persistent-tab-state';
 
 import type { SectionStatus } from './adult-exam-types';
-import { BlocVu } from './bloc-vu';
 import { ExamAttachmentsSection } from './exam-attachments-section';
-
-const BLOC_PLAINTES = ['plaintes'] as const;
 
 interface AdultExamClinicalPanelProps {
   clinicalSubsection: ClinicalSubsection;
@@ -25,7 +21,6 @@ interface AdultExamClinicalPanelProps {
   sectionStatus: SectionStatus;
   handleSaveSection: (section: 'clinical') => void;
   isSaving: boolean;
-  marquerVu: (bloc: string) => void;
   // Attachments
   clinicalExamId?: number;
   onUploaded?: () => void;
@@ -37,7 +32,6 @@ export function AdultExamClinicalPanel({
   sectionStatus,
   handleSaveSection,
   isSaving,
-  marquerVu,
   clinicalExamId,
   onUploaded,
 }: AdultExamClinicalPanelProps) {
@@ -113,9 +107,7 @@ export function AdultExamClinicalPanel({
         </TabsList>
 
         <TabsContent value="plaintes" className="p-6">
-          <BlocVu blocs={BLOC_PLAINTES} onVu={marquerVu}>
-            <PlaintesForm namePrefix="plaintes" />
-          </BlocVu>
+          <PlaintesForm namePrefix="plaintes" />
           <div className="mt-6 flex justify-end border-t border-border pt-4">
             <Button
               type="button"
@@ -134,68 +126,62 @@ export function AdultExamClinicalPanel({
 
         <TabsContent value="biomicroscopy" className="space-y-8 p-6">
           {/* Biomicroscopy with Eye Tabs */}
-          <BlocVu blocs={BLOCS_BIOMICROSCOPIE} onVu={marquerVu}>
-            <Tabs
-              value={biomicroEye}
-              onValueChange={setBiomicroEye}
-              className="w-full"
-            >
-              <TabsList className="mb-4 grid w-full grid-cols-2">
-                <TabsTrigger value="od">OD (Oeil Droit)</TabsTrigger>
-                <TabsTrigger value="og">OG (Oeil Gauche)</TabsTrigger>
-              </TabsList>
+          <Tabs
+            value={biomicroEye}
+            onValueChange={setBiomicroEye}
+            className="w-full"
+          >
+            <TabsList className="mb-4 grid w-full grid-cols-2">
+              <TabsTrigger value="od">OD (Oeil Droit)</TabsTrigger>
+              <TabsTrigger value="og">OG (Oeil Gauche)</TabsTrigger>
+            </TabsList>
 
-              <TabsContent value="od" className="space-y-6">
-                <Tabs value={odSegment} onValueChange={setOdSegment}>
-                  <TabsList>
-                    <TabsTrigger value="anterior">
-                      Segment Antérieur
-                    </TabsTrigger>
-                    <TabsTrigger value="posterior">
-                      Segment Postérieur
-                    </TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="anterior" className="pt-4">
-                    <BiomicroscopyAnteriorForm
-                      namePrefix="od.bp_sg_anterieur"
-                      eyeLabel="OD"
-                    />
-                  </TabsContent>
-                  <TabsContent value="posterior" className="pt-4">
-                    <BiomicroscopyPosteriorForm
-                      namePrefix="od.bp_sg_posterieur"
-                      eyeLabel="OD"
-                    />
-                  </TabsContent>
-                </Tabs>
-              </TabsContent>
+            <TabsContent value="od" className="space-y-6">
+              <Tabs value={odSegment} onValueChange={setOdSegment}>
+                <TabsList>
+                  <TabsTrigger value="anterior">Segment Antérieur</TabsTrigger>
+                  <TabsTrigger value="posterior">
+                    Segment Postérieur
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="anterior" className="pt-4">
+                  <BiomicroscopyAnteriorForm
+                    namePrefix="od.bp_sg_anterieur"
+                    eyeLabel="OD"
+                  />
+                </TabsContent>
+                <TabsContent value="posterior" className="pt-4">
+                  <BiomicroscopyPosteriorForm
+                    namePrefix="od.bp_sg_posterieur"
+                    eyeLabel="OD"
+                  />
+                </TabsContent>
+              </Tabs>
+            </TabsContent>
 
-              <TabsContent value="og" className="space-y-6">
-                <Tabs value={ogSegment} onValueChange={setOgSegment}>
-                  <TabsList>
-                    <TabsTrigger value="anterior">
-                      Segment Antérieur
-                    </TabsTrigger>
-                    <TabsTrigger value="posterior">
-                      Segment Postérieur
-                    </TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="anterior" className="pt-4">
-                    <BiomicroscopyAnteriorForm
-                      namePrefix="og.bp_sg_anterieur"
-                      eyeLabel="OG"
-                    />
-                  </TabsContent>
-                  <TabsContent value="posterior" className="pt-4">
-                    <BiomicroscopyPosteriorForm
-                      namePrefix="og.bp_sg_posterieur"
-                      eyeLabel="OG"
-                    />
-                  </TabsContent>
-                </Tabs>
-              </TabsContent>
-            </Tabs>
-          </BlocVu>
+            <TabsContent value="og" className="space-y-6">
+              <Tabs value={ogSegment} onValueChange={setOgSegment}>
+                <TabsList>
+                  <TabsTrigger value="anterior">Segment Antérieur</TabsTrigger>
+                  <TabsTrigger value="posterior">
+                    Segment Postérieur
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="anterior" className="pt-4">
+                  <BiomicroscopyAnteriorForm
+                    namePrefix="og.bp_sg_anterieur"
+                    eyeLabel="OG"
+                  />
+                </TabsContent>
+                <TabsContent value="posterior" className="pt-4">
+                  <BiomicroscopyPosteriorForm
+                    namePrefix="og.bp_sg_posterieur"
+                    eyeLabel="OG"
+                  />
+                </TabsContent>
+              </Tabs>
+            </TabsContent>
+          </Tabs>
 
           <div className="flex justify-end border-t border-border pt-4">
             <Button

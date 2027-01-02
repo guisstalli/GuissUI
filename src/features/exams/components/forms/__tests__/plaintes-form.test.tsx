@@ -363,18 +363,18 @@ describe('PlaintesForm', () => {
   // --------------------------------------------------------------------------
 
   describe('validation à la soumission', () => {
-    it('affiche une erreur si aucun symptôme sélectionné', async () => {
-      // Arrange
+    it('rien de coché est accepté : « pas demandé » n’est pas « aucun »', async () => {
       const user = userEvent.setup();
       render(<PlaintesFormWrapper />);
 
-      // Act
+      for (const case_ of screen.getAllByRole('checkbox')) {
+        expect(case_).not.toBeChecked();
+      }
       await user.click(screen.getByRole('button', { name: /soumettre/i }));
 
-      // Assert
       expect(
-        await screen.findByText(/au moins un symptôme/i),
-      ).toBeInTheDocument();
+        screen.queryByText(/au moins un symptôme/i),
+      ).not.toBeInTheDocument();
     });
 
     it('affiche une erreur si AUTRES coché mais autre non renseigné', async () => {

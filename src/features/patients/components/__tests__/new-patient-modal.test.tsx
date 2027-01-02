@@ -225,6 +225,9 @@ describe('NewPatientModal — site du patient', () => {
     await user.click(screen.getByRole('button', { name: /continuer/i }));
     await user.type(screen.getByPlaceholderText('Entrez le nom'), 'Essai');
     await user.type(screen.getByPlaceholderText('Entrez le prénom'), 'Awa');
+    const naissance = screen.getByLabelText(/date de naissance/i);
+    expect(naissance).toHaveValue('');
+    fireEvent.change(naissance, { target: { value: '1990-05-12' } });
     // Ouvrir une liste Radix dans une fenêtre modale boucle sous jsdom (les deux
     // pièges à focus se renvoient le focus) : on passe par le <select> natif.
     const natif = screen
@@ -235,6 +238,16 @@ describe('NewPatientModal — site du patient', () => {
       user.click(screen.getByRole('button', { name: /créer le patient/i }));
     return { recu, user, creer };
   }
+
+  test.each(['Patient adulte', 'Patient enfant'])(
+    '%s : la date de naissance est vide, jamais inventée',
+    async (type) => {
+      renderModal();
+      await userEvent.click(screen.getByText(type));
+      await userEvent.click(screen.getByRole('button', { name: /continuer/i }));
+      expect(screen.getByLabelText(/date de naissance/i)).toHaveValue('');
+    },
+  );
 
   test('sans site ni motif, rien ne part et le champ le dit', async () => {
     const { recu, creer } = await remplir();

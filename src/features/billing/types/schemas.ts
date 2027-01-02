@@ -12,11 +12,9 @@ export const FACTURE_STATUT_VALUES = [
 ] as const;
 export const PAIEMENT_MODE_VALUES = [
   'especes',
-  'cheque',
+  'wave',
+  'orange_money',
   'virement',
-  'carte',
-  'mobile_money',
-  'autre',
 ] as const;
 
 // ─── Prestation ───────────────────────────────────────────────────────────────
