@@ -168,9 +168,12 @@ describe('la journée', () => {
     );
     rendrePage(<RendezVousPage />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /n'ont pas pu être chargés/,
-    );
+    expect(await screen.findByText(/n'ont pas pu être chargés/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        /demandes des autres jours n'ont pas pu être chargées/,
+      ),
+    ).toBeVisible();
     expect(screen.getAllByText('indisponible')).toHaveLength(5);
   });
 
@@ -203,6 +206,55 @@ describe('la journée', () => {
       'href',
       `/gestion/rendez-vous?jour=${DEMAIN}&etat=attente`,
     );
+  });
+
+  describe('demandes des autres jours illisibles ou trop nombreuses', () => {
+    const attente = (reponse: () => Response | undefined) =>
+      server.use(
+        http.get(`${env.API_URL}/rendez-vous/`, ({ request }) =>
+          new URL(request.url).searchParams.get('statut') === 'en_attente'
+            ? reponse()
+            : undefined,
+        ),
+      );
+
+    test('une panne se dit et se réessaie', async () => {
+      let panne = true;
+      attente(() =>
+        panne ? new HttpResponse(null, { status: 500 }) : undefined,
+      );
+      const user = rendrePage(<RendezVousPage />);
+      const message = await screen.findByText(
+        /Les demandes des autres jours n'ont pas pu être chargées/,
+      );
+      panne = false;
+      await user.click(
+        within(message.closest('[role=alert]') as HTMLElement).getByRole(
+          'button',
+          { name: 'Réessayer' },
+        ),
+      );
+      expect(
+        await screen.findByRole('link', { name: `${dateLongue(DEMAIN)} (1)` }),
+      ).toBeVisible();
+    });
+
+    test('une liste coupée le dit', async () => {
+      attente(() =>
+        HttpResponse.json({
+          count: 230,
+          next: null,
+          previous: null,
+          results: [rdv(7, 'Lendemain', '09:00:00', 'en_attente', DEMAIN)],
+        }),
+      );
+      rendrePage(<RendezVousPage />);
+      expect(
+        await screen.findByText(
+          /229 demandes plus lointaines ne sont pas comptées/,
+        ),
+      ).toBeVisible();
+    });
   });
 });
 
