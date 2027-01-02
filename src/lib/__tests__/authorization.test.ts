@@ -183,6 +183,32 @@ describe('SUPERUSER role permissions', () => {
   });
 });
 
+describe('Rapports IA', () => {
+  it.each([ROLES.DOCTEUR, ROLES.SUPERUSER])(
+    '%s lit, demande, relit et diffuse',
+    (role) => {
+      for (const permission of [
+        'ai-reports:view',
+        'ai-reports:generate',
+        'ai-reports:approve',
+        'ai-reports:deliver',
+      ] as const) {
+        expect(hasPermission(makeUser(role), permission)).toBe(true);
+      }
+    },
+  );
+
+  it("l'accueil ne les lit, ne les relit ni ne les diffuse", () => {
+    for (const permission of [
+      'ai-reports:view',
+      'ai-reports:approve',
+      'ai-reports:deliver',
+    ] as const) {
+      expect(hasPermission(makeUser(ROLES.STAFF), permission)).toBe(false);
+    }
+  });
+});
+
 // =============================================================================
 // Role labels
 // =============================================================================

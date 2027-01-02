@@ -206,6 +206,46 @@ describe('pointer', () => {
     expect(pointages).toEqual([]);
   });
 
+  test('un homonyme déjà présent : Entrée ne pointe pas l’autre', async () => {
+    inscriptions = [
+      personne(1, 'Awa', 'inscrit'),
+      personne(7, 'Awa', 'present'),
+    ];
+    const user = afficher();
+    await screen.findAllByText('Awa Essai');
+    await user.type(await champ(), 'Awa{Enter}');
+    expect(screen.queryByText(/^Entrée/)).not.toBeInTheDocument();
+    expect(pointages).toEqual([]);
+
+    // Le numéro lève le doute.
+    await user.clear(await champ());
+    await user.type(await champ(), 'INS-2026-001{Enter}');
+    await waitFor(() =>
+      expect(pointages).toEqual([{ numero_inscription: 'INS-2026-001' }]),
+    );
+  });
+
+  test('liste incomplète : un homonyme peut manquer, Entrée attend', async () => {
+    server.use(
+      http.get(`${URL_EVENEMENT}/inscriptions/`, ({ request }) =>
+        HttpResponse.json({
+          count: 3000,
+          next: null,
+          previous: null,
+          results:
+            new URL(request.url).searchParams.get('offset') === '0'
+              ? inscriptions
+              : [],
+        }),
+      ),
+    );
+    const user = afficher();
+    await ligne('Awa');
+    await user.type(await champ(), 'awa{Enter}');
+    expect(screen.queryByText(/^Entrée/)).not.toBeInTheDocument();
+    expect(pointages).toEqual([]);
+  });
+
   test('le refus du serveur s’écrit tel quel, avec le nom', async () => {
     server.use(
       http.post(`${URL_EVENEMENT}/checkin/`, () =>

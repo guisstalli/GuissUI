@@ -25,6 +25,8 @@ export const createPatientViaApi = async (
         name: `E2E${uid}`,
         last_name: `Test${uid}`,
         date_de_naissance: '1985-06-15',
+        // L'API exige un site, ou la raison de son absence.
+        site_inconnu_motif: 'Essai automatique',
         sex: 'H',
         ...overrides,
       },
@@ -58,6 +60,8 @@ export const createChildPatientViaApi = async (
         name: `E2EChild${uid}`,
         last_name: `Test${uid}`,
         date_de_naissance: '2015-06-15',
+        // L'API exige un site, ou la raison de son absence.
+        site_inconnu_motif: 'Essai automatique',
         sex: 'H',
         ...overrides,
       },

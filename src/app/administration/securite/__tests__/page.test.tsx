@@ -190,6 +190,33 @@ describe('Journal de sécurité', () => {
     ).toBeVisible();
   });
 
+  test.each([
+    [
+      'en échec',
+      () => new HttpResponse(null, { status: 500 }),
+      /n'a pas pu être chargée/,
+    ],
+    [
+      'en attente',
+      () => new Promise<never>(() => undefined),
+      /se charge encore/,
+    ],
+  ])(
+    'liste des comptes %s : ne conclut pas qu’il n’y a rien',
+    async (_, reponse, dit) => {
+      const user = afficher();
+      server.use(http.get(`${env.API_URL}/users/`, reponse));
+      await screen.findAllByRole('listitem');
+      await user.type(screen.getByRole('searchbox'), 'awa');
+      expect(
+        await screen.findByText(/La recherche par personne est indisponible/),
+      ).toHaveTextContent(dit);
+      expect(
+        screen.queryByText('Aucune ligne ne correspond.'),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   test('un journal vide le dit', async () => {
     pages = {};
     afficher();

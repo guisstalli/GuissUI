@@ -82,7 +82,12 @@ function afficher(role: Role = 'ADMIN') {
     http.put(
       `${api}/users/permission-groups/:id/users/`,
       async ({ params, request }) => {
-        if (panne) return new HttpResponse(null, { status: 500 });
+        if (panne) {
+          return HttpResponse.json(
+            { message: 'Ce groupe est verrouillé.' },
+            { status: 400 },
+          );
+        }
         appels.push(`groupe ${params.id} ${await request.text()}`);
         groupes = [groupe(1, 'Facturation', [4]), groupes[1]];
         return HttpResponse.json(groupes[0]);
@@ -170,6 +175,9 @@ describe('Procédure de départ', () => {
       screen.getByRole('button', { name: 'Oui, mener la procédure' }),
     );
     expect(await screen.findByText(/Une étape a échoué/)).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Sortir de tous les groupes : Ce groupe est verrouillé.',
+    );
     expect(etats()).toEqual(['Fait', 'Échec', 'À faire', 'Fait']);
     expect(appels).toEqual(['compte 2 {"is_active":false}']);
 
@@ -179,6 +187,26 @@ describe('Procédure de départ', () => {
     );
     expect(await screen.findByText('Procédure terminée.')).toBeVisible();
     expect(appels.slice(1)).toEqual(['groupe 1 {"user_ids":[4]}', 'canal 8']);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  test('sans raison lisible du serveur, l’écran ne l’invente pas', async () => {
+    allerVers('/admin/utilisateurs/depart?compte=2');
+    const user = afficher();
+    server.use(
+      http.patch(`${env.API_URL}/users/:id/toggle-active/`, () =>
+        HttpResponse.text('<h1>Bad Gateway</h1>', { status: 502 }),
+      ),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Mener la procédure' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Oui, mener la procédure' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Désactiver le compte : le serveur n'a pas donné de raison.",
+    );
   });
 
   test("un compte déjà désactivé n'est pas désactivé une seconde fois", async () => {

@@ -107,6 +107,51 @@ describe('avancement', () => {
   });
 });
 
+describe('une valeur annexe entame l’étape sans la finir', () => {
+  const ANNEXES = {
+    visual_acuity: { parinaud_od: 4 },
+    refraction: { dp: 62 },
+  };
+
+  it('adulte', () => {
+    const technique = (donnees: object) =>
+      avancementAdulte({
+        ...EXAMEN_ADULTE,
+        technical_examen: donnees,
+      } as unknown as ExamenAdultDetailApi).technical;
+    expect(technique(ANNEXES)).toBe('partiel');
+    expect(technique({ ...ANNEXES, ocular_tension: { od: 15 } })).toBe(
+      'partiel',
+    );
+    expect(technique({})).toBe('vide');
+  });
+
+  it('enfant', () => {
+    expect(
+      avancementEnfant({
+        ...EXAMEN_ENFANT,
+        ...ANNEXES,
+      } as unknown as ExamenChildDetailApi).technical,
+    ).toBe('partiel');
+  });
+
+  it('conducteur : un OCT seul ne remplace pas le champ visuel exigé', () => {
+    const clinique = (perimetry: object) =>
+      avancementAdulte({
+        ...EXAMEN_ADULTE,
+        patient: { ...EXAMEN_ADULTE.patient, has_driver: true },
+        clinical_examen: { ...EXAMEN_ADULTE.clinical_examen, perimetry },
+      } as unknown as ExamenAdultDetailApi).clinical;
+    const oct = {
+      titre: 'OCT maculaire',
+      type_valeur: 'text',
+      value: 'Fovéa normale',
+    };
+    expect(clinique({ examens_additionnels: [oct] })).toBe('partiel');
+    expect(clinique({ score_esternmen: 0 })).toBe('fait');
+  });
+});
+
 describe('avancement chez l’enfant', () => {
   const lireEnfant = (donnees: object) =>
     avancementEnfant({

@@ -52,12 +52,20 @@ export function AdultExamTechnicalPanel({
           ))}
         </TabsList>
 
-        <fieldset disabled={lectureSeule} className="min-w-0 p-4 sm:p-6">
+        {/* La réfraction se bloque elle-même : sa rétinoscopie s'ouvre encore
+            en lecture. */}
+        <fieldset
+          disabled={lectureSeule && technicalSubsection !== 'refraction'}
+          className="min-w-0 p-4 sm:p-6"
+        >
           <TabsContent value="acuity">
             <VisualAcuityForm namePrefix="visualAcuity" />
           </TabsContent>
           <TabsContent value="refraction">
-            <RefractionForm namePrefix="refraction" />
+            <RefractionForm
+              namePrefix="refraction"
+              lectureSeule={lectureSeule}
+            />
           </TabsContent>
           <TabsContent value="tension" className="space-y-4">
             <div>

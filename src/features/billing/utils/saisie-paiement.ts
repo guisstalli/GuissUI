@@ -28,13 +28,18 @@ export function erreursPaiement(
   du: number,
 ): ErreursPaiement {
   const montant = montantPaye(saisie, du);
+  const illisible = Number.isNaN(montant) && saisie.montant?.trim();
   return {
-    ...(!(montant > 0) && { montant: 'Indiquez un montant supérieur à 0.' }),
+    ...(!(montant > 0) && {
+      montant: illisible
+        ? 'Écrivez le montant en chiffres, avec une virgule pour les centimes.'
+        : 'Indiquez un montant supérieur à 0.',
+    }),
     ...(!saisie.date && { date: 'Indiquez la date.' }),
   };
 }
 
-/** Un paiement partiel ou trop élevé est accepté par l'API : il se signale. */
+/** Un paiement partiel ou trop élevé se signale, sans bloquer l'encaissement. */
 export function avisPaiement(saisie: SaisiePaiement, du: number) {
   const montant = montantPaye(saisie, du);
   if (!(montant > 0) || montant === du) return undefined;

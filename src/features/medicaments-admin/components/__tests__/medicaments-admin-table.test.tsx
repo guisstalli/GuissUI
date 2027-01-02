@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, test } from 'vitest';
 
+import { useNotifications } from '@/components/ui/notifications';
 import { env } from '@/config/env';
 import { mockMedicaments } from '@/testing/mocks/handlers/medicaments-admin';
 import { server } from '@/testing/mocks/server';
@@ -39,6 +40,7 @@ const rendre = () => {
 };
 
 beforeEach(() => {
+  useNotifications.setState({ notifications: [] });
   listes = [];
   envois = [];
   server.use(
@@ -61,7 +63,6 @@ beforeEach(() => {
     }),
     http.post(API, noter),
     http.patch(`${API}:id/`, noter),
-    http.post(`${API}:id/toggle/`, noter),
   );
 });
 
@@ -157,22 +158,71 @@ describe('Médicaments proposés à la prescription', () => {
     expect(envois[0].corps).not.toHaveProperty('atc_code');
   });
 
-  test('désactiver et réactiver', async () => {
-    const user = rendre();
-    await user.click(
-      await screen.findByRole('button', { name: `Désactiver ${timolol.dci}` }),
+  describe('désactiver et réactiver', () => {
+    const bouton = (geste: string, dci: string) =>
+      screen.findByRole('button', { name: `${geste} ${dci}` });
+    const annonces = () =>
+      useNotifications.getState().notifications.map(({ title }) => title);
+    const repondre = (actif: boolean) =>
+      server.use(
+        http.patch(`${API}:id/`, async ({ request }) => {
+          await noter({ request });
+          return HttpResponse.json({ ...timolol, actif });
+        }),
+      );
+
+    test('envoie l’état voulu, jamais « l’inverse »', async () => {
+      const user = rendre();
+      await user.click(await bouton('Désactiver', timolol.dci));
+      await waitFor(() => expect(envois).toHaveLength(1));
+      await user.click(await bouton('Réactiver', prednisolone.dci));
+      await waitFor(() =>
+        expect(envois).toEqual([
+          {
+            appel: 'PATCH /depistage/medicaments/1/',
+            corps: { actif: false },
+          },
+          { appel: 'PATCH /depistage/medicaments/3/', corps: { actif: true } },
+        ]),
+      );
+    });
+
+    test.each([
+      [false, `${timolol.dci} : n'est plus proposé`],
+      [true, `${timolol.dci} : de nouveau proposé`],
+    ])(
+      'annonce ce que l’API a enregistré (actif : %s)',
+      async (actif, titre) => {
+        repondre(actif);
+        const user = rendre();
+        await user.click(await bouton('Désactiver', timolol.dci));
+        await waitFor(() => expect(annonces()).toEqual([titre]));
+      },
     );
-    await user.click(
-      await screen.findByRole('button', {
-        name: `Réactiver ${prednisolone.dci}`,
-      }),
-    );
-    await waitFor(() =>
-      expect(envois.map(({ appel }) => appel)).toEqual([
-        'POST /depistage/medicaments/1/toggle/',
-        'POST /depistage/medicaments/3/toggle/',
-      ]),
-    );
+
+    test('le bouton attend la liste relue', async () => {
+      repondre(false);
+      const user = rendre();
+      const desactiver = await bouton('Désactiver', timolol.dci);
+      let relire = () => {};
+      server.use(
+        http.get(API, async () => {
+          await new Promise<void>((fin) => (relire = fin));
+          return HttpResponse.json({
+            count: 1,
+            next: null,
+            previous: null,
+            limit: 20,
+            offset: 0,
+            results: [{ ...timolol, actif: false }],
+          });
+        }),
+      );
+      await user.click(desactiver);
+      await waitFor(() => expect(annonces()).toHaveLength(1));
+      expect(desactiver).toBeDisabled();
+      relire();
+    });
   });
 
   test('panne : le dit et propose de réessayer', async () => {

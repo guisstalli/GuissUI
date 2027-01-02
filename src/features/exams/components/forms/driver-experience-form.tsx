@@ -106,8 +106,6 @@ function direValeur(champ: string, valeur: unknown): string {
 
 interface DriverExperienceFormProps {
   examId: number;
-  /** Jour de l'examen : proposé comme date de visite sur une fiche vierge. */
-  dateExamen?: string;
   /** Rappel du permis, lu dans la fiche du conducteur. */
   permis?: ReactNode;
   /** Formulaire des accidents de la fiche, ouvert à la demande. */
@@ -128,7 +126,6 @@ const CAUSES: Record<
 
 export function DriverExperienceForm({
   examId,
-  dateExamen,
   permis,
   saisieAccidents,
   lectureSeule = false,
@@ -146,13 +143,8 @@ export function DriverExperienceForm({
   /** Champs changés ici ET par quelqu'un d'autre depuis l'ouverture. */
   const [conflits, setConflits] = useState<string[]>([]);
 
-  // Proposée, pas encore enregistrée : elle ne compte pas comme une saisie.
-  const vierge = toFormValues({
-    date_visite:
-      dateExamen && !lectureSeule
-        ? dayjs(dateExamen).format('YYYY-MM-DD')
-        : null,
-  } as DriverExperience);
+  // Rien n'est proposé : pour l'API, une date seule vaut « conduite faite ».
+  const vierge = toFormValues({} as DriverExperience);
   const form = useForm<DriverExperienceFormValues>({
     resolver: zodResolver(driverExperienceFormSchema),
     defaultValues: vierge,
@@ -229,11 +221,10 @@ export function DriverExperienceForm({
           return;
         }
         const changes = new Set(
-          serveur
-            ? champsModifies(avant, values).filter((champ) =>
-                champsModifies(serveur, values).includes(champ),
-              )
-            : Object.keys(values),
+          champsModifies(avant, values).filter(
+            (champ) =>
+              !serveur || champsModifies(serveur, values).includes(champ),
+          ),
         );
         // L'API refuse un état `null` : sans réponse, on ne l'envoie pas.
         if (!values.etat_conducteur) changes.delete('etat_conducteur');

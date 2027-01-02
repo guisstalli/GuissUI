@@ -87,6 +87,10 @@ export function FormulaireFacture({
     notes: '',
     ...reprise(rdvInitial ?? null),
   }));
+  /** Lignes et notes viennent d'un brouillon, pas de la personne. */
+  const [reprises, setReprises] = useState(
+    () => reprise(rdvInitial ?? null).lignes !== undefined,
+  );
   const [paiement, setPaiement] = useState<SaisiePaiement>(paiementVide);
   const [siteChoisi, setSiteChoisi] = useState<number | undefined>();
   const [erreurs, setErreurs] = useState<ErreursFacture>({});
@@ -106,6 +110,20 @@ export function FormulaireFacture({
     setSaisie((avant) => ({ ...avant, ...changement }));
     // Le montant payé suit de nouveau le total quand les lignes changent.
     if (changement.lignes) setPaiement((p) => ({ ...p, montant: null }));
+  };
+
+  /**
+   * Change de patient. Ce qui a été repris du brouillon de l'un ne doit pas
+   * partir sur la facture de l'autre ; ce que la personne a choisi reste.
+   */
+  const changerPatient = (changement: Partial<SaisieFacture>) => {
+    const suite = reprise(changement.rdv ?? null);
+    modifier({
+      ...changement,
+      ...(reprises && { lignes: [], notes: '' }),
+      ...suite,
+    });
+    setReprises(suite.lignes !== undefined);
   };
 
   const valider = (encaisse: boolean) => {
@@ -176,7 +194,7 @@ export function FormulaireFacture({
                 valeur={saisie.source}
                 // Changer de source vide les valeurs de l'autre.
                 onChange={(source) =>
-                  modifier({
+                  changerPatient({
                     source,
                     rdv: null,
                     nom: '',
@@ -200,10 +218,9 @@ export function FormulaireFacture({
                   aria-required="true"
                   className={classeChamp}
                   value={saisie.rdv ?? ''}
-                  onChange={(e) => {
-                    const rdv = Number(e.target.value) || null;
-                    modifier({ rdv, ...reprise(rdv) });
-                  }}
+                  onChange={(e) =>
+                    changerPatient({ rdv: Number(e.target.value) || null })
+                  }
                 >
                   <option value="">
                     {rdvs?.length

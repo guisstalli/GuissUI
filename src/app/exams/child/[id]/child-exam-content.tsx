@@ -185,7 +185,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
 
       <SidebarInset>
         <Header
-          title="Examen Enfant"
+          title="Examen enfant"
           soleil
           patientName={`${patient.lastName}, ${patient.firstName}`}
         />

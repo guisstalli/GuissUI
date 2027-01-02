@@ -42,7 +42,7 @@ function ouvrir(
       type="adulte"
       examId={42}
       examen="Fictif Essai, examen du 04/07/2026"
-      telephone="+221771234567"
+      telephone="+221770000000"
       conclusionAValider={false}
       retourHref={RETOUR}
       {...props}
@@ -60,7 +60,7 @@ describe('partager un examen', () => {
   test('dossier complet, 48 h et téléphone du dossier par défaut', async () => {
     const envois = ouvrir();
     expect(screen.getByLabelText('Téléphone WhatsApp')).toHaveValue(
-      '+221 77 123 45 67',
+      '+221 77 000 00 00',
     );
     expect(screen.getByText(/^Jusqu'au \d{2}\/\d{2}\/\d{4} à/)).toBeVisible();
     await clic('Créer le lien');
@@ -71,7 +71,7 @@ describe('partager un examen', () => {
         exam_id: 42,
         document: 'dossier',
         ttl_hours: 48,
-        to_phone: '+221771234567',
+        to_phone: '+221770000000',
         notify: true,
       },
     ]);
@@ -156,14 +156,14 @@ describe('partager un examen', () => {
     const envois = ouvrir({ telephone: null });
     const champ = screen.getByLabelText('Téléphone WhatsApp');
     await userEvent.clear(champ);
-    await userEvent.type(champ, '775726004');
+    await userEvent.type(champ, '770000000');
     await clic('Créer le lien');
     expect(await screen.findByText(/indiquez l'indicatif/)).toBeInTheDocument();
     expect(envois).toEqual([]);
   });
 
   test('un téléphone de dossier sans indicatif n’est pas prérempli', async () => {
-    const envois = ouvrir({ telephone: '771234567' });
+    const envois = ouvrir({ telephone: '770000000' });
     await clic('Créer le lien');
     await screen.findByLabelText('Lien créé');
     expect(envois[0]).not.toHaveProperty('to_phone');

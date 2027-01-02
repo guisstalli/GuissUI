@@ -219,7 +219,7 @@ describe('Facturation : la liste', () => {
       name: 'Filtrer les factures',
     });
     const aPayer = await within(filtres).findByRole('button', {
-      name: /À payer.*6\s000 F CFA · dont 1 émise aujourd’hui/,
+      name: /À payer.*6\s000 F CFA · dont 1 créée aujourd’hui/,
     });
     expect(
       within(filtres).getByRole('button', {
@@ -654,6 +654,87 @@ describe('Nouvelle facture', () => {
     expect(
       ecritures.filter(({ appel }) => appel === 'POST /billing/factures/'),
     ).toHaveLength(1);
+  });
+
+  test('paiement sans réponse, facture illisible : à vérifier, jamais « pas payé »', async () => {
+    server.use(
+      http.post(`${API}:id/paiements/`, () => HttpResponse.error()),
+      http.get(`${API}50/`, () => new HttpResponse(null, { status: 502 })),
+    );
+    const { user, fenetre } = await sansRdv();
+    await user.click(
+      within(fenetre).getByRole('checkbox', { name: /Consultation/ }),
+    );
+    await user.click(
+      within(fenetre).getByRole('button', { name: 'Créer et encaisser' }),
+    );
+    await waitFor(() =>
+      expect(annonces()).toEqual(['Paiement à vérifier : FAC-50']),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/pas enregistré/)).not.toBeInTheDocument();
+  });
+
+  describe('changer de patient', () => {
+    const remplirAvecLeBrouillon = async () => {
+      factures.push(
+        facture(7, 'Presente', 'brouillon', {
+          rendez_vous_id: 20,
+          lignes: [{ ...LIGNE, quantite: 3 }],
+          notes: 'Note du premier patient',
+        }),
+        facture(8, 'Facturee', 'brouillon', { rendez_vous_id: 21, lignes: [] }),
+      );
+      server.use(
+        http.get(`${env.API_URL}/rendez-vous/`, () =>
+          page([rdv(20, 'Presente'), rdv(21, 'Facturee')]),
+        ),
+      );
+      const { user, fenetre } = await ouvrir();
+      const choix = within(fenetre).getByLabelText(/^Rendez-vous/);
+      await user.selectOptions(choix, '20');
+      expect(
+        within(fenetre).getByLabelText('Quantité, Consultation'),
+      ).toHaveValue('3');
+      expect(within(fenetre).getByLabelText(/^Notes/)).toHaveValue(
+        'Note du premier patient',
+      );
+      return { user, fenetre, choix };
+    };
+    const reste = (fenetre: HTMLElement) => ({
+      lignes: within(fenetre).queryAllByLabelText(/^Quantité/).length,
+      notes: within(fenetre).getByLabelText<HTMLInputElement>(/^Notes/).value,
+    });
+
+    test('vers un brouillon vide : rien ne reste du premier', async () => {
+      const { user, fenetre, choix } = await remplirAvecLeBrouillon();
+      await user.selectOptions(choix, '21');
+      expect(reste(fenetre)).toEqual({ lignes: 0, notes: '' });
+    });
+
+    test('vers « Sans rendez-vous » : rien ne reste non plus', async () => {
+      const { user, fenetre } = await remplirAvecLeBrouillon();
+      await user.click(
+        within(fenetre).getByRole('radio', { name: 'Sans rendez-vous' }),
+      );
+      expect(reste(fenetre)).toEqual({ lignes: 0, notes: '' });
+    });
+
+    test('ce que l’agent a choisi lui-même reste', async () => {
+      const { user, fenetre } = await ouvrir();
+      await user.click(
+        within(fenetre).getByRole('checkbox', { name: /Réfraction/ }),
+      );
+      await user.type(within(fenetre).getByLabelText(/^Notes/), 'À moi');
+      await user.selectOptions(
+        within(fenetre).getByLabelText(/^Rendez-vous/),
+        '20',
+      );
+      expect(
+        within(fenetre).getByRole('checkbox', { name: /Réfraction/ }),
+      ).toBeChecked();
+      expect(within(fenetre).getByLabelText(/^Notes/)).toHaveValue('À moi');
+    });
   });
 
   test('depuis l’agenda : complète le brouillon du rendez-vous', async () => {

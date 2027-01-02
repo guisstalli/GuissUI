@@ -88,8 +88,15 @@ function Facturation() {
   ) => {
     fermer();
     filtrer('toutes');
-    if (etape !== 'interrompu') {
+    if (etape === 'brouillon' || etape === 'encaissee') {
       addNotification({ type: 'success', title: message });
+    } else if (etape === 'a-verifier') {
+      addNotification({
+        type: 'warning',
+        title: `Paiement à vérifier : ${facture.numero}`,
+        message:
+          'Pas de réponse : le paiement est peut-être enregistré. Regardez la facture dans la liste avant de recommencer.',
+      });
     } else if (facture.statut === 'emise') {
       setAReprendre(facture);
     } else {

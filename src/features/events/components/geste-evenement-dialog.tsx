@@ -72,8 +72,8 @@ interface GesteEvenementDialogProps {
 }
 
 /**
- * Chaque changement d'état se confirme. Le 14/09/2026, un clic a annulé un
- * événement ; le 16/09, un autre a marqué 29 inscrits absents la veille.
+ * Chaque changement d'état se confirme : un clic de trop prévient les inscrits
+ * d'une annulation, ou les marque tous absents.
  */
 export function GesteEvenementDialog({
   geste,

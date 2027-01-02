@@ -293,7 +293,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
       <AppSidebar />
       <SidebarInset>
         <Header
-          title="Examen Adulte"
+          title="Examen adulte"
           soleil
           patientName={`${patient.lastName}, ${patient.firstName}`}
         />
@@ -356,7 +356,6 @@ export function AdultExamContent(props: AdultExamContentProps) {
                 >
                   <AdultExamExperiencePanel
                     examId={numericExamId}
-                    dateExamen={examen?.created}
                     lectureSeule={isComplete}
                     permis={
                       patient.driverId ? (

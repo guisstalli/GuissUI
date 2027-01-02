@@ -38,7 +38,7 @@ test('vue calendrier visible', async ({ page }) => {
   const grille = page.getByRole('table', { name: /Rendez-vous de la semaine/ });
   await expect(grille).toBeVisible();
   await expect(
-    grille.getByRole('columnheader', { name: /lun\./ }),
+    grille.getByRole('link', { name: /Ouvrir la journée du lundi/ }),
   ).toBeVisible();
   await expect(grille.getByRole('rowheader').first()).toHaveText(/^\d{2}:00$/);
 });

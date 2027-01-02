@@ -54,8 +54,7 @@ export const useDeleteEvent = (
 /**
  * Rétablit un événement annulé (retour au statut « planifié »).
  *
- * L'annulation était irréversible depuis l'interface : le 14/09/2026,
- * « Mairie Thiès Nord » annulé par erreur a dû être corrigé en base. Le serveur
+ * Une annulation par erreur se corrige ainsi sans passer par la base. Le serveur
  * prévient les inscrits que l'événement est maintenu, et réserve ce geste à
  * l'administration (capacité `config.manage`).
  */
@@ -79,9 +78,8 @@ export type ReopenEventResult = { inscriptions_remises: number };
 /**
  * Rouvre un événement terminé et remet ses absents « inscrits ».
  *
- * La clôture était irréversible depuis l'interface : le 16/09/2026,
- * « Mairie Thiès Nord », prévu le lendemain, a été clôturé et ses 29 inscrits
- * marqués absents. Réservé à l'administration (capacité `config.manage`).
+ * Une clôture trop tôt marque tous les inscrits absents : ce geste la défait.
+ * Réservé à l'administration (capacité `config.manage`).
  */
 export const useReopenEvent = (
   eventId: number,

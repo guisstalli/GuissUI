@@ -9,9 +9,7 @@ import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
 
 import type { GroupeSitesDoublons } from '../types/types';
-
-/** Refus métier (site introuvable, liste vide) : le hook porte son message. */
-const REFUS_METIER = { silentStatusCodes: [400, 404, 409] };
+import { annonceEchec } from '../utils/echec-ecriture';
 
 export const getSitesDoublons = (): Promise<GroupeSitesDoublons[]> =>
   api.get<GroupeSitesDoublons[]>('/analytics/qualite/sites/doublons/', {
@@ -31,7 +29,8 @@ export const fusionnerSites = (entree: {
   garde: number;
   doublons: number[];
 }): Promise<Record<string, number | number[]>> =>
-  api.post('/analytics/qualite/sites/fusion/', entree, REFUS_METIER);
+  // Le hook porte son propre message, sans réponse comprise.
+  api.post('/analytics/qualite/sites/fusion/', entree, { silentErrors: true });
 
 export const useFusionnerSites = () => {
   const queryClient = useQueryClient();
@@ -40,8 +39,6 @@ export const useFusionnerSites = () => {
   return useMutation({
     mutationFn: fusionnerSites,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['qualite'] });
-      queryClient.invalidateQueries({ queryKey: ['sites'] });
       addNotification({
         type: 'success',
         title: 'Sites réunis',
@@ -53,11 +50,17 @@ export const useFusionnerSites = () => {
     },
     onError: (erreur: unknown) => {
       const { data } = (erreur ?? {}) as { data?: { detail?: string } };
-      addNotification({
-        type: 'error',
-        title: 'Fusion impossible',
-        message: data?.detail ?? 'Rien n’a été modifié.',
-      });
+      addNotification(
+        annonceEchec(erreur, {
+          titre: 'Fusion impossible',
+          refus: data?.detail ?? 'Rien n’a été modifié.',
+          peutEtre: 'Les sites sont peut-être réunis. Vérifiez la liste',
+        }),
+      );
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['qualite'] });
+      queryClient.invalidateQueries({ queryKey: ['sites'] });
     },
   });
 };

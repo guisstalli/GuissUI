@@ -7,7 +7,8 @@ import {
   type PrescriptionData,
 } from './ordonnance-schema';
 
-const lireCorrection = (
+/** « OD −1,25 · OG −2,00 · DP 62 mm » ; `null` si rien n'est écrit. */
+export const ecrireCorrection = (
   correction: NonNullable<PrescriptionData['correction_optique']>,
 ): string | null => {
   const morceaux = (['od', 'og'] as const).flatMap((oeil) => {
@@ -24,23 +25,28 @@ const lireCorrection = (
   return morceaux.length > 0 ? morceaux.join(' · ') : null;
 };
 
+/** Ancien `NA` : l'API n'y écrit aucun œil, l'écran n'en invente pas. */
+const sansOeil = (
+  ligne: NonNullable<PrescriptionData['medicaments']>[number] | undefined,
+): boolean => (ligne?.oeil ?? ligne?.oeil_concerne) === 'NA';
+
 /** Le contenu d'une ordonnance enregistrée, une phrase par ligne. */
 export function lignesOrdonnance(ordonnance: OrdonnanceListItem): string[] {
   const donnees = (ordonnance.prescription_data ?? {}) as PrescriptionData;
   const optique = ordonnance.type_ordonnance === 'OPTIQUE';
   const correction =
     optique && donnees.correction_optique
-      ? lireCorrection(donnees.correction_optique)
+      ? ecrireCorrection(donnees.correction_optique)
       : null;
   const notes = donnees.notes_generales || ordonnance.notes_generales;
   const rdv = donnees.prochain_rdv || ordonnance.prochain_rdv;
   return [
     ...(correction ? [`Correction optique : ${correction}`] : []),
-    ...normalizeMedicaments(donnees.medicaments).map((m) =>
+    ...normalizeMedicaments(donnees.medicaments).map((m, i) =>
       [
         `${[m.nom_prescrit, m.dosage].filter(Boolean).join(' ')} : ${m.posologie}`,
         m.duree_jours && `${m.duree_jours} jours`,
-        m.oeil !== 'NA' && OEIL_LABELS[m.oeil],
+        !sansOeil(donnees.medicaments?.[i]) && OEIL_LABELS[m.oeil],
         m.quantite,
         m.instructions,
       ]

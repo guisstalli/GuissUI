@@ -268,6 +268,63 @@ describe('Canaux IA', () => {
     expect(lignes[3]).toHaveTextContent('Non remis');
   });
 
+  test('au-delà de 200 messages : on avance par tranches de 50', async () => {
+    servir();
+    const TOTAL = 260;
+    server.use(
+      http.get(`${env.API_URL}/agent-channels/messages/`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const limit = Number(params.get('limit'));
+        const offset = Number(params.get('offset') ?? 0);
+        if (limit > 200) return new HttpResponse(null, { status: 400 });
+        return HttpResponse.json({
+          count: TOTAL,
+          results: Array.from(
+            { length: Math.min(limit, TOTAL - offset) },
+            // Un message arrivé entre-temps décale la tranche d'une ligne.
+            (_, i) => message(1000 - offset - i + (offset > 0 ? 1 : 0)),
+          ),
+        });
+      }),
+    );
+    ouvrir();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Messages' }));
+
+    const nombre = () =>
+      within(screen.getByRole('list', { name: 'Messages' })).getAllByRole(
+        'listitem',
+      ).length;
+    for (const attendu of [50, 99, 149, 199, 249]) {
+      await waitFor(() => expect(nombre()).toBe(attendu));
+      await userEvent.click(bouton('Afficher plus'));
+    }
+    await waitFor(() => expect(nombre()).toBe(259));
+    expect(
+      screen.queryByRole('button', { name: 'Afficher plus' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  test('la suite en panne : ce qui est lu reste', async () => {
+    servir();
+    server.use(
+      http.get(`${env.API_URL}/agent-channels/messages/`, ({ request }) =>
+        new URL(request.url).searchParams.get('offset') === '0'
+          ? HttpResponse.json({ count: 2, results: [message(1)] })
+          : new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    ouvrir();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Messages' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Afficher plus' }),
+    );
+    expect(
+      await screen.findByText(/n'ont pas pu être mis à jour/),
+    ).toBeVisible();
+    expect(screen.getByText('Combien ?')).toBeVisible();
+  });
+
   test('un échec de chargement n’est pas un journal vide', async () => {
     servir();
     server.use(

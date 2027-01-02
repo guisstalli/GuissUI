@@ -379,7 +379,7 @@ describe('Nouveau patient — la personne est peut-être déjà connue', () => {
   test('numéro déjà pris : ouvrir la fiche, ou retirer le numéro', async () => {
     const user = await ouvrir();
     await remplir(user);
-    await user.type(champ(/^Téléphone du patient/), '775726004');
+    await user.type(champ(/^Téléphone du patient/), '770000004');
 
     expect(
       await screen.findByText('Ce numéro est déjà enregistré'),

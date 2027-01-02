@@ -50,7 +50,7 @@ interface TableInscritsProps {
   enCours: boolean;
 }
 
-/** Chercher une personne, la pointer. Entrée suffit s'il n'en reste qu'une. */
+/** Chercher une personne, la pointer. Entrée suffit si une seule correspond. */
 export function TableInscrits({ eventId, enCours }: TableInscritsProps) {
   const champ = useRef<HTMLInputElement>(null);
   const [recherche, setRecherche] = useState('');
@@ -62,10 +62,16 @@ export function TableInscrits({ eventId, enCours }: TableInscritsProps) {
   // Une inscription annulée n'est ni attendue ni manquée.
   const attendus = (data?.results ?? []).filter((i) => i.statut !== 'annule');
   const trouves = attendus.filter((i) => correspond(i, recherche));
-  const aPointer = trouves.filter((i) => enCours && i.statut === 'inscrit');
+  // Un homonyme, même déjà présent ou pas encore lu, oblige à choisir la ligne.
+  const sansHomonyme =
+    trouves.length === 1 && data?.results.length === data?.count;
   const seul =
-    recherche.trim() && aPointer.length === 1 && !pointer.isPending
-      ? aPointer[0]
+    recherche.trim() &&
+    enCours &&
+    sansHomonyme &&
+    trouves[0].statut === 'inscrit' &&
+    !pointer.isPending
+      ? trouves[0]
       : null;
 
   const marquerPresent = (inscription: Inscription) =>

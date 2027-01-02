@@ -4,12 +4,10 @@ import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { paths } from '@/config/paths';
-import { useUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/authorization';
 import { CAPABILITY, useHasCapability } from '@/lib/capabilities';
 
-import { useComptes } from '../../api/get-comptes';
 import { useSecurite } from '../../api/get-security-audit';
+import { useComptesJournal } from '../../hooks/use-comptes-journal';
 import { useRechercheJournal } from '../../hooks/use-recherche-journal';
 import type { Compte, SecurityAuditEvent } from '../../types/schemas';
 import {
@@ -22,8 +20,6 @@ import {
 
 import { CarteJournal } from './carte-journal';
 import { auteurDe, Detail, LigneJournal, momentExact } from './ligne-journal';
-
-const SANS_COMPTE: Compte[] = [];
 
 function LigneSecurite({
   evenements,
@@ -74,11 +70,9 @@ function LigneSecurite({
 }
 
 export function JournalSecurite() {
-  const { user } = useUser();
   const litLesLectures = useHasCapability(CAPABILITY.LOGS_READS_VIEW);
-  const comptes =
-    useComptes({ actif: hasPermission(user, 'users:view') }).data?.results ??
-    SANS_COMPTE;
+  const personnes = useComptesJournal();
+  const { comptes } = personnes;
   const recherche = useRechercheJournal<string>(comptes, SUJETS_SECURITE);
   const { compte, sujet, date_from, date_to } = recherche.filtres;
   const requete = useSecurite({
@@ -116,6 +110,7 @@ export function JournalSecurite() {
       }
       indice="Nom, action ou date"
       recherche={recherche}
+      personnes={personnes}
       requete={requete}
       vide={
         requete.isSuccess &&

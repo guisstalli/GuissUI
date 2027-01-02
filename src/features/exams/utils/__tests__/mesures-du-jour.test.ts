@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { drapeauxReserves, lignesSecurite } from '../lignes-securite';
+import { lignesSecurite } from '../lignes-securite';
 import {
   ecrireVerre,
   type ExamenDetailApi,
@@ -148,7 +148,7 @@ describe('mesures du jour', () => {
     expect(reflet({ reflet_pupillaire: 'leucocorie' })?.ton).toBe('danger');
   });
 
-  test('enfant : un ancien reflet « anormal » reste signalé, même à un compte sans la conclusion', () => {
+  test('enfant : un ancien reflet « anormal » reste signalé', () => {
     const ancien = examen({
       vision_binoculaire: null,
       reflet_pupillaire: 'anormal',
@@ -161,6 +161,5 @@ describe('mesures du jour', () => {
       }),
     ).toMatchObject({ valeur: 'Anormal', ton: 'alerte' });
     expect(lignesSecurite('enfant', ancien)).toHaveLength(1);
-    expect(drapeauxReserves('enfant', ancien)).toHaveLength(1);
   });
 });

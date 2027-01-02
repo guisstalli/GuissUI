@@ -39,6 +39,24 @@ const ETATS = {
   echec: ['danger', 'Échec'],
 } as const;
 
+/** Ce que le serveur a répondu, s'il l'a dit lisiblement. */
+function raisonDe(erreur: unknown): string {
+  const { status, data, message } = (erreur ?? {}) as {
+    status?: number;
+    data?: unknown;
+    message?: string;
+  };
+  if (status === 403) return "votre compte n'a pas ce droit.";
+  if (status === undefined) {
+    return erreur instanceof TypeError || !message
+      ? 'pas de réponse du serveur.'
+      : message;
+  }
+  return message && typeof data === 'object' && data !== null
+    ? message
+    : "le serveur n'a pas donné de raison.";
+}
+
 /** Les étapes d'un compte choisi, menées l'une après l'autre. */
 function Etapes({ compte }: { compte: UserListItem }) {
   const nom = nomDuCompte(compte);
@@ -51,7 +69,8 @@ function Etapes({ compte }: { compte: UserListItem }) {
   const [doute, setDoute] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [faites, setFaites] = useState(0);
-  const [echec, setEchec] = useState(false);
+  /** Raison de l'arrêt. */
+  const [echec, setEchec] = useState<string>();
   // Ce qui va être retiré : la liste se vide à mesure que les étapes passent.
   const [avant, setAvant] = useState<{ groupes: string; canaux: string }>();
 
@@ -128,7 +147,7 @@ function Etapes({ compte }: { compte: UserListItem }) {
 
   const mener = async () => {
     setDoute(false);
-    setEchec(false);
+    setEchec(undefined);
     setEnCours(true);
     setAvant(details);
     try {
@@ -140,8 +159,8 @@ function Etapes({ compte }: { compte: UserListItem }) {
         type: 'success',
         title: `Procédure de départ terminée pour ${nom}`,
       });
-    } catch {
-      setEchec(true);
+    } catch (erreur) {
+      setEchec(raisonDe(erreur));
     } finally {
       setEnCours(false);
     }
@@ -203,6 +222,11 @@ function Etapes({ compte }: { compte: UserListItem }) {
           );
         })}
       </ol>
+      {echec && !finie && (
+        <Bandeau ton="anormal" className="mx-4 mb-3">
+          {etapes[faites].libelle} : {echec}
+        </Bandeau>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm">
         <span role="status" className="text-[13px] text-muted-foreground">
           {enCours ? 'Procédure en cours…' : pied}

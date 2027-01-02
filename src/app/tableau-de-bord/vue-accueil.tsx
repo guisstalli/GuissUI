@@ -222,7 +222,7 @@ export function VueAccueil() {
                 facturesDuJour.data &&
                   facturesDuJour.data.emise > 0 &&
                   `dont ${facturesDuJour.data.emise} ${
-                    facturesDuJour.data.emise > 1 ? 'émises' : 'émise'
+                    facturesDuJour.data.emise > 1 ? 'créées' : 'créée'
                   } aujourd'hui`,
               ]
                 .filter(Boolean)

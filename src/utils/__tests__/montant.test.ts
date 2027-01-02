@@ -12,6 +12,8 @@ describe('montant', () => {
     ['25000', 25000],
     ['25 000', 25000],
     ['25.000', 25000],
+    ['1.250.000', 1250000],
+    ['1.250,50', 1250.5],
     ['12500,5', 12500.5],
   ])('« %s » se lit %d', (saisie, montant) => {
     expect(lireMontant(saisie)).toBe(montant);
@@ -19,6 +21,11 @@ describe('montant', () => {
 
   test.each(['', 'abc', '-5', '12,345', '1e5'])(
     '« %s » n’est pas un montant',
+    (saisie) => expect(lireMontant(saisie)).toBeNaN(),
+  );
+
+  test.each(['5000.00', '12500.50', '5000.5', '5000.000', '0.500', '25.00'])(
+    '« %s » : un point qui ne sépare pas des milliers est refusé, pas retiré',
     (saisie) => expect(lireMontant(saisie)).toBeNaN(),
   );
 

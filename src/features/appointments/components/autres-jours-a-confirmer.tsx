@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
+import { Button } from '@/components/ui/button';
 import { aujourdhui, dateLongue } from '@/utils/dates-fr';
 
 import { useRdvList } from '../api/get-rdv-list';
@@ -20,16 +22,34 @@ export function AutresJoursAConfirmer({
   jour,
   lienDuJour,
 }: AutresJoursAConfirmerProps) {
-  const { data } = useRdvList({
+  const { data, isLoadingError, refetch } = useRdvList({
     statut: 'en_attente',
     date_from: aujourdhui(),
     limit: LIMITE,
   });
+  if (isLoadingError) {
+    return (
+      <Bandeau
+        ton="anormal"
+        action={
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Réessayer
+          </Button>
+        }
+      >
+        Les demandes des autres jours n&apos;ont pas pu être chargées : il y en
+        a peut-être à confirmer.
+      </Bandeau>
+    );
+  }
+
   const parJour = new Map<string, number>();
   for (const { date } of data?.results ?? []) {
     if (date !== jour) parJour.set(date, (parJour.get(date) ?? 0) + 1);
   }
-  if (parJour.size === 0) return null;
+  // La liste va du jour le plus proche au plus lointain.
+  const nonLues = data ? data.count - data.results.length : 0;
+  if (parJour.size === 0 && nonLues <= 0) return null;
 
   return (
     <nav
@@ -46,6 +66,13 @@ export function AutresJoursAConfirmer({
           {dateLongue(date)} ({nombre})
         </Link>
       ))}
+      {nonLues > 0 && (
+        <span>
+          {nonLues > 1
+            ? `${nonLues} demandes plus lointaines ne sont pas comptées.`
+            : "1 demande plus lointaine n'est pas comptée."}
+        </span>
+      )}
     </nav>
   );
 }

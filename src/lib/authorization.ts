@@ -345,6 +345,10 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'users:view',
     'admin:users',
     'admin:agent-channels',
+    'ai-reports:view',
+    'ai-reports:generate',
+    'ai-reports:approve',
+    'ai-reports:deliver',
   ],
 
   // STAFF : accueil (patients, RDV, facturation, événements) — ouvre un examen sans le remplir, lit la liste des comptes sans la gérer

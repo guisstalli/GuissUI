@@ -31,8 +31,8 @@ export const UserListItemSchema = z.object({
 });
 
 /**
- * Le téléphone est exigé pour un compte du personnel (maquette v15), alors que
- * l'API le laisse facultatif. Les fiches patient et conducteur n'y touchent pas.
+ * Le téléphone est exigé pour un compte du personnel (maquette v15). Les fiches
+ * patient et conducteur n'y touchent pas.
  */
 export const CreateUserSchema = z.object({
   title: z.enum(['MR', 'MME', 'MLLE', '']),

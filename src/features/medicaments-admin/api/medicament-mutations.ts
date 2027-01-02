@@ -12,12 +12,9 @@ const updateMedicament = ({
   data,
 }: {
   id: number;
-  data: Partial<MedicamentInput>;
+  data: Partial<MedicamentInput> & { actif?: boolean };
 }): Promise<MedicamentAdmin> =>
   api.patch(`/depistage/medicaments/${id}/`, data);
-
-const toggleMedicament = (id: number): Promise<MedicamentAdmin> =>
-  api.post(`/depistage/medicaments/${id}/toggle/`);
 
 function useInvalidator() {
   const qc = useQueryClient();
@@ -46,15 +43,19 @@ export const useUpdateMedicament = (opts: { onSuccess?: () => void } = {}) => {
   });
 };
 
-export const useToggleMedicament = (
+/**
+ * Propose ou retire un médicament. L'état voulu part tel quel : un second clic,
+ * ou une autre personne au même moment, ne peut pas le retourner.
+ */
+export const useActiverMedicament = (
   opts: { onSuccess?: (medicament: MedicamentAdmin) => void } = {},
 ) => {
   const invalidate = useInvalidator();
   return useMutation({
-    mutationFn: toggleMedicament,
-    onSuccess: (medicament) => {
-      invalidate();
-      opts.onSuccess?.(medicament);
-    },
+    mutationFn: ({ id, actif }: { id: number; actif: boolean }) =>
+      updateMedicament({ id, data: { actif } }),
+    onSuccess: (medicament) => opts.onSuccess?.(medicament),
+    // Rendue : le bouton attend la liste relue, qui dit l'état réel.
+    onSettled: invalidate,
   });
 };
