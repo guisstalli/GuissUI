@@ -13,7 +13,8 @@ import nextConfig from '../../../../next.config.mjs';
 vi.mock('@/app/_shell', () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock('@/lib/auth', () => ({ useUser: () => ({ user: null }) }));
+const personne = vi.hoisted(() => ({ user: null as { role: string } | null }));
+vi.mock('@/lib/auth', () => ({ useUser: () => personne }));
 
 const avecDroits = (capabilities: MyCapabilities['capabilities']) =>
   server.use(
@@ -30,6 +31,7 @@ const ouvrir = () =>
   );
 
 beforeEach(() => {
+  personne.user = null;
   window.localStorage.clear();
   server.use(
     http.get(
@@ -64,6 +66,21 @@ describe('page Paramètres', () => {
     expect(
       screen.queryByRole('link', { name: 'Régler les notifications' }),
     ).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ['ADMIN', true],
+    ['SUPERUSER', true],
+    ['DOCTEUR', false],
+  ])('onglet « Assistant IA » pour %s : %s', async (role, visible) => {
+    personne.user = { role };
+    avecDroits([]);
+    ouvrir();
+    await screen.findByDisplayValue('GUI');
+
+    expect(screen.queryAllByRole('tab', { name: 'Assistant IA' })).toHaveLength(
+      visible ? 1 : 0,
+    );
   });
 
   test('mène aux réglages des notifications avec la permission', async () => {
