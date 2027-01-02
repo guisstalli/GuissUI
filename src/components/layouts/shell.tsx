@@ -4,13 +4,11 @@ import type { ReactNode } from 'react';
 
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 
-import { Header } from './header';
+import { Header, type AppHeaderProps } from './header';
 import { AppSidebar } from './sidebar';
 
-interface AppShellProps {
+interface AppShellProps extends Omit<AppHeaderProps, 'actions'> {
   children: ReactNode;
-  title: string;
-  patientName?: string;
   rightPanel?: ReactNode;
   /** Slot for feature-level header actions. Composed at the app/page level. */
   headerActions?: ReactNode;
@@ -18,20 +16,15 @@ interface AppShellProps {
 
 export function Shell({
   children,
-  title,
-  patientName,
   rightPanel,
   headerActions,
+  ...enTete
 }: AppShellProps) {
   return (
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        <Header
-          title={title}
-          patientName={patientName}
-          actions={headerActions}
-        />
+        <Header {...enTete} actions={headerActions} />
         <div className="flex min-h-0 flex-1">
           {/* `overflow-auto` et non `overflow-y-auto` : un contenu trop large
               (tableau, graphe) doit defiler DANS cette zone. Avec un

@@ -13,7 +13,7 @@ describe('SoleilToggle', () => {
   test('bascule le mode et le signale aux lecteurs d’écran', async () => {
     const user = userEvent.setup();
     rtlRender(<SoleilToggle />);
-    const bouton = screen.getByRole('button', { name: 'Mode plein soleil' });
+    const bouton = screen.getByRole('button', { name: 'Plein soleil' });
     expect(bouton).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(bouton);

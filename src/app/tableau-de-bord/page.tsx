@@ -99,7 +99,7 @@ export default function DashboardPage() {
     .join(' · ');
 
   return (
-    <Shell title="Tableau de bord">
+    <Shell title="Tableau de bord" theme={false}>
       <div className="space-y-6">
         {/* Greeting */}
         <div>

@@ -115,6 +115,13 @@ describe.each(['adulte', 'enfant'] as const)('page examen %s', (type) => {
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
 
+  it('garde le bouton « Plein soleil » dans l’en-tête, pour la campagne', async () => {
+    afficher(type);
+    expect(
+      await screen.findByRole('button', { name: 'Plein soleil' }),
+    ).toBeVisible();
+  });
+
   it("ouvrir l'examen ne crée aucune modification", async () => {
     afficher(type);
     await waitFor(() =>
