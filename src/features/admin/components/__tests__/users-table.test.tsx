@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, test, vi, afterEach } from 'vitest';
@@ -13,6 +13,10 @@ vi.mock('next-auth/react', async () => {
     await vi.importActual<typeof import('next-auth/react')>('next-auth/react');
   return {
     ...actual,
+    useSession: vi.fn().mockReturnValue({
+      data: { user: { role: 'ADMIN', capabilities: ['users:manage'] } },
+      status: 'authenticated',
+    }),
     getSession: vi.fn().mockResolvedValue(null),
     signOut: vi.fn().mockResolvedValue(undefined),
   };
@@ -213,5 +217,38 @@ describe('UsersTable', () => {
     expect(
       screen.getByRole('button', { name: /réinitialiser les filtres/i }),
     ).toBeInTheDocument();
+  }, 10000);
+
+  test('opens the confirmation dialog from Actions > Désactiver and closes on Annuler', async () => {
+    const user = userEvent.setup();
+    renderTable();
+
+    await screen.findByText('alice@guiss.sn');
+    const aliceRow = screen
+      .getAllByRole('row')
+      .find((row) => within(row).queryByText('alice@guiss.sn') !== null);
+    expect(aliceRow).toBeDefined();
+
+    const actionsBtn = within(aliceRow!).getByRole('button', {
+      name: 'Actions',
+    });
+    await user.click(actionsBtn);
+
+    const disableItem = await screen.findByRole('menuitem', {
+      name: /^désactiver$/i,
+    });
+    await user.click(disableItem);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: /désactiver le compte \?/i,
+    });
+    expect(dialog).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^annuler$/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(document.body).not.toHaveStyle({ pointerEvents: 'none' });
   }, 10000);
 });
