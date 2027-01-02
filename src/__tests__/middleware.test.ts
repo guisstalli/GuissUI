@@ -74,6 +74,11 @@ describe('middleware', () => {
   test.each([
     ['DOCTEUR', '/', '/tableau-de-bord'],
     ['SUPERUSER', '/', '/administration'],
+    ['TECHNICIEN', '/', '/ma-journee'],
+    ['DATA_ENTRY', '/', '/ma-journee'],
+    // Un ancien favori ne doit pas ouvrir un écran qui n'est plus le leur.
+    ['TECHNICIEN', '/tableau-de-bord', '/ma-journee'],
+    ['DATA_ENTRY', '/tableau-de-bord', '/ma-journee'],
     ['ADMIN', '/', '/administration'],
     ['ADMIN', '/patients', '/administration'],
     ['DATA_ENTRY', '/facturation', '/unauthorized?droit=billing.view'],
@@ -88,6 +93,9 @@ describe('middleware', () => {
     ['ADMIN', '/profil'],
     ['DATA_ENTRY', '/patients'],
     ['TECHNICIEN', '/gestion/rendez-vous'],
+    ['DOCTEUR', '/tableau-de-bord'],
+    ['STAFF', '/tableau-de-bord'],
+    ['SUPERUSER', '/tableau-de-bord'],
   ])('%s ouvre %s', async (role, chemin) => {
     expect(
       (await demander('app.guisstalli.com', chemin, role)).vers,

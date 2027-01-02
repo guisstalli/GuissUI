@@ -1,55 +1,36 @@
 'use client';
 
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
-import { ClipboardCheck, TriangleAlert } from 'lucide-react';
-import Link from 'next/link';
+import { ClipboardCheck } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { LigneLien, ListeLignes } from '@/components/ui/ligne-lien/ligne-lien';
+import { PuceFiltre } from '@/components/ui/puce-filtre/puce-filtre';
+import { Skeleton } from '@/components/ui/skeleton';
 import { TablePagination } from '@/components/ui/table/pagination';
-import {
-  TableBody,
-  TableCell,
-  TableElement,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table/table';
-import { cn } from '@/utils/cn';
 
 import { useARelire } from '../api/get-a-relire';
 import { useARelireComptes } from '../api/get-a-relire-comptes';
+import { LIBELLES_MOTIF, MOTIFS, type Motif } from '../types/schemas';
 import {
-  LIBELLES_MOTIF,
-  MOTIFS,
-  type LigneARelire,
-  type Motif,
-} from '../types/schemas';
+  LIBELLES_TYPE,
+  jourEcrit,
+  lienExamen,
+  nomPatient,
+} from '../utils/examen';
+
+import { CarteListe } from './carte-liste';
 
 const PAR_PAGE = 20;
 
 type ListeARelireProps = {
-  /** Motif retenu (null = les trois). Porté par l'URL, donc par la page. */
+  /** Motif retenu (null = tous). Porté par l'URL, donc par la page. */
   motif: Motif | null;
   onMotifChange: (motif: Motif | null) => void;
   page: number;
   onPageChange: (page: number) => void;
-};
-
-const lienExamen = (ligne: LigneARelire) =>
-  ligne.type_examen === 'enfant'
-    ? `/exams/child/${ligne.examen_id}`
-    : `/exams/adult/${ligne.examen_id}`;
-
-const formaterJour = (jour: string) => {
-  // Construite en LOCAL : `new Date('2026-12-15')` serait lue en UTC.
-  const [annee, mois, quantieme] = jour.split('-').map(Number);
-  if (!annee || !mois || !quantieme) return jour;
-  return format(new Date(annee, mois - 1, quantieme), 'dd MMM yyyy', {
-    locale: fr,
-  });
 };
 
 /**
@@ -85,61 +66,47 @@ export function ListeARelire({
   ];
 
   return (
-    <div className="space-y-4">
+    <CarteListe
+      titre="Examens à relire"
+      sousTitre="Mesures sans conclusion, signalements, drapeaux rouges jamais ouverts, conclusions à valider ou à viser · toutes les dates"
+      unite="Examens"
+      effectif={comptes?.total ?? (motif ? undefined : data?.count)}
+      pied={[
+        'Rappel, pas une décision',
+        'le diagnostic reste celui du médecin',
+      ]}
+    >
       {/* Boutons bascule et non onglets : il n'y a qu'une liste, filtrée, et
-          pas de panneaux distincts à associer (role="tab" annoncerait une
-          navigation clavier par flèches qui n'existe pas). */}
+          pas de panneaux distincts à associer. */}
       <div
         role="group"
         aria-label="Filtrer par motif de relecture"
         className="flex flex-wrap gap-2"
       >
-        {onglets.map(({ cle, titre }) => {
-          const actif = cle === motif;
-          const n = effectif(cle);
-          return (
-            <button
-              key={cle ?? 'toutes'}
-              type="button"
-              aria-pressed={actif}
-              onClick={() => onMotifChange(cle)}
-              className={cn(
-                'flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors',
-                actif
-                  ? 'border-primary bg-primary/10 font-medium text-primary'
-                  : 'border-input hover:bg-accent',
-              )}
-            >
-              {titre}
-              {n !== null && (
-                <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">
-                  {n}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        {onglets.map(({ cle, titre }) => (
+          <PuceFiltre
+            key={cle ?? 'toutes'}
+            actif={cle === motif}
+            onClick={() => onMotifChange(cle)}
+          >
+            {titre}
+            {effectif(cle) !== null && (
+              <span className="tabular-nums text-muted-foreground">
+                {effectif(cle)}
+              </span>
+            )}
+          </PuceFiltre>
+        ))}
       </div>
 
-      <div className="rounded-lg border">
-        {isLoading ? (
-          <div className="flex justify-center p-10">
-            <Spinner />
-          </div>
-        ) : isError ? (
-          /* Un échec ne doit pas se lire « rien à relire » : ce serait
-             rassurer à tort sur une liste qui porte des drapeaux rouges. */
-          <div className="flex flex-col items-center gap-3 p-10 text-center">
-            <TriangleAlert
-              className="size-8 text-destructive"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-medium">Impossible de charger la liste</p>
-              <p className="text-sm text-muted-foreground">
-                Ceci n&apos;est pas une liste vide : la requête a échoué.
-              </p>
-            </div>
+      {isLoading ? (
+        <Skeleton className="h-32" />
+      ) : isError ? (
+        /* Un échec ne doit pas se lire « rien à relire » : ce serait rassurer
+           à tort sur une liste qui porte des drapeaux rouges. */
+        <Bandeau
+          ton="anormal"
+          action={
             <Button
               variant="outline"
               size="sm"
@@ -148,93 +115,68 @@ export function ListeARelire({
             >
               Réessayer
             </Button>
-          </div>
-        ) : !data || data.results.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 p-10 text-center">
-            <ClipboardCheck
-              className="size-8 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <p className="text-sm text-muted-foreground">
-              {motif
-                ? 'Aucun examen à relire pour ce motif.'
-                : 'Aucun examen à relire.'}
-            </p>
-          </div>
-        ) : (
-          <>
-            <TableElement>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Examen</TableHead>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Motifs</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.results.map((ligne) => (
-                  <TableRow key={`${ligne.type_examen}-${ligne.examen_id}`}>
-                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                      {formaterJour(ligne.date)}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      <Link
-                        href={lienExamen(ligne)}
-                        className="font-medium text-primary hover:underline"
+          }
+        >
+          Impossible de charger la liste. Ce n&apos;est pas une liste vide.
+        </Bandeau>
+      ) : !data || data.results.length === 0 ? (
+        <EtatVide icone={ClipboardCheck}>
+          {motif
+            ? 'Aucun examen à relire pour ce motif.'
+            : 'Aucun examen à relire.'}
+        </EtatVide>
+      ) : (
+        <>
+          <ListeLignes aria-label="Examens à relire">
+            {data.results.map((ligne) => (
+              <li key={`${ligne.type_examen}-${ligne.examen_id}`}>
+                <LigneLien
+                  href={lienExamen(ligne)}
+                  chevron
+                  className="sm:grid-cols-[minmax(0,1fr)_90px_200px] lg:grid-cols-[180px_90px_200px_minmax(0,1fr)]"
+                >
+                  <span className="font-semibold">
+                    {nomPatient(ligne) || `Dossier n° ${ligne.patient_id}`}
+                  </span>
+                  <span>
+                    <Badge variant={ligne.type_examen}>
+                      {LIBELLES_TYPE[ligne.type_examen]}
+                    </Badge>
+                  </span>
+                  <span className="text-[13px] tabular-nums text-muted-foreground">
+                    {ligne.site_nom && `${ligne.site_nom} · `}
+                    {jourEcrit(ligne.date)}
+                  </span>
+                  <span className="flex flex-wrap gap-1 sm:col-span-full lg:col-span-1">
+                    {ligne.motifs.map((m) => (
+                      <Badge
+                        key={m}
+                        variant={m === 'drapeau_rouge' ? 'danger' : 'alerte'}
                       >
-                        {ligne.numero_examen
-                          ? `Examen ${ligne.numero_examen}`
-                          : `Examen n° ${ligne.examen_id}`}
-                      </Link>
-                      <span className="block text-xs text-muted-foreground">
-                        {ligne.type_examen === 'enfant' ? 'Enfant' : 'Adulte'}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      <Link
-                        href={`/patients/${ligne.patient_id}`}
-                        className="hover:underline"
-                      >
-                        Dossier n° {ligne.patient_id}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {ligne.motifs.map((m) => (
-                          <Badge
-                            key={m}
-                            variant={
-                              m === 'drapeau_rouge' ? 'destructive' : 'outline'
-                            }
-                          >
-                            {libelle(m)}
-                          </Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </TableElement>
+                        {libelle(m)}
+                      </Badge>
+                    ))}
+                  </span>
+                </LigneLien>
+              </li>
+            ))}
+          </ListeLignes>
 
-            {totalPages > 1 && (
-              <TablePagination
-                totalPages={totalPages}
-                currentPage={page}
-                onPageChange={onPageChange}
-              />
-            )}
-          </>
-        )}
-      </div>
+          {totalPages > 1 && (
+            <TablePagination
+              totalPages={totalPages}
+              currentPage={page}
+              onPageChange={onPageChange}
+            />
+          )}
+        </>
+      )}
 
       <p className="text-xs text-muted-foreground">
-        Rappel, pas une décision : le diagnostic reste celui du médecin. Les
-        drapeaux rouges sont la leucocorie ou un reflet anormal chez
+        Les drapeaux rouges sont la leucocorie ou un reflet anormal chez
         l&apos;enfant, le haut risque de glaucome et un champ visuel déficitaire
         ; une baisse d&apos;acuité seule n&apos;en est pas un.
       </p>
-    </div>
+    </CarteListe>
   );
 }

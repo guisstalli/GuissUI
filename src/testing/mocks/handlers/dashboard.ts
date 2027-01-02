@@ -20,22 +20,22 @@ export const mockDashboard: Dashboard = {
   patients: { total: 340, today_new: 3 },
   conducteurs: { total: 120, today_new: 1 },
   rendez_vous: {
-    today: { total: 9, by_statut: { PLANIFIE: 4, CONFIRME: 3, EN_COURS: 2 } },
+    today: { total: 9, by_statut: { en_attente: 4, confirme: 3, present: 2 } },
     pending_count: 0,
     prochains: [
       {
         id: 1,
-        heure_debut: '2026-05-11T09:30:00Z',
+        heure_debut: '09:30',
         patient_nom: 'Dupont',
         patient_prenom: 'Marie',
-        statut: 'CONFIRME',
+        statut: 'confirme',
       },
       {
         id: 2,
-        heure_debut: '2026-05-11T10:00:00Z',
+        heure_debut: '10:00',
         patient_nom: 'Martin',
         patient_prenom: 'Jean',
-        statut: 'PLANIFIE',
+        statut: 'en_attente',
       },
     ],
   },
@@ -45,8 +45,8 @@ export const mockDashboard: Dashboard = {
         id: 10,
         titre: 'Campagne de dépistage A',
         lieu: 'Centre Médical Nord',
-        inscrits: 50,
-        presents: 42,
+        inscrits: 9,
+        presents: 11,
       },
     ],
     planifies_7j: [

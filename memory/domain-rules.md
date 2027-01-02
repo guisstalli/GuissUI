@@ -77,7 +77,7 @@ Après une écriture sur un examen, invalider `['exams']` et `['patient-exams']`
 
 ## Accueil du rôle — une seule source
 
-`accueilDuRole(role)` (`src/lib/authorization.ts`). Ne jamais écrire `/tableau-de-bord` ou `/administration` en dur pour un « retour à l'accueil » : l'ADMIN n'ouvre pas le tableau de bord, il serait renvoyé.
+`accueilDuRole(role)` (`src/lib/authorization.ts`). Ne jamais écrire `/tableau-de-bord` ou `/administration` en dur pour un « retour à l'accueil » : l'ADMIN n'ouvre pas le tableau de bord, il serait renvoyé. Le technicien et l'agent de saisie arrivent sur `/ma-journee` ; `/tableau-de-bord` les y renvoie.
 
 ## Refus et panne — ne pas les confondre
 

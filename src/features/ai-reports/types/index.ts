@@ -11,6 +11,7 @@ export const REPORT_STATUS = {
   REJECTED: 'REJECTED',
   DELIVERED: 'DELIVERED',
   FAILED: 'FAILED',
+  INTERRUPTED: 'INTERRUPTED',
 } as const;
 
 export type ReportStatus = (typeof REPORT_STATUS)[keyof typeof REPORT_STATUS];
@@ -19,7 +20,7 @@ export type ReportStatus = (typeof REPORT_STATUS)[keyof typeof REPORT_STATUS];
  * Statuts TERMINAUX — le polling s'arrête dès qu'on en atteint un. On raisonne
  * en « terminal » (liste fermée, stable) plutôt qu'en « en cours » : si le
  * backend ajoute un statut intermédiaire (GENERATING, QUEUED…), le polling
- * continue au lieu de s'arrêter en silence sur un « En attente » figé.
+ * continue au lieu de s'arrêter en silence sur un « En cours » figé.
  */
 export const REPORT_STATUS_TERMINAL: ReportStatus[] = [
   REPORT_STATUS.DRAFT,
@@ -27,16 +28,17 @@ export const REPORT_STATUS_TERMINAL: ReportStatus[] = [
   REPORT_STATUS.REJECTED,
   REPORT_STATUS.DELIVERED,
   REPORT_STATUS.FAILED,
+  REPORT_STATUS.INTERRUPTED,
 ];
 
-/** Libellés FR (miroir des labels backend) */
 export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
-  PENDING: 'En file de génération',
-  DRAFT: 'Brouillon (à relire)',
+  PENDING: 'En cours',
+  DRAFT: 'À relire',
   APPROVED: 'Approuvé',
   REJECTED: 'Rejeté',
   DELIVERED: 'Diffusé',
-  FAILED: 'Échec de génération',
+  FAILED: 'Échoué',
+  INTERRUPTED: 'Interrompu',
 };
 
 // =============================================================================
@@ -105,17 +107,6 @@ export const sourceDisplaySchema = z.object({
 
 export type Distribution = z.infer<typeof distributionSchema>;
 
-export const askResponseSchema = z.object({
-  answer_markdown: z.string(),
-  sources: z.unknown(),
-  sources_display: z.array(sourceDisplaySchema),
-  verification: z.unknown(),
-  tools_used: z.array(z.string()),
-  /** Conversation créée (1re question) ou continuée — sert à router vers /assistant-ia/[id] */
-  conversation_id: z.number(),
-  message_id: z.number(),
-});
-
 /**
  * Pas de la trajectoire agentique (miroir de AgentStep backend) : pensée,
  * outils appelés, erreurs d'outils du pas (auto-corrigées par l'agent).
@@ -160,12 +151,6 @@ export const chatResponseSchema = z.object({
   sources_display: z.array(sourceDisplaySchema).default([]),
 });
 
-// Contraintes pièces jointes — miroir de apps/ai_core/agent/attachments.py
-export const CHAT_MAX_ATTACHMENTS = 5;
-export const CHAT_MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024; // 8 Mo
-export const CHAT_ATTACHMENT_ACCEPT =
-  '.png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.pptx,.xlsx,.txt,.md,.csv';
-
 // =============================================================================
 // Conversations — fil persistant de l'assistant (miroir des serializers backend)
 // =============================================================================
@@ -195,9 +180,6 @@ export const conversationMessageSchema = z.object({
    *  antérieurs à la migration, qui n'ont pas le champ. */
   artifacts: z.array(chatArtifactSchema).default([]),
   created_at: z.string(),
-  /** Trajectoire agentique — présente uniquement sur les tours semés côté
-   *  client depuis /chat/ (le détail serveur ne la renvoie pas). */
-  trajectory: z.array(trajectoryStepSchema).optional(),
 });
 
 export const conversationDetailSchema = z.object({
@@ -208,25 +190,15 @@ export const conversationDetailSchema = z.object({
   messages: z.array(conversationMessageSchema),
 });
 
-export const capabilitySchema = z.object({
-  key: z.string(),
-  display_name: z.string(),
-  risk_tier: z.string(),
-  healthy: z.boolean(),
-});
-
 export type ReportListItem = z.infer<typeof reportListItemSchema>;
 export type ReportDetail = z.infer<typeof reportDetailSchema>;
 export type SourceDisplay = z.infer<typeof sourceDisplaySchema>;
-export type AskResponse = z.infer<typeof askResponseSchema>;
-export type TrajectoryStep = z.infer<typeof trajectoryStepSchema>;
 export type ChatResponse = z.infer<typeof chatResponseSchema>;
 export type ChatArtifact = z.infer<typeof chatArtifactSchema>;
 export type ReportArtifact = z.infer<typeof reportArtifactSchema>;
 export type ConversationListItem = z.infer<typeof conversationListItemSchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
 export type ConversationDetail = z.infer<typeof conversationDetailSchema>;
-export type Capability = z.infer<typeof capabilitySchema>;
 
 /** Réponse du POST generate (202 Accepted — génération asynchrone Celery) */
 export type GenerateReportResponse = {
@@ -237,108 +209,33 @@ export type GenerateReportResponse = {
 // Schémas Zod — formulaires
 // =============================================================================
 
-export const askFormSchema = z.object({
-  question: z
-    .string()
-    .min(1, 'La question est requise')
-    .max(2000, 'Maximum 2000 caractères'),
-});
-export type AskFormValues = z.infer<typeof askFormSchema>;
+/** Valeur du type « Autre demande », qui n'a pas de recette côté serveur. */
+export const AUTRE_DEMANDE = 'autre';
 
-export const generateReportFormSchema = z
+export const genererRapportSchema = z
   .object({
-    report_type: z.string().optional(),
-    prompt: z.string().max(5000, 'Maximum 5000 caractères').optional(),
-    upload: z.instanceof(File).optional(),
+    type: z.string().min(1, 'Choisissez le type de rapport.'),
+    site: z.string(),
+    periode: z.enum(['jour', 'semaine', 'mois']),
+    consignes: z.string().trim().max(4000, 'Maximum 4000 caractères'),
   })
-  .refine(
-    (data) =>
-      (data.report_type?.trim() ?? '') !== '' ||
-      (data.prompt?.trim() ?? '') !== '',
-    {
-      message: 'Fournir un type de rapport et/ou une description libre',
-      path: ['prompt'],
-    },
-  );
-export type GenerateReportFormValues = z.infer<typeof generateReportFormSchema>;
-
-export const rejectReportFormSchema = z.object({
-  reason: z
-    .string()
-    .min(10, 'Le motif doit faire au moins 10 caractères')
-    .max(2000, 'Maximum 2000 caractères'),
-});
-export type RejectReportFormValues = z.infer<typeof rejectReportFormSchema>;
-
-export const DELIVER_CHANNELS = ['email', 'whatsapp'] as const;
-export type DeliverChannel = (typeof DELIVER_CHANNELS)[number];
-
-export const DELIVER_CHANNEL_LABELS: Record<DeliverChannel, string> = {
-  email: 'Email (PDF en pièce jointe)',
-  whatsapp: 'WhatsApp (lien de téléchargement)',
-};
-
-/** Découpe une saisie libre (virgules, points-virgules, retours ligne) en liste. */
-export const splitRecipients = (raw?: string): string[] =>
-  (raw ?? '')
-    .split(/[\n,;]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_PATTERN = /^\+?[0-9][0-9\s.-]{6,20}$/;
-
-export const deliverReportFormSchema = z
-  .object({
-    channels: z
-      .array(z.enum(DELIVER_CHANNELS))
-      .min(1, 'Sélectionner au moins un canal de diffusion'),
-    /** Adresses séparées par virgule / point-virgule / retour ligne */
-    emails: z.string().optional(),
-    /** Numéros au format international, séparés par virgule / retour ligne */
-    phones: z.string().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.channels.includes('email')) {
-      const emails = splitRecipients(data.emails);
-      if (emails.length === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['emails'],
-          message: 'Au moins une adresse email est requise pour ce canal',
-        });
-      } else {
-        const invalid = emails.find((e) => !EMAIL_PATTERN.test(e));
-        if (invalid) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['emails'],
-            message: `Adresse invalide : « ${invalid} »`,
-          });
-        }
-      }
+  .superRefine(({ type, site, consignes }, ctx) => {
+    if (type === 'single_site' && !site) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['site'],
+        message: 'Choisissez le site.',
+      });
     }
-    if (data.channels.includes('whatsapp')) {
-      const phones = splitRecipients(data.phones);
-      if (phones.length === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['phones'],
-          message: 'Au moins un numéro WhatsApp est requis pour ce canal',
-        });
-      } else {
-        const invalid = phones.find((p) => !PHONE_PATTERN.test(p));
-        if (invalid) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['phones'],
-            message: `Numéro invalide : « ${invalid} » (format international attendu, ex. +221771234567)`,
-          });
-        }
-      }
+    if (type === AUTRE_DEMANDE && !consignes) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['consignes'],
+        message: 'Écrivez ce que le rapport doit contenir.',
+      });
     }
   });
-export type DeliverReportFormValues = z.infer<typeof deliverReportFormSchema>;
+export type GenererRapportValues = z.infer<typeof genererRapportSchema>;
 
 // =============================================================================
 // Chat — modèle de VUE du fil (dérivé du cache TanStack + bulles en vol)
@@ -354,8 +251,6 @@ export type ChatMessage = {
   verification?: unknown;
   tools_used?: string[];
   timestamp: number;
-  /** Trajectoire agentique du tour (pas → outils → erreurs auto-corrigées) */
-  trajectory?: TrajectoryStep[];
   /** Rapports déclenchés pendant ce tour — rendus en cartes sous la réponse */
   artifacts?: ChatArtifact[];
   /** Message d'erreur affiché dans le fil (429, indisponibilité…) */
@@ -376,7 +271,6 @@ export const toChatMessage = (message: ConversationMessage): ChatMessage => {
     verification: message.verification ?? undefined,
     tools_used: message.tools_used,
     timestamp: Date.parse(message.created_at),
-    trajectory: message.trajectory,
     artifacts: message.artifacts,
     isError: isFailed,
   };

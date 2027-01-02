@@ -204,9 +204,8 @@ describe('accueilDuRole', () => {
   it.each([
     [ROLES.DOCTEUR, '/tableau-de-bord'],
     [ROLES.STAFF, '/tableau-de-bord'],
-    // « Ma journée » n'existe pas encore.
-    [ROLES.TECHNICIEN, '/tableau-de-bord'],
-    [ROLES.DATA_ENTRY, '/tableau-de-bord'],
+    [ROLES.TECHNICIEN, '/ma-journee'],
+    [ROLES.DATA_ENTRY, '/ma-journee'],
     [ROLES.ADMIN, '/administration'],
     [ROLES.SUPERUSER, '/administration'],
   ])('%s arrive sur %s', (role, chemin) => {

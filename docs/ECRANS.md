@@ -16,7 +16,8 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/` | Renvoie vers l'accueil du rôle, ou vers le site public sur le domaine racine | — | Aucun | — |
-| `/tableau-de-bord` | Tableau de bord | Tous sauf `ADMIN` | Liens et compteurs selon les droits | [dashboard](MODULES.md#dashboard), [a-relire](MODULES.md#a-relire) |
+| `/tableau-de-bord` | Tableau de bord, par métier | Tous sauf `ADMIN` ; technicien et agent de saisie renvoyés vers `/ma-journee` | Liens et compteurs selon les droits | [dashboard](MODULES.md#dashboard), [a-relire](MODULES.md#a-relire) |
+| `/ma-journee` | Examens du jour à reprendre ou à ouvrir | Technicien, agent de saisie | `exams.read` | [dashboard](MODULES.md#dashboard) |
 | `/patients` | Tous les patients : adultes, enfants, conducteurs. `?type=adulte`, `enfant` ou `conducteur` | `patients.read` | Corbeille : `patients:delete` | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
 | `/patients/[id]` | Fiche d'un patient, conducteur compris : onglets Examens et Identité (`?tab=identite`) | — | `patients.read`. Boutons : `patients:edit`, `patients:restore`, `exams.create` | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
 | `/patients/corbeille` | Fiches à la corbeille, tous types | — | `patients.delete`. Effacement définitif : super-utilisateur | [patients](MODULES.md#patients) |
@@ -37,12 +38,12 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/analytics` | Statistiques | `analytics:view` | `analytics:view` | [analytics](MODULES.md#analytics) |
-| `/a-relire` | Examens à relire | Super-utilisateur : `analytics:view` et `patients.read`. Le médecin y va depuis le tableau de bord | `patients.read` | [a-relire](MODULES.md#a-relire) |
+| `/a-relire` | Relectures suggérées, personnes à orienter, examens à relire | Super-utilisateur : `analytics:view` et `patients.read`. Le médecin y va depuis le tableau de bord | `patients.read` | [a-relire](MODULES.md#a-relire) |
 | `/signalements` | Signalements reçus et envoyés | Tous (provisoire) | Aucun : l'API ne rend que ceux de l'utilisateur | [signalements](MODULES.md#signalements) |
-| `/assistant-ia` | Nouvelle conversation | `ai.chat.access` | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
-| `/assistant-ia/[conversationId]` | Conversation | — | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
+| `/assistant-ia` | Nouveau carnet de questions | `ai.chat.access` | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
+| `/assistant-ia/[conversationId]` | Carnet commencé | — | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
 | `/rapports-ia` | Rapports produits par l'IA | `ai.reports.view`, sauf l'accueil | `ai-reports:view` ; création : `ai-reports:generate` | [ai-reports](MODULES.md#ai-reports) |
-| `/rapports-ia/[id]` | Lecture et validation d'un rapport | — | `ai-reports:view` ; `ai-reports:approve` ; `ai-reports:deliver` | [ai-reports](MODULES.md#ai-reports) |
+| `/rapports-ia/[id]` | Lecture, correction, validation et diffusion d'un rapport | — | `ai-reports:view` ; `ai-reports:approve` ; `ai-reports:deliver` | [ai-reports](MODULES.md#ai-reports) |
 
 ## Agenda, journées et facturation
 
@@ -63,7 +64,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/sites` | Sites de dépistage | `config.view`, sauf l'agent de saisie | `config.view` ; boutons : `sites:create`, `sites:hard-delete` | [sites](MODULES.md#sites) |
-| `/parametres` | Facturation, clinique, médicaments | `config.view`, sauf l'agent de saisie | Onglets clinique et médicaments : `settings:manage` | [billing](MODULES.md#billing), [clinic](MODULES.md#clinic), [medicaments-admin](MODULES.md#medicaments-admin) |
+| `/parametres` | Facturation, clinique, médicaments, assistant IA | `config.view`, sauf l'agent de saisie | Onglets clinique et médicaments : `settings:manage` ; onglet assistant : `admin:agent-channels`, et `ai.models.manage` pour modifier | [billing](MODULES.md#billing), [clinic](MODULES.md#clinic), [medicaments-admin](MODULES.md#medicaments-admin), [reglages](MODULES.md#reglages) |
 | `/parametres/notifications` | Règles d'envoi des notifications | — | `notifications.reglages` | [notifications](MODULES.md#notifications) |
 | `/parametres/canaux-assistant` | Accès à l'assistant par WhatsApp et e-mail | `admin:agent-channels` | `admin:agent-channels` | [agent-channels](MODULES.md#agent-channels) |
 | `/notifications` | Notifications, personnes à appeler, envois | Tous | Appels et envois : `notifications.appels` ; lien vers les réglages : `notifications.reglages` | [notifications](MODULES.md#notifications) |
@@ -82,7 +83,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | `/administration/qualite` | Qualité des données | `quality:view` | Boutons : `quality.arbitrate`, `quality.clean`, `quality.signal` | [qualite](MODULES.md#qualite) |
 | `/administration/arbitrages` | Valeurs à arbitrer | `quality.arbitrate` (provisoire) | `quality.arbitrate` | [qualite](MODULES.md#qualite) |
 | `/administration/regles-de-saisie` | Règles de saisie et leur source | Médecin ; `ADMIN` et super-utilisateur (provisoire) | Aucun | [regles-saisie](MODULES.md#regles-saisie) |
-| `/administration/propositions-ia` | Insights et propositions de l'IA | `analytics.admin` | `analytics.admin` | [ai-insights](MODULES.md#ai-insights) |
+| `/administration/propositions-ia` | Propositions de l'assistant | `analytics.admin`, et seulement là où l'API sert l'écran | `analytics.admin` | [ai-insights](MODULES.md#ai-insights) |
 
 ## Pages sans connexion
 
