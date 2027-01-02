@@ -529,20 +529,26 @@ describe('conclusion réservée', () => {
     expect(screen.queryByText(/À risque|Compatible/)).not.toBeInTheDocument();
   });
 
+  // Q-4 : ce que ces comptes voient attend la Pre. D'ici là, comme avant : rien.
   test.each([
-    ['leucocorie', 'Leucocorie : drapeau rouge, signalé au médecin.'],
-    [
-      'anormal',
-      'Reflet pupillaire anormal : drapeau rouge, signalé au médecin.',
-    ],
-  ])('reflet %s : signalé sans valeur', async (reflet, texte) => {
-    session.role = 'STAFF';
-    installerApi({ role: 'STAFF' });
+    ['STAFF', 'leucocorie'],
+    ['STAFF', 'anormal'],
+    ['TECHNICIEN', 'leucocorie'],
+    ['TECHNICIEN', 'anormal'],
+  ])('%s, reflet %s : aucune ligne rouge', async (role, reflet) => {
+    session.role = role;
+    installerApi({ role });
     rendreConclusion({
       type: 'enfant',
       examen: enfant({ vision_binoculaire: { reflet_pupillaire: reflet } }),
     });
-    expect(await screen.findByRole('alert')).toHaveTextContent(texte);
+    expect(
+      await screen.findByText(
+        'Conclusion réservée au médecin et à l’agent de saisie.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/drapeau rouge/)).not.toBeInTheDocument();
   });
 
   test('des droits illisibles ne passent pas pour un refus', async () => {
