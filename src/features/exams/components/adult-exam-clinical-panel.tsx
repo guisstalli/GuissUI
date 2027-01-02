@@ -6,8 +6,7 @@ import { Segments } from '@/components/ui/segments/segments';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BiomicroscopyAnteriorForm } from '@/features/exams/components/forms/biomicroscopy-anterior-form';
 import { BiomicroscopyPosteriorForm } from '@/features/exams/components/forms/biomicroscopy-posterior-form';
-import { ExamensAdditionelsSection } from '@/features/exams/components/forms/examens-additionnels-section';
-import { PerimetryForm } from '@/features/exams/components/forms/perimetry-form';
+import { ExamensComplementairesForm } from '@/features/exams/components/forms/examens-complementaires-form';
 import { PlaintesForm } from '@/features/exams/components/forms/plaintes-form';
 import type { ClinicalSubsection } from '@/features/exams/types/adult-exam';
 import { TITRES_ECRANS } from '@/features/exams/utils/parcours-examen';
@@ -21,6 +20,7 @@ interface AdultExamClinicalPanelProps {
   clinicalSubsection: ClinicalSubsection;
   setClinicalSubsection: (s: ClinicalSubsection) => void;
   sectionStatus: SectionStatus;
+  conducteur: boolean;
   lectureSeule: boolean;
   /** Examen terminé : la mention « Lecture seule » est déjà en haut de page. */
   termine: boolean;
@@ -57,6 +57,7 @@ export function AdultExamClinicalPanel({
   clinicalSubsection,
   setClinicalSubsection,
   sectionStatus,
+  conducteur,
   lectureSeule,
   termine,
   commentairesSeuls = false,
@@ -149,10 +150,11 @@ export function AdultExamClinicalPanel({
         </TabsContent>
 
         <TabsContent value="perimetry" className="p-4 sm:p-6">
-          <fieldset disabled={lectureSeule} className="min-w-0 space-y-6">
-            <PerimetryForm namePrefix="perimetry" />
-            <ExamensAdditionelsSection namePrefix="perimetry" />
-          </fieldset>
+          <ExamensComplementairesForm
+            namePrefix="perimetry"
+            conducteur={conducteur}
+            lectureSeule={lectureSeule}
+          />
         </TabsContent>
 
         {/* Ces deux onglets ont leurs propres droits et restent utilisables

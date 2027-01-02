@@ -459,6 +459,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
                         ouvrirALaMain({ section: 'clinical', sub: onglet })
                       }
                       sectionStatus={sectionStatus}
+                      conducteur={patient.hasDriver}
                       lectureSeule={lectureSeule}
                       termine={isComplete}
                       commentairesSeuls={commentairesSeuls}
