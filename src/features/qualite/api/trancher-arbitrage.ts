@@ -4,6 +4,7 @@ import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
 
 import type { Arbitrage, DecisionArbitrage } from '../types/types';
+import { annonceEchec } from '../utils/echec-ecriture';
 
 type TrancherInput = { arbitrageId: number; decision: DecisionArbitrage };
 
@@ -27,14 +28,16 @@ export const useTrancherArbitrage = () => {
     onSuccess: () =>
       addNotification({ type: 'success', title: 'Décision enregistrée' }),
     onError: (erreur) =>
-      addNotification({
-        type: 'error',
-        title: 'Décision non enregistrée',
-        message:
-          (erreur as { status?: number }).status === 409
-            ? 'Cette valeur a déjà été tranchée par quelqu’un d’autre.'
-            : 'La valeur reste à trancher : rien n’a changé dans le dossier.',
-      }),
+      addNotification(
+        annonceEchec(erreur, {
+          titre: 'Décision non enregistrée',
+          refus:
+            (erreur as { status?: number }).status === 409
+              ? 'Cette valeur a déjà été tranchée par quelqu’un d’autre.'
+              : 'La valeur reste à trancher : rien n’a changé dans le dossier.',
+          peutEtre: 'La décision est peut-être enregistrée. Vérifiez la liste',
+        }),
+      ),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ['qualite', 'arbitrages'] }),
   });

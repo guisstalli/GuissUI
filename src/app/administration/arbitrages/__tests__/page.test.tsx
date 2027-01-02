@@ -1,6 +1,7 @@
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { useNotifications } from '@/components/ui/notifications';
 import { env } from '@/config/env';
 import type { Role } from '@/lib/authorization';
 import { server } from '@/testing/mocks/server';
@@ -59,7 +60,13 @@ function ouvrir(role: Role = 'DOCTEUR') {
   return rendrePage(<ArbitragesPage />);
 }
 
+const annonces = () =>
+  useNotifications
+    .getState()
+    .notifications.map(({ title, message }) => `${title} : ${message}`);
+
 beforeEach(() => {
+  useNotifications.setState({ notifications: [] });
   demandes = [];
 });
 
@@ -148,6 +155,49 @@ describe('Trancher', () => {
       await screen.findByRole('button', { name: 'Garder −1,250' }),
     );
     expect(await screen.findByText('Aucune valeur à trancher.')).toBeVisible();
+  });
+
+  test.each([
+    ['le réseau coupé', () => HttpResponse.error()],
+    ['une panne 502', () => new HttpResponse(null, { status: 502 })],
+  ])('%s : ne dit pas que rien n’a changé, et relit', async (_, reponse) => {
+    repondre([arbitrage()]);
+    server.use(
+      http.post(api('/analytics/arbitrages/7/decision/'), () => {
+        repondre([arbitrage({ statut: 'remplacee' })]);
+        return reponse();
+      }),
+    );
+    const user = userEvent.setup();
+    ouvrir();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Garder −1,250' }),
+    );
+    expect(await screen.findByText('Aucune valeur à trancher.')).toBeVisible();
+    expect(annonces()).toEqual([
+      'Pas de réponse du serveur : La décision est peut-être enregistrée. Vérifiez la liste avant de recommencer.',
+    ]);
+  });
+
+  test('refusée : rien n’a changé, et c’est sûr', async () => {
+    repondre([arbitrage()]);
+    server.use(
+      http.post(api('/analytics/arbitrages/7/decision/'), () =>
+        HttpResponse.json({}, { status: 400 }),
+      ),
+    );
+    const user = userEvent.setup();
+    ouvrir();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Garder −1,250' }),
+    );
+    await waitFor(() =>
+      expect(annonces()).toEqual([
+        'Décision non enregistrée : La valeur reste à trancher : rien n’a changé dans le dossier.',
+      ]),
+    );
   });
 
   test('listes et valeurs vides se lisent', async () => {
