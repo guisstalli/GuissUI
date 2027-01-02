@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
 import { EditeurEvenement } from '@/app/gestion/evenements/editeur-evenement';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,18 @@ import { useEvent } from '@/features/events/api/get-event';
 import type { EventStaff } from '@/features/events/types/schemas';
 
 export default function ModifierEvenementPage() {
+  return (
+    <PageGardee
+      titre="Événements"
+      permission="events:view"
+      droit="events.gestion"
+    >
+      <ModifierEvenement />
+    </PageGardee>
+  );
+}
+
+function ModifierEvenement() {
   const id = Number(useParams().id);
   const { data, isFetching, isError } = useEvent(id);
   // Le formulaire part d'une lecture fraîche, puis n'est plus remplacé : une

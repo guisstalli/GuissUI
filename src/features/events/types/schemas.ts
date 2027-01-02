@@ -107,17 +107,27 @@ export type InscriptionConfirmation = z.infer<
   typeof InscriptionConfirmationSchema
 >;
 
+const CAPACITE_REFUSEE =
+  'Un nombre entier, au moins 1 (ou laissez vide : sans limite).';
+
 /** Champs envoyés à la création et à la modification d'un événement. */
 export const ChampsEvenementSchema = z.object({
-  titre: z.string().min(1, 'Titre requis'),
-  date_event: z.string().min(1, 'Choisissez la date'),
+  titre: z.string().min(1, 'Donnez un titre.'),
+  date_event: z.string().min(1, 'Choisissez la date.'),
   /** NULL = événement d'une seule journée. */
   date_fin: z.string().nullable().optional(),
-  heure_debut: z.string().min(1, 'Heure requise'),
-  heure_fin: z.string().min(1, 'Heure requise'),
-  lieu: z.string().min(1, 'Lieu requis'),
-  type_examen: EventTypeExamenSchema,
-  capacite_max: z.number().optional().nullable(),
+  heure_debut: z.string().min(1, "Indiquez l'heure de début."),
+  heure_fin: z.string().min(1, "Indiquez l'heure de fin."),
+  lieu: z.string().min(1, 'Indiquez le lieu : il paraît sur la page publique.'),
+  type_examen: z.enum(EventTypeExamenSchema.options, {
+    required_error: 'Choisissez le public.',
+  }),
+  capacite_max: z
+    .number()
+    .int(CAPACITE_REFUSEE)
+    .min(1, CAPACITE_REFUSEE)
+    .optional()
+    .nullable(),
   description: z.string().optional(),
   pour_conducteurs: z.boolean().optional(),
   // Requis à la création : c'est le site de l'événement que reçoivent les
@@ -125,8 +135,8 @@ export const ChampsEvenementSchema = z.object({
   // fiches sans lieu — 3 441 dans le dump du 18/09/2026. Le serveur
   // l'accepte encore nul, pour les événements déjà créés.
   site_id: z.number({
-    required_error: 'Choisissez le site où se déroule l’événement.',
-    invalid_type_error: 'Choisissez le site où se déroule l’événement.',
+    required_error: 'Choisissez le site.',
+    invalid_type_error: 'Choisissez le site.',
   }),
   description_html: z.string().optional(),
   affiche_id: z.string().nullable().optional(),
@@ -167,14 +177,15 @@ export function verifierHoraires(
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['heure_fin'],
-      message: "L'heure de fin doit être après l'heure de début",
+      message:
+        "Sur une seule journée, l'heure de fin doit suivre l'heure de début.",
     });
   }
   if (data.date_fin && data.date_event && data.date_fin < data.date_event) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['date_fin'],
-      message: 'La date de fin ne peut pas précéder la date de début',
+      message: 'La date de fin ne peut pas précéder la date de début.',
     });
   }
 }

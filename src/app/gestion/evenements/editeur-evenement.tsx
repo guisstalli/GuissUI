@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,7 +9,13 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { AppShell as Shell } from '@/app/_shell';
-import { EventFormFields } from '@/app/gestion/evenements/event-form-fields';
+import { EvenementEnregistre } from '@/app/gestion/evenements/evenement-enregistre';
+import {
+  ChampsAccueil,
+  ChampsLieuEtDate,
+  ChampsPagePublique,
+  ChampsPresentation,
+} from '@/app/gestion/evenements/event-form-fields';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form/form';
 import { GardeNavigationDialog } from '@/components/ui/garde-navigation/garde-navigation-dialog';
@@ -35,6 +41,7 @@ import {
   valeursDe,
 } from '@/features/events/utils/valeurs-formulaire';
 import { useGardeNavigation } from '@/hooks/use-garde-navigation';
+import { cn } from '@/lib/utils';
 
 const EditeurDescription = dynamic(
   () => import('@/features/events/components/editeur-description'),
@@ -47,7 +54,7 @@ function Section({ titre, children }: { titre: string; children: ReactNode }) {
       aria-label={titre}
       className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-5"
     >
-      <h2 className="text-base font-semibold">{titre}</h2>
+      <h3 className="text-base font-semibold">{titre}</h3>
       {children}
     </section>
   );
@@ -55,7 +62,7 @@ function Section({ titre, children }: { titre: string; children: ReactNode }) {
 
 function etatEnClair(event: EventStaff | undefined, modifie: boolean): string {
   if (modifie) return 'Modifications non enregistrées';
-  if (!event) return 'Pas encore enregistré';
+  if (!event) return 'Visible sur la page publique dès sa création';
   return event.publication === 'publie'
     ? 'Publié sur le site'
     : 'Brouillon enregistré';
@@ -99,6 +106,11 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
       ),
   });
   const retrait = useUnpublishEvent();
+  // Dernier écran : l'événement est en ligne, rien d'autre n'est en saisie.
+  const [fini, setFini] = useState<'nouveau' | 'modifie' | null>(null);
+  const [descriptionOuverte, setDescriptionOuverte] = useState(
+    () => valeursDe(initial).description_html !== '',
+  );
   const [confirmerRetrait, setConfirmerRetrait] = useState(false);
   const occupe = enregistrement.isPending || retrait.isPending;
   const estPublie = event?.publication === 'publie';
@@ -118,16 +130,22 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
     envoyees,
     publicationRefusee,
   }: Resultat) => {
+    const etaitEnLigne = estPublie;
+    const saisieEnCours =
+      Object.keys(saisiDepuis(envoyees, form.getValues())).length > 0;
     reprendre(suivant, envoyees);
-    if (!publicationRefusee) {
-      const enLigne = suivant.publication === 'publie';
-      addNotification({
-        type: 'success',
-        title: enLigne ? 'Publié sur le site' : 'Brouillon enregistré',
-        message: enLigne
-          ? `« ${suivant.titre} » est visible par le public.`
-          : `« ${suivant.titre} » n’est pas visible sur le site.`,
-      });
+    if (publicationRefusee) return;
+    const enLigne = suivant.publication === 'publie';
+    addNotification({
+      type: 'success',
+      title: enLigne ? 'Publié sur le site' : 'Brouillon enregistré',
+      message: enLigne
+        ? `« ${suivant.titre} » est visible par le public.`
+        : `« ${suivant.titre} » n’est pas visible sur le site.`,
+    });
+    // Ce qui a été tapé pendant l'envoi reste à enregistrer.
+    if (enLigne && !saisieEnCours) {
+      setFini(etaitEnLigne ? 'modifie' : 'nouveau');
     }
   };
 
@@ -146,7 +164,8 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
 
   // Le nouvel événement a maintenant une adresse : recharger la page le retrouve.
   // Changer d'adresse remonte l'écran : on attend que tout soit enregistré.
-  const nouvelId = initial || isDirty ? undefined : event?.id;
+  // En ligne, c'est le dernier écran qui s'affiche.
+  const nouvelId = initial || isDirty || estPublie ? undefined : event?.id;
   useEffect(() => {
     if (nouvelId) router.replace(paths.events.staff.edit.getHref(nouvelId));
     // Le routeur change d'identité à chaque rendu en test.
@@ -175,6 +194,14 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
     | Partial<Record<'alt' | 'credit', { message?: string }>>
     | undefined;
 
+  if (event && fini) {
+    return (
+      <Shell title="Événements">
+        <EvenementEnregistre event={event} nouveau={fini === 'nouveau'} />
+      </Shell>
+    );
+  }
+
   return (
     <Shell title="Événements">
       <Form {...form}>
@@ -189,9 +216,9 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
               </Link>
             </Button>
             <div className="mr-auto min-w-0">
-              <h1 className="truncate text-2xl font-bold">
-                {event ? 'Modifier l’événement' : 'Nouvel événement'}
-              </h1>
+              <h2 className="truncate text-lg font-semibold">
+                {event ? "Modifier l'événement" : 'Nouvel événement'}
+              </h2>
               <p role="status" className="text-sm text-muted-foreground">
                 {etatEnClair(event, isDirty)}
               </p>
@@ -224,21 +251,59 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
               {enregistrement.isPending
                 ? 'Enregistrement…'
                 : estPublie
-                  ? 'Enregistrer'
-                  : 'Publier sur le site'}
+                  ? 'Enregistrer les modifications'
+                  : event
+                    ? 'Publier sur le site'
+                    : "Créer l'événement"}
             </Button>
           </header>
 
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
             <div className="grid min-w-0 gap-5">
-              <Section titre="L’essentiel">
+              <Section titre="L'événement">
+                <ChampsPresentation form={form} />
+              </Section>
+              <Section titre="Où et quand">
                 {event && (
                   <p className="text-xs text-muted-foreground">
                     Les patients déjà enregistrés gardent le site qu’ils ont
                     reçu.
                   </p>
                 )}
-                <EventFormFields form={form} />
+                <ChampsLieuEtDate form={form} />
+              </Section>
+              <Section titre="Accueil">
+                <ChampsAccueil form={form} />
+                <div>
+                  <button
+                    type="button"
+                    aria-expanded={descriptionOuverte}
+                    aria-controls="bloc-description"
+                    onClick={() => setDescriptionOuverte(!descriptionOuverte)}
+                    className="cible inline-flex min-h-8 items-center gap-1.5 rounded-md text-sm font-medium text-text-secondary hover:text-foreground"
+                  >
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={cn(
+                        'size-4 transition-transform',
+                        descriptionOuverte && 'rotate-90',
+                      )}
+                    />
+                    Description (facultatif)
+                  </button>
+                  <div
+                    id="bloc-description"
+                    hidden={!descriptionOuverte}
+                    className="mt-3"
+                  >
+                    {descriptionOuverte && (
+                      <EditeurDescription
+                        valeur={valeurs.description_html}
+                        onChange={(html) => changer('description_html', html)}
+                      />
+                    )}
+                  </div>
+                </div>
               </Section>
               <Section titre="Photo de l’affiche">
                 <ChampPhoto
@@ -258,18 +323,15 @@ export function EditeurEvenement({ event: initial }: { event?: EventStaff }) {
                   }}
                 />
               </Section>
-              <Section titre="Description">
-                <EditeurDescription
-                  valeur={valeurs.description_html}
-                  onChange={(html) => changer('description_html', html)}
-                />
+              <Section titre="Page publique">
+                <ChampsPagePublique form={form} />
               </Section>
             </div>
             <aside
               aria-label="Aperçu"
               className="mx-auto grid w-full max-w-[420px] gap-3 xl:sticky xl:top-16 xl:max-h-[calc(100vh-10rem)] xl:overflow-y-auto"
             >
-              <h2 className="text-base font-semibold">Aperçu</h2>
+              <h3 className="text-base font-semibold">Aperçu</h3>
               <ApercuEvenement
                 valeurs={valeurs}
                 eventId={event?.id}
