@@ -200,9 +200,12 @@ describe('connexion', () => {
       }),
     );
     await expect(connecter()).resolves.toMatchObject({ name: 'Awa Essai' });
-    expect(appel.mock.lastCall?.[1]?.headers).toMatchObject({
-      Authorization: 'Bearer acces',
-    });
+    expect(appel).toHaveBeenLastCalledWith(
+      expect.stringContaining('/users/me/'),
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer acces' }),
+      }),
+    );
 
     appel
       .mockResolvedValueOnce(reponse(200, entree))
