@@ -28,7 +28,7 @@ export const shareCreateInputSchema = z.object({
    * Destinataire WhatsApp au format E.164 (ex: `+221771234567`).
    *
    * Un numéro sans indicatif était accepté puis « complété » côté serveur en
-   * `+775726004` — un numéro kazakh valide : les envois partaient dans le vide.
+   * `+770000004` — un numéro kazakh valide : les envois partaient dans le vide.
    * L'indicatif est donc exigé ici, à la saisie.
    */
   to_phone: z

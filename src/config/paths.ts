@@ -25,23 +25,15 @@ export const paths = {
 
   // Patients
   patients: {
+    /** Adultes, enfants et conducteurs dans une seule liste. */
     list: {
-      getHref: () => '/patients',
+      getHref: (type?: 'adulte' | 'enfant' | 'conducteur') =>
+        type ? `/patients?type=${type}` : '/patients',
     },
+    /** La même fiche pour tous, conducteurs compris. */
     detail: {
-      getHref: (id: number | string) => `/patients/${id}`,
-    },
-    create: {
-      getHref: () => '/patients/new',
-    },
-    edit: {
-      getHref: (id: number | string) => `/patients/${id}/edit`,
-    },
-    adults: {
-      getHref: () => '/patients?type=adult',
-    },
-    children: {
-      getHref: () => '/patients?type=child',
+      getHref: (id: number | string, onglet?: 'exams' | 'identite') =>
+        onglet ? `/patients/${id}?tab=${onglet}` : `/patients/${id}`,
     },
     trash: {
       getHref: () => '/patients/corbeille',
@@ -55,19 +47,10 @@ export const paths = {
     },
   },
 
-  // Drivers (Conducteurs)
+  // Conducteurs : ils vivent dans Patients. Reste leur analytique.
   drivers: {
     list: {
-      getHref: () => '/conducteurs',
-    },
-    detail: {
-      getHref: (id: number | string) => `/conducteurs/${id}`,
-    },
-    trash: {
-      getHref: () => '/conducteurs/corbeille',
-    },
-    exams: {
-      getHref: () => '/conducteurs/examens',
+      getHref: () => '/patients?type=conducteur',
     },
     analytics: {
       getHref: () => '/conducteurs/analytics',
@@ -76,15 +59,13 @@ export const paths = {
 
   // Exams
   exams: {
-    // Unified list
+    // Adultes, enfants et conducteurs dans une seule liste
     list: {
-      getHref: () => '/exams',
+      getHref: (type?: 'adulte' | 'enfant' | 'conducteur') =>
+        type ? `/exams?type=${type}` : '/exams',
     },
     // Adult Exams
     adult: {
-      list: {
-        getHref: () => '/exams/adult',
-      },
       detail: {
         getHref: (id: number | string) => `/exams/adult/${id}`,
       },
@@ -97,9 +78,6 @@ export const paths = {
     },
     // Child Exams
     child: {
-      list: {
-        getHref: () => '/exams/child',
-      },
       detail: {
         getHref: (id: number | string) => `/exams/child/${id}`,
       },
@@ -109,10 +87,6 @@ export const paths = {
             ? `/exams/child/new?patient=${patientId}`
             : '/exams/child/new',
       },
-    },
-    // Incomplete Exams
-    incomplete: {
-      getHref: () => '/exams/incomplete',
     },
     // Exams by patient
     byPatient: {

@@ -215,8 +215,8 @@ describe('ShareRecordDialog — partage de la conclusion', () => {
 // Numéro de destinataire — validation E.164
 // =============================================================================
 //
-// Le serveur ne peut pas deviner le pays d'un numéro nu : `775726004` devenait
-// `+775726004`, un numéro KAZAKH valide, et l'envoi WhatsApp partait dans le
+// Le serveur ne peut pas deviner le pays d'un numéro nu : `770000004` devenait
+// `+770000004`, un numéro KAZAKH valide, et l'envoi WhatsApp partait dans le
 // vide. L'indicatif est désormais exigé à la saisie.
 
 describe('ShareRecordDialog — numéro de destinataire', () => {
@@ -232,7 +232,7 @@ describe('ShareRecordDialog — numéro de destinataire', () => {
     const user = setup();
 
     // Act — l'utilisateur efface l'indicatif puis tape le numéro nu. C'est
-    // EXACTEMENT le bug de production : `775726004` devient `+7 757 260 04`,
+    // EXACTEMENT le bug de production : `770000004` devient `+7 757 260 04`,
     // un numéro kazakh, et le message part dans le vide.
     await user.click(
       screen.getByRole('button', { name: /partager le dossier/i }),
@@ -241,7 +241,7 @@ describe('ShareRecordDialog — numéro de destinataire', () => {
       /défaut : téléphone du dossier/i,
     );
     await user.clear(champ);
-    await user.type(champ, '775726004');
+    await user.type(champ, '770000004');
     expect((champ as HTMLInputElement).value).not.toContain('+221');
     await user.click(screen.getByRole('button', { name: /générer le lien/i }));
 
@@ -268,12 +268,12 @@ describe('ShareRecordDialog — numéro de destinataire', () => {
     const champ = await screen.findByPlaceholderText(
       /défaut : téléphone du dossier/i,
     );
-    await user.type(champ, '775726004');
+    await user.type(champ, '770000004');
     await user.click(screen.getByRole('button', { name: /générer le lien/i }));
 
     // Assert
     await waitFor(() => expect(recu).not.toBeNull());
-    expect(recu!.to_phone).toBe('+221775726004');
+    expect(recu!.to_phone).toBe('+221770000004');
   });
 
   test('un champ laissé vide reste accepté (le serveur reprend le dossier)', async () => {

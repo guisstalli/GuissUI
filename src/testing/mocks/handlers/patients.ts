@@ -77,7 +77,7 @@ export const mockPatientFull: Patient = {
 
 // ─── Lookup téléphone ────────────────────────────────────────────────────────
 
-/** Patient portant déjà `+221775726004` (numéro unique en base). */
+/** Patient portant déjà `+221770000004` (numéro unique en base). */
 export const mockPatientExistant: PatientExistant = {
   id: 42,
   numero_identifiant: 'PAT-2026-042',
@@ -104,7 +104,7 @@ export const mockPatientExistantArchive: PatientExistant = {
 
 /** Numéros connus du mock, par E.164. */
 export const LOOKUP_TELEPHONE_FIXTURES: Record<string, PatientExistant> = {
-  '+221775726004': mockPatientExistant,
+  '+221770000004': mockPatientExistant,
   '+221770000000': mockPatientExistantArchive,
 };
 
@@ -212,28 +212,6 @@ export const patientsHandlers = [
       next: null,
       previous: null,
       results: [],
-    } satisfies PaginatedPatientsResponse);
-  }),
-
-  // GET /depistage/patients/adults/
-  http.get(`${env.API_URL}/depistage/patients/adults/`, () => {
-    const adults = [mockPatient1, mockPatient2];
-    return HttpResponse.json({
-      count: adults.length,
-      next: null,
-      previous: null,
-      results: adults,
-    } satisfies PaginatedPatientsResponse);
-  }),
-
-  // GET /depistage/patients/children/
-  http.get(`${env.API_URL}/depistage/patients/children/`, () => {
-    const children = [mockPatientChild];
-    return HttpResponse.json({
-      count: children.length,
-      next: null,
-      previous: null,
-      results: children,
     } satisfies PaginatedPatientsResponse);
   }),
 ];

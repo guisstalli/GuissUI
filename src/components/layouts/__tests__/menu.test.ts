@@ -71,18 +71,7 @@ const titres = (role: string, capacites?: MyCapabilities) =>
 describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
   test('médecin', () => {
     expect(enTexte('DOCTEUR', droits('DOCTEUR'))).toEqual([
-      [
-        null,
-        [
-          'Tableau de bord',
-          'Patients',
-          'Examens',
-          'Conducteurs',
-          'Examens des conducteurs',
-          'Corbeille des patients',
-          'Corbeille des conducteurs',
-        ],
-      ],
+      [null, ['Tableau de bord', 'Patients', 'Examens']],
       [
         'Activité',
         [
@@ -111,18 +100,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
 
   test('accueil : ni rapports IA, ni comptes tant que la page les refuse', () => {
     expect(enTexte('STAFF', droits('STAFF'))).toEqual([
-      [
-        null,
-        [
-          'Tableau de bord',
-          'Patients',
-          'Examens',
-          'Conducteurs',
-          'Examens des conducteurs',
-          'Corbeille des patients',
-          'Corbeille des conducteurs',
-        ],
-      ],
+      [null, ['Tableau de bord', 'Patients', 'Examens']],
       [
         'Activité',
         [
@@ -146,8 +124,6 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
           'Tableau de bord',
           'Patients',
           'Examens',
-          'Conducteurs',
-          'Examens des conducteurs',
           'Rendez-vous',
           'Signalements',
           'Notifications',
@@ -164,10 +140,6 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
           'Tableau de bord',
           'Patients',
           'Examens',
-          'Conducteurs',
-          'Examens des conducteurs',
-          'Corbeille des patients',
-          'Corbeille des conducteurs',
           'Qualité des données',
           'Signalements',
           'Notifications',

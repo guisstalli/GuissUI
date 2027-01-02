@@ -21,38 +21,41 @@ Les adresses d'API ci-dessous s'ajoutent à `NEXT_PUBLIC_API_URL`. Les permissio
 
 Dossiers des patients, antécédents, corbeille et aide contre les doublons.
 
-- **Écrans** : `/patients`, `/patients/[id]`, `/patients/corbeille`. Ses composants servent aussi dans `/conducteurs`.
+- **Écrans** : `/patients`, `/patients/[id]`, `/patients/corbeille`. « Nouveau patient » est dans `src/app/nouveau-patient-dialog.tsx`.
 - **API** : `/depistage/patients/` et ses sous-adresses : `create`, `{id}/edit`, `delete`, `restore`, `hard-delete`, `deleted`, `{id}/antecedent`, `{id}/examens`, `candidats`, `lookup-telephone`, `{id}/corriger-naissance`, `{id}/retirer-statut-conducteur`, `bulk-import`.
-- **Permissions** : `patients:view` (menu), `patients:restore`, `patients:hard-delete`.
-- **Composants** : `new-patient-modal`, `medical-history-form` (antécédents), `patient-candidats-hint` et `phone-lookup-hint` (dossiers ressemblants), `dialogue-correction-dossier`.
+- **Permissions** : `patients:view` (menu), `patients:edit`, `patients:delete`, `patients:restore`, toutes arbitrées par le serveur.
+- **Composants** : `antecedents-patient` (résumé) et `medical-history-form` (saisie), `fiches-proches` et `telephone-connu` (fiches ressemblantes).
 
 À savoir :
 
-- Un conducteur est aussi un patient. La liste `/patients` passe toujours `is_driver: false` pour ne pas mélanger les deux.
+- Un conducteur est un patient : une seule liste, une seule fiche, une seule corbeille. `is_driver` ne sert qu'à la tuile choisie.
+- La date de naissance se corrige par `corriger-naissance`, qui garde le motif ; les autres champs par `{id}/edit`.
 - Le téléphone est facultatif.
 - La création porte une clé d'envoi unique, pour ne pas créer deux dossiers après une coupure.
 - `has_antecedents` doit être envoyé avec les antécédents : sans antécédent déclaré, le serveur vide les champs liés.
 
 ### drivers
 
-Conducteurs : identité, permis, accidents.
+Dossier de conduite d'un patient : permis et accidents.
 
-- **Écrans** : `/conducteurs`, `/conducteurs/[id]`, `/conducteurs/corbeille`.
-- **API** : `/conducteurs/` : `create`, `create-for-patient`, `{id}/edit`, `{id}/accidents`, `delete`, `restore`, `hard-delete`, `deleted`.
-- **Permissions** : `drivers:view` (menu). La corbeille teste `patients:restore` et `patients:hard-delete`.
-- **Composants** : `driver-form`, `driver-accidents-card`, `driver-record-dialog`.
+- **Écrans** : onglet Identité de `/patients/[id]`, « Nouveau patient », et `/conducteurs/[id]` qui renvoie vers la fiche.
+- **API** : `/conducteurs/` : `create`, `create-for-patient`, `{id}/edit`, `{id}/accidents`, `restore`.
+- **Permissions** : celles des patients. Rendre un statut demande `patients:restore`.
+- **Composants** : `champs-permis` (création et fiche), `driver-record-dialog`.
 
 À savoir :
 
 - `create` crée le conducteur et sa fiche patient ; `create-for-patient` ajoute le statut de conducteur à un patient existant.
-- Un permis « Autres » demande une précision, et la date de péremption suit la date de délivrance.
+- Les règles du permis (refus et avis) sont dans `types/permis.ts`. Aucune réponse n'est choisie d'avance.
+- Un dossier archivé répond 404 alors que `has_driver` reste vrai : `useDossierConducteur` fait la différence.
+- Les accidents passent par `{id}/accidents`, qui remet la conclusion « à valider ».
 - Zéro accident est incompatible avec une date de dernier accident.
 
 ### exams
 
 Saisie et lecture des examens adultes et enfants. C'est le module le plus délicat.
 
-- **Écrans** : `/exams` et ses pages, `/conducteurs/examens`, `/dossier/[token]`. Le fil de commentaires sert aussi dans `/patients/[id]`.
+- **Écrans** : `/exams` et ses pages, `/dossier/[token]`. `liste-examens` fusionne adultes et enfants. Le fil de commentaires sert aussi dans `/patients/[id]`.
 - **API** :
 
 | Sujet | Adresses |
@@ -342,4 +345,7 @@ Cloche, centre de notifications, personnes à appeler, règles d'envoi et connex
 | Chercher un diagnostic CIM-11 | `src/components/ui/icd-selector` |
 | Choisir un médicament | `src/components/medicament-selector` |
 | Prévenir avant de quitter une saisie | `src/hooks/use-garde-navigation.ts` |
-| Créer, supprimer ou déplacer un examen | `src/app/create-exam-dialog.tsx`, `delete-exam-dialog.tsx`, `edit-exam-site-dialog.tsx` |
+| Créer un examen | `useOuvrirExamen`, comme dans `src/app/patients/[id]/entete-patient.tsx` |
+| Supprimer un examen ou corriger son site | `src/app/delete-exam-dialog.tsx`, `edit-exam-site-dialog.tsx` |
+| Lien vers un examen, « Reprendre » ou « Ouvrir » | `src/lib/droits-examen.ts` |
+| Âge, type et téléphone d'un patient | `src/utils/fiche-patient.ts` |

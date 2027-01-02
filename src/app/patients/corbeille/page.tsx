@@ -1,237 +1,281 @@
 'use client';
 
-import dayjs from 'dayjs';
-import { ArchiveRestore, Loader2, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Loader2, RotateCcw, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { type FormEvent, useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
+import { Badge } from '@/components/ui/badge/badge';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
-import { Can } from '@/components/ui/can/can';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog/dialog';
-import { Spinner } from '@/components/ui/spinner';
+import { ChampSaisie } from '@/components/ui/champ-saisie/champ-saisie';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { Initiales } from '@/components/ui/initiales/initiales';
+import { PiedPages } from '@/components/ui/pied-pages/pied-pages';
 import {
   TableBody,
   TableCell,
-  TableElement,
+  TableElement as Table,
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@/components/ui/table/table';
+import { paths } from '@/config/paths';
 import {
   useHardDeletePatient,
   useRestorePatient,
 } from '@/features/patients/api/delete-patient';
 import { useDeletedPatients } from '@/features/patients/api/get-patients';
 import type { PatientList } from '@/features/patients/types/types';
+import { useMyCapabilities } from '@/lib/capabilities';
+import { jourEnClair, LIBELLE_TYPE, typePatient } from '@/utils/fiche-patient';
 
-export default function CorbeillePatientPage() {
-  const { data, isLoading } = useDeletedPatients();
-  const [patientToRestore, setPatientToRestore] = useState<PatientList | null>(
-    null,
+const PAR_PAGE = 12;
+
+export default function CorbeillePatientsPage() {
+  return (
+    <PageGardee
+      titre="Patients"
+      permission="patients:view-deleted"
+      droit="patients.delete"
+    >
+      <Corbeille />
+    </PageGardee>
   );
-  const [patientToHardDelete, setPatientToHardDelete] =
-    useState<PatientList | null>(null);
+}
 
-  const restoreMutation = useRestorePatient({
-    mutationConfig: {
-      onSuccess: () => setPatientToRestore(null),
-    },
+function Corbeille() {
+  const [page, setPage] = useState(1);
+  const [aEffacer, setAEffacer] = useState<PatientList | null>(null);
+  const { data, isLoading, isError, isFetching, refetch } = useDeletedPatients({
+    limit: PAR_PAGE,
+    offset: (page - 1) * PAR_PAGE,
   });
+  const restaurer = useRestorePatient();
+  // Aucune capacité ne couvre l'effacement définitif : le serveur ne le
+  // réserve qu'au super-utilisateur par ce drapeau.
+  const { data: droits } = useMyCapabilities();
+  const peutEffacer = droits?.is_superuser ?? false;
 
-  const hardDeleteMutation = useHardDeletePatient({
-    mutationConfig: {
-      onSuccess: () => setPatientToHardDelete(null),
-    },
-  });
-
-  const patients: PatientList[] = data?.results ?? [];
+  const fiches = data?.results ?? [];
+  const total = data?.count;
+  const pages = Math.ceil((total ?? 0) / PAR_PAGE);
+  // La dernière fiche d'une page vient de partir : on recule d'une page.
+  if (page > 1 && data && fiches.length === 0) setPage(page - 1);
 
   return (
-    <Shell title="Corbeille des patients">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Patients supprimés</h2>
-            <p className="text-sm text-muted-foreground">
-              Les patients en corbeille peuvent être restaurés ou supprimés
-              définitivement.
-            </p>
-          </div>
-        </div>
+    <Shell title="Patients">
+      <div className="flex flex-col gap-4">
+        <Link
+          href={paths.patients.list.getHref()}
+          className="inline-flex min-h-6 items-center gap-1.5 self-start text-xs hover:underline"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Retour aux patients
+        </Link>
 
-        {isLoading ? (
-          <div className="flex items-center justify-center py-16">
-            <Spinner />
+        <section
+          aria-labelledby="titre-corbeille"
+          className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+        >
+          <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <h2 id="titre-corbeille" className="text-[15px] font-semibold">
+                Corbeille
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Fiches mises à la corbeille, restaurables
+              </p>
+            </div>
+            {total !== undefined && (
+              <p className="text-xs text-muted-foreground">
+                Fiches{' '}
+                <strong className="text-sm tabular-nums text-foreground">
+                  {total}
+                </strong>
+              </p>
+            )}
           </div>
-        ) : patients.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
-            <Trash2 className="text-muted-foreground/40 mb-3 size-10" />
-            <p className="font-medium text-muted-foreground">
-              La corbeille est vide
-            </p>
-            <p className="text-muted-foreground/70 mt-1 text-sm">
-              Les patients supprimés apparaîtront ici.
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-lg border bg-card">
-            <TableElement className="bg-card">
+
+          {aEffacer && (
+            <EffacementDefinitif
+              key={aEffacer.id}
+              patient={aEffacer}
+              onFerme={() => setAEffacer(null)}
+            />
+          )}
+
+          {isLoading ? (
+            <div
+              role="status"
+              className="flex h-48 items-center justify-center"
+            >
+              <Loader2
+                className="size-8 animate-spin text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="sr-only">Chargement de la corbeille</span>
+            </div>
+          ) : isError ? (
+            <Bandeau
+              ton="anormal"
+              className="m-4"
+              action={
+                <Button variant="outline" onClick={() => void refetch()}>
+                  Réessayer
+                </Button>
+              }
+            >
+              La corbeille n&apos;a pas pu être chargée.
+            </Bandeau>
+          ) : fiches.length === 0 ? (
+            <EtatVide icone={Trash2} className="py-14">
+              <p className="font-medium text-foreground">
+                La corbeille est vide
+              </p>
+              <p>Les fiches mises à la corbeille apparaîtront ici.</p>
+            </EtatVide>
+          ) : (
+            <Table>
+              <caption className="sr-only">
+                Fiches de patients mises à la corbeille
+              </caption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Identifiant</TableHead>
-                  <TableHead>Sexe</TableHead>
-                  <TableHead>Âge</TableHead>
-                  <TableHead>Supprimé le</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="pl-5">Nom complet</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="hidden sm:table-cell">
+                    Supprimée le
+                  </TableHead>
+                  <TableHead className="pr-5 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {patients.map((patient) => (
-                  <TableRow key={patient.id}>
-                    <TableCell className="font-medium">
-                      {patient.full_name}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {patient.numero_identifiant}
-                    </TableCell>
-                    <TableCell>
-                      {patient.sex === 'H'
-                        ? 'Homme'
-                        : patient.sex === 'F'
-                          ? 'Femme'
-                          : 'Autre'}
-                    </TableCell>
-                    <TableCell>{patient.age ?? '—'}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {patient.deleted_at
-                        ? dayjs(patient.deleted_at).format('DD/MM/YYYY HH:mm')
-                        : '—'}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-2">
-                        <Can permission="patients:restore">
+                {fiches.map((patient) => {
+                  const type = typePatient(patient);
+                  return (
+                    <TableRow key={patient.id} className="h-[52px]">
+                      <TableCell className="pl-5 font-medium">
+                        <span className="inline-flex items-center gap-2.5">
+                          <Initiales
+                            nom={patient.full_name}
+                            type={type}
+                            className="hidden sm:inline-flex"
+                          />
+                          {patient.full_name}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={type}>{LIBELLE_TYPE[type]}</Badge>
+                      </TableCell>
+                      <TableCell className="hidden tabular-nums text-muted-foreground sm:table-cell">
+                        {jourEnClair(patient.deleted_at) || '—'}
+                      </TableCell>
+                      <TableCell className="pr-5 text-right">
+                        <span className="inline-flex flex-wrap items-center justify-end gap-2">
                           <Button
                             variant="outline"
-                            size="sm"
-                            onClick={() => setPatientToRestore(patient)}
+                            aria-label={`Restaurer la fiche de ${patient.full_name}`}
+                            disabled={restaurer.isPending}
+                            onClick={() => restaurer.mutate(patient.id)}
                           >
-                            <ArchiveRestore className="mr-1.5 size-3.5" />
+                            <RotateCcw aria-hidden="true" />
                             Restaurer
                           </Button>
-                        </Can>
-                        <Can permission="patients:hard-delete">
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => setPatientToHardDelete(patient)}
-                          >
-                            <Trash2 className="mr-1.5 size-3.5" />
-                            Supprimer
-                          </Button>
-                        </Can>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                          {peutEffacer && (
+                            <Button
+                              variant="ghost"
+                              className="text-danger hover:text-danger"
+                              aria-label={`Supprimer définitivement la fiche de ${patient.full_name}`}
+                              onClick={() => setAEffacer(patient)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                              <span className="hidden md:inline">
+                                Supprimer définitivement
+                              </span>
+                            </Button>
+                          )}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
-            </TableElement>
-          </div>
-        )}
+            </Table>
+          )}
+          <PiedPages
+            page={page}
+            pages={pages}
+            enCours={isFetching}
+            onPrecedent={() => setPage((p) => p - 1)}
+            onSuivant={() => setPage((p) => p + 1)}
+          />
+        </section>
       </div>
-
-      {/* Restore confirmation */}
-      <Dialog
-        open={!!patientToRestore}
-        onOpenChange={(open) => {
-          if (!open) setPatientToRestore(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Restaurer le patient</DialogTitle>
-            <DialogDescription>
-              Voulez-vous restaurer{' '}
-              <span className="font-semibold">
-                {patientToRestore?.full_name}
-              </span>{' '}
-              ? Il redeviendra visible dans la liste des patients.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPatientToRestore(null)}>
-              Annuler
-            </Button>
-            <Button
-              onClick={() =>
-                patientToRestore && restoreMutation.mutate(patientToRestore.id)
-              }
-              disabled={restoreMutation.isPending}
-            >
-              {restoreMutation.isPending && (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              )}
-              Restaurer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Hard delete confirmation */}
-      <Dialog
-        open={!!patientToHardDelete}
-        onOpenChange={(open) => {
-          if (!open) setPatientToHardDelete(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <Trash2 className="size-5" />
-              Suppression définitive
-            </DialogTitle>
-            <DialogDescription>
-              Cette action est{' '}
-              <span className="font-semibold text-destructive">
-                irréversible
-              </span>
-              .{' '}
-              <span className="font-semibold">
-                {patientToHardDelete?.full_name}
-              </span>{' '}
-              et toutes ses données seront supprimés définitivement.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setPatientToHardDelete(null)}
-            >
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() =>
-                patientToHardDelete &&
-                hardDeleteMutation.mutate(patientToHardDelete.id)
-              }
-              disabled={hardDeleteMutation.isPending}
-            >
-              {hardDeleteMutation.isPending && (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              )}
-              Supprimer définitivement
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Shell>
+  );
+}
+
+/** Il faut réécrire le nom : un clic de trop ne suffit pas à tout effacer. */
+function EffacementDefinitif({
+  patient,
+  onFerme,
+}: {
+  patient: PatientList;
+  onFerme: () => void;
+}) {
+  const [nom, setNom] = useState('');
+  const [erreur, setErreur] = useState('');
+  const effacer = useHardDeletePatient({
+    mutationConfig: { onSuccess: onFerme },
+  });
+
+  const confirmer = (e: FormEvent) => {
+    e.preventDefault();
+    if (nom.trim().toLowerCase() !== patient.full_name.trim().toLowerCase()) {
+      setErreur(`Écrivez exactement « ${patient.full_name} ».`);
+      return;
+    }
+    effacer.mutate(patient.id);
+  };
+
+  return (
+    <form
+      role="alertdialog"
+      aria-labelledby="titre-effacement"
+      aria-describedby="effet-effacement"
+      onSubmit={confirmer}
+      className="flex flex-col gap-2.5 border-b border-danger bg-danger-subtle px-5 py-3.5"
+    >
+      <h3 id="titre-effacement" className="text-[15px] font-semibold">
+        Supprimer définitivement la fiche de {patient.full_name} ?
+      </h3>
+      <p id="effet-effacement" className="text-sm">
+        La fiche et tous ses examens seront effacés, sans retour possible.
+      </p>
+      <ChampSaisie
+        libelle={`Pour confirmer, écrivez « ${patient.full_name} »`}
+        valeur={nom}
+        onChange={(valeur) => {
+          setNom(valeur);
+          setErreur('');
+        }}
+        erreur={erreur}
+      />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onFerme}>
+          Annuler
+        </Button>
+        <Button
+          type="submit"
+          variant="destructive"
+          isLoading={effacer.isPending}
+          disabled={effacer.isPending}
+        >
+          Supprimer définitivement
+        </Button>
+      </div>
+    </form>
   );
 }

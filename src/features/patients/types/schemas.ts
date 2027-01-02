@@ -76,7 +76,10 @@ export const PatientListSchema = z.object({
   age: z.number(),
   sex: SexEnum,
   is_adult: z.boolean(),
+  // Vrais aussi quand le statut conducteur a été retiré (dossier archivé).
   has_driver: z.boolean().optional(),
+  driver_id: z.number().nullable().optional(),
+  date_naissance_approximative: z.boolean().optional(),
   phone_number: z.string().nullable().optional(),
   created: z.string().datetime(),
   deleted_at: z.string().nullable().optional(),
@@ -96,7 +99,12 @@ export const PatientSchema = z.object({
   sex: SexEnum,
   is_adult: z.boolean(),
   has_driver: z.boolean().optional(),
+  date_naissance_approximative: z.boolean().optional(),
   phone_number: z.string().max(128).nullable().optional(),
+  /** Téléphone du parent ou tuteur : non unique, partagé entre frères et sœurs. */
+  guardian_phone_number: z.string().max(128).nullable().optional(),
+  site: z.number().nullable().optional(),
+  site_libelle: z.string().nullable().optional(),
   examens_count: z
     .object({
       adult: z.number().optional(),
@@ -114,8 +122,10 @@ export const PatientCreateSchema = z.object({
   last_name: z.string().min(1, 'Le nom est requis').max(100),
   name: z.string().min(1, 'Le prénom est requis').max(100),
   date_de_naissance: z.string().min(1, 'La date de naissance est requise'),
+  date_naissance_approximative: z.boolean().optional(),
   sex: SexEnum,
   phone_number: optionalPhoneSchema,
+  guardian_phone_number: optionalPhoneSchema,
   ...champsSitePatient,
 });
 

@@ -8,7 +8,10 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
+
+import { driversHandlers } from '@/testing/mocks/handlers/drivers';
+import { server } from '@/testing/mocks/server';
 
 import { DriverRecordDialog } from '../driver-record-dialog';
 
@@ -30,6 +33,9 @@ function renderDialog(
     </QueryClientProvider>,
   );
 }
+
+// Le numéro de permis est comparé à ceux déjà enregistrés.
+beforeEach(() => server.use(...driversHandlers));
 
 describe('DriverRecordDialog', () => {
   test('pré-remplit le numéro de permis fourni en ligne', () => {
@@ -75,5 +81,16 @@ describe('DriverRecordDialog', () => {
     expect(
       screen.getByRole('button', { name: /Créer le dossier conducteur/i }),
     ).toBeInTheDocument();
+  });
+
+  test('signale un numéro de permis déjà porté par une autre fiche', async () => {
+    renderDialog({ numero_permis: 'SN-00001' });
+
+    expect(
+      await screen.findByText(/déjà enregistré \(fiche de Oumar Ndiaye\)/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Ouvrir la fiche qui porte/ }),
+    ).toHaveAttribute('href', '/patients/2');
   });
 });

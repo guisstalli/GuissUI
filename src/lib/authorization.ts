@@ -161,6 +161,8 @@ export const PERMISSIONS = {
   'exams:view': 'Voir les examens',
   'exams:create': 'Créer un examen',
   'exams:delete': 'Supprimer un examen',
+  // Miroir de la garde de rôle `access.personnel` (le technicien en est exclu)
+  'exams:edit-site': "Corriger le site d'un examen",
 
   // Examens - Données Techniques
   'exams:technical:view': 'Voir les données techniques',
@@ -236,15 +238,9 @@ export const PERMISSIONS = {
   // ADMIN n'accédant pas à l'application interne, seul SUPERUSER la voit ici.
   'sites:hard-delete': 'Supprimer définitivement un site',
 
-  // Conducteurs
+  // Conducteurs : lus et écrits avec les droits du patient. Reste pour les
+  // écrans d'analyse et la page de renvoi /conducteurs/[id].
   'drivers:view': 'Voir les conducteurs',
-  'drivers:create': 'Créer un conducteur',
-  'drivers:edit': 'Modifier un conducteur',
-  'drivers:delete': 'Supprimer un conducteur (soft-delete)',
-  'drivers:hard-delete': 'Supprimer définitivement un conducteur',
-  'drivers:restore': 'Restaurer un conducteur supprimé',
-  'drivers:view-deleted': 'Voir les conducteurs supprimés',
-  'drivers:bulk-import': 'Importer des conducteurs en masse',
 
   // Facturation
   'billing:view': 'Voir la facturation',
@@ -291,6 +287,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'antecedents:edit',
     'exams:view',
     'exams:create',
+    'exams:edit-site',
     'exams:delete',
     'exams:technical:view',
     'exams:technical:edit',
@@ -327,20 +324,13 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sites:hard-delete',
     'admin:users',
     'admin:agent-channels',
-    'drivers:create',
-    'drivers:edit',
-    'drivers:delete',
-    'drivers:hard-delete',
-    'drivers:restore',
-    'drivers:view-deleted',
-    'drivers:bulk-import',
     'ai-reports:view',
     'ai-reports:generate',
     'ai-reports:approve',
     'ai-reports:deliver',
   ],
 
-  // STAFF : accueil (patients, RDV, facturation, événements) — pas d'écriture d'examens ni de gestion comptes
+  // STAFF : accueil (patients, RDV, facturation, événements) — ouvre un examen sans le remplir, pas de gestion de comptes
   // (analytics volontairement exclu — réservé à DOCTEUR / SUPERUSER)
   STAFF: [
     'patients:view',
@@ -353,6 +343,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'antecedents:view',
     'antecedents:edit',
     'exams:view',
+    'exams:create',
+    'exams:edit-site',
     'exams:technical:view',
     'exams:clinical:view',
     'attachments:view',
@@ -390,6 +382,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'antecedents:edit',
     'exams:view',
     'exams:create',
+    'exams:edit-site',
     'exams:delete',
     'exams:technical:view',
     'exams:technical:edit',
@@ -431,10 +424,14 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'patients:view',
     'patients:create',
     'patients:edit',
+    'patients:delete',
+    'patients:restore',
+    'patients:view-deleted',
     'antecedents:view',
     'antecedents:edit',
     'exams:view',
     'exams:create',
+    'exams:edit-site',
     'exams:delete',
     'exams:technical:view',
     'exams:technical:edit',
@@ -446,20 +443,17 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'attachments:delete',
     'patient-records:view',
     'quality:view',
-    'drivers:create',
-    'drivers:edit',
-    'drivers:delete',
-    'drivers:restore',
-    'drivers:view-deleted',
-    'drivers:bulk-import',
     'drivers:view',
   ],
 
-  // TECHNICIEN : données techniques uniquement
+  // TECHNICIEN : patients et données techniques (P26 : il ouvre lui-même un examen)
   TECHNICIEN: [
     'patients:view',
+    'patients:create',
+    'patients:edit',
     'antecedents:view',
     'exams:view',
+    'exams:create',
     'exams:technical:view',
     'exams:technical:edit',
     'exams:clinical:view',

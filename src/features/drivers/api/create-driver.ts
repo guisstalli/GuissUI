@@ -23,6 +23,8 @@ export const useCreateDriver = ({
     onSuccess: (driver) => {
       oublier();
       queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      // Un conducteur est un patient : il entre aussi dans leur liste.
+      queryClient.invalidateQueries({ queryKey: ['patients'] });
       mutationConfig?.onSuccess?.(driver);
     },
   });

@@ -24,8 +24,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sliders,
-  Trash2,
-  Truck,
   Users,
 } from 'lucide-react';
 
@@ -234,33 +232,6 @@ const ENTREES = {
 
   // --- Provisoires : pages que la maquette range ailleurs. Chaque entrée part
   // quand cet « ailleurs » est livré, sinon la page n'aurait plus de chemin. ---
-  // Vers les onglets Conducteurs et Corbeille de Patients et d'Examens.
-  conducteurs: {
-    titre: 'Conducteurs',
-    url: paths.drivers.list.getHref(),
-    icone: Truck,
-    permission: 'drivers:view',
-  },
-  examensConducteurs: {
-    titre: 'Examens des conducteurs',
-    url: paths.drivers.exams.getHref(),
-    icone: ClipboardList,
-    permission: 'drivers:view',
-  },
-  corbeillePatients: {
-    titre: 'Corbeille des patients',
-    url: paths.patients.trash.getHref(),
-    icone: Trash2,
-    capacite: CAPABILITY.PATIENTS_DELETE,
-    groupe: 'Patients',
-  },
-  corbeilleConducteurs: {
-    titre: 'Corbeille des conducteurs',
-    url: paths.drivers.trash.getHref(),
-    icone: Trash2,
-    capacite: CAPABILITY.PATIENTS_DELETE,
-    groupe: 'Patients',
-  },
   // Vers un bouton de l'écran Rendez-vous.
   reglagesAgenda: {
     titre: "Réglages de l'agenda",
@@ -302,18 +273,7 @@ type MenuDuRole = {
 const MENUS: Record<Role, MenuDuRole> = {
   DOCTEUR: {
     groupes: [
-      [
-        null,
-        [
-          'tableauDeBord',
-          'patients',
-          'examens',
-          'conducteurs',
-          'examensConducteurs',
-          'corbeillePatients',
-          'corbeilleConducteurs',
-        ],
-      ],
+      [null, ['tableauDeBord', 'patients', 'examens']],
       [
         'Activité',
         [
@@ -347,10 +307,6 @@ const MENUS: Record<Role, MenuDuRole> = {
           'tableauDeBord',
           'patients',
           'examens',
-          'conducteurs',
-          'examensConducteurs',
-          'corbeillePatients',
-          'corbeilleConducteurs',
           'qualite',
           'signalements',
           'notifications',
@@ -367,8 +323,6 @@ const MENUS: Record<Role, MenuDuRole> = {
           'tableauDeBord',
           'patients',
           'examens',
-          'conducteurs',
-          'examensConducteurs',
           'rendezVous',
           'signalements',
           'notifications',
@@ -378,18 +332,7 @@ const MENUS: Record<Role, MenuDuRole> = {
   },
   STAFF: {
     groupes: [
-      [
-        null,
-        [
-          'tableauDeBord',
-          'patients',
-          'examens',
-          'conducteurs',
-          'examensConducteurs',
-          'corbeillePatients',
-          'corbeilleConducteurs',
-        ],
-      ],
+      [null, ['tableauDeBord', 'patients', 'examens']],
       [
         'Activité',
         [
@@ -430,17 +373,7 @@ const MENUS: Record<Role, MenuDuRole> = {
     groupes: [
       [
         null,
-        [
-          'vueDEnsemble',
-          'tableauDeBord',
-          'aRelire',
-          'patients',
-          'examens',
-          'conducteurs',
-          'examensConducteurs',
-          'corbeillePatients',
-          'corbeilleConducteurs',
-        ],
+        ['vueDEnsemble', 'tableauDeBord', 'aRelire', 'patients', 'examens'],
       ],
       [
         'Activité',

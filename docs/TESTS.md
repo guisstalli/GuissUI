@@ -53,6 +53,7 @@ Les réponses ajoutées par `server.use` sont retirées après chaque test.
 ## À savoir
 
 - Il n'y a pas de fonction `renderApp`. Chaque test installe les fournisseurs dont il a besoin ; `src/testing/query-wrapper.tsx` donne un `QueryClientProvider` minimal.
+- Une page entière : `rendrePage` (`src/testing/rendre-page.tsx`), `seConnecter('STAFF')` pour un rôle avec ses droits par défaut (`profil-de-test.ts`) et `allerVers('/exams?type=enfant')` quand l'adresse porte un filtre (`navigation-de-test.ts`). L'en-tête des deux derniers fichiers dit comment les brancher.
 - `setup-tests.ts` simule la navigation de Next.js, la session (absente par défaut) et les fonctions du navigateur que `jsdom` n'a pas.
 - Zustand est remplacé par `__mocks__/zustand.ts`, qui remet les stores à zéro entre deux tests.
 - **Formulaires d'examen** : vérifier le corps de la requête envoyée, pas seulement l'affichage. Un champ visible mais absent de la requête efface la donnée côté serveur sans erreur à l'écran.
