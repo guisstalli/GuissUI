@@ -16,6 +16,7 @@ export const PAIEMENT_MODE_VALUES = [
   'orange_money',
   'virement',
 ] as const;
+export type PaiementMode = (typeof PAIEMENT_MODE_VALUES)[number];
 
 // ─── Prestation ───────────────────────────────────────────────────────────────
 
@@ -49,8 +50,7 @@ export const LigneFactureSchema = z.object({
   description: z.string(),
   quantite: z.number(),
   prix_unitaire: z.string(),
-  montant_total: z.string(),
-  montant_total_display: z.string().optional(),
+  montant: z.string(),
 });
 
 export type LigneFacture = z.infer<typeof LigneFactureSchema>;

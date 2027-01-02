@@ -52,6 +52,7 @@ export const CAPABILITY = {
   EXAMS_CLINICAL_WRITE: 'exams.clinical.write',
   EXAMS_CONCLUSION_WRITE: 'exams.conclusion.write',
   BILLING_VIEW: 'billing.view',
+  BILLING_MANAGE: 'billing.manage',
   APPOINTMENTS_MANAGE: 'appointments.manage',
   EVENTS_MANAGE: 'events.manage',
   // Liste « À appeler » et journal des envois (noms et numéros de patients).

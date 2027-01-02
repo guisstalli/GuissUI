@@ -57,14 +57,22 @@ describe('AnnulerPointageDialog', () => {
     ).toBeInTheDocument();
   });
 
-  test('sans motif, l annulation est impossible (même avec des espaces)', async () => {
+  test('sans motif, rien ne part (même avec des espaces)', async () => {
+    const appels: string[] = [];
+    server.use(
+      http.post(URL, () => {
+        appels.push('post');
+        return HttpResponse.json({});
+      }),
+    );
     const user = userEvent.setup();
     rendre();
-    expect(confirmer()).toBeDisabled();
 
-    await user.type(screen.getByLabelText(/motif de l.annulation/i), '   ');
+    await user.type(screen.getByLabelText(/^Motif/), '   ');
+    await user.click(confirmer());
 
-    expect(confirmer()).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Indiquez le motif.');
+    expect(appels).toHaveLength(0);
   });
 
   test('envoie le motif nettoyé puis ferme', async () => {
@@ -78,10 +86,7 @@ describe('AnnulerPointageDialog', () => {
     const user = userEvent.setup();
     const onClose = rendre();
 
-    await user.type(
-      screen.getByLabelText(/motif de l.annulation/i),
-      '  pointé par erreur ',
-    );
+    await user.type(screen.getByLabelText(/^Motif/), '  pointé par erreur ');
     await user.click(confirmer());
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -103,14 +108,14 @@ describe('AnnulerPointageDialog', () => {
     const user = userEvent.setup();
     const onClose = rendre();
 
-    await user.type(screen.getByLabelText(/motif de l.annulation/i), 'erreur');
+    await user.type(screen.getByLabelText(/^Motif/), 'erreur');
     await user.click(confirmer());
 
     await waitFor(() => expect(confirmer()).toBeEnabled());
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  test('« Garder le pointage » ferme sans appeler le serveur', async () => {
+  test('« Non, garder » ferme sans appeler le serveur', async () => {
     const appels: string[] = [];
     server.use(
       http.post(URL, () => {
@@ -121,9 +126,7 @@ describe('AnnulerPointageDialog', () => {
     const user = userEvent.setup();
     const onClose = rendre();
 
-    await user.click(
-      screen.getByRole('button', { name: /garder le pointage/i }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Non, garder' }));
 
     expect(onClose).toHaveBeenCalled();
     expect(appels).toHaveLength(0);

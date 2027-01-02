@@ -1,56 +1,65 @@
-import { test, expect } from '../../fixtures/auth-request';
+import { expect, test } from '../../fixtures/auth-request';
 
-test('page rendez-vous chargée', async ({ page }) => {
-  await page.goto('/rendez-vous');
-  await page.waitForLoadState('networkidle');
-  await expect(page).toHaveURL(/rendez-vous/, { timeout: 8000 });
+const AGENDA = '/gestion/rendez-vous';
+
+test("l'écran s'ouvre sur la journée, avec ses cinq chiffres", async ({
+  page,
+}) => {
+  await page.goto(AGENDA);
+  await expect(
+    page.getByRole('heading', { name: 'Rendez-vous', level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: "Aujourd'hui", level: 2 }),
+  ).toBeVisible();
+
+  const tuiles = page.getByRole('group', {
+    name: 'Filtrer les rendez-vous du jour',
+  });
+  await expect(tuiles.getByRole('button')).toHaveCount(5);
+  await expect(tuiles.getByText('indisponible')).toHaveCount(0);
+});
+
+test('une tuile filtre la journée', async ({ page }) => {
+  await page.goto(AGENDA);
+  const tuile = page.getByRole('button', { name: /À confirmer/ });
+  await tuile.click();
+  await expect(page).toHaveURL(/etat=attente/);
+  await expect(tuile).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('heading', { name: 'À confirmer', level: 2 }),
+  ).toBeVisible();
 });
 
 test('vue calendrier visible', async ({ page }) => {
-  await page.goto('/rendez-vous');
-  await page.waitForLoadState('networkidle');
-  const calendar = page
-    .locator('[data-testid="calendar"]')
-    .or(page.getByRole('grid'))
-    .or(page.locator('.fc, .rbc-calendar, [class*="calendar"]'));
-  await expect(calendar.first()).toBeVisible({ timeout: 8000 });
+  await page.goto(AGENDA);
+  await page.getByRole('button', { name: 'Semaine', exact: true }).click();
+
+  const grille = page.getByRole('table', { name: /Rendez-vous de la semaine/ });
+  await expect(grille).toBeVisible();
+  await expect(
+    grille.getByRole('columnheader', { name: /lun\./ }),
+  ).toBeVisible();
+  await expect(grille.getByRole('rowheader').first()).toHaveText(/^\d{2}:00$/);
 });
 
-test('navigation Précédent/Suivant change le mois', async ({ page }) => {
-  await page.goto('/rendez-vous');
-  await page.waitForLoadState('networkidle');
-  const nextBtn = page
-    .getByRole('button', { name: /suivant|next/i })
-    .or(page.locator('[aria-label*="next"], [aria-label*="suivant"]'));
-  if (await nextBtn.first().isVisible()) {
-    await nextBtn.first().click();
-    await page.waitForLoadState('networkidle');
-  }
+test('les flèches changent de semaine, puis on revient', async ({ page }) => {
+  await page.goto(`${AGENDA}?vue=semaine`);
+  const titre = page.getByRole('heading', { name: /^Semaine du/, level: 2 });
+  const cetteSemaine = await titre.textContent();
+
+  await page.getByRole('button', { name: 'Semaine suivante' }).click();
+  await expect(titre).not.toHaveText(cetteSemaine ?? '');
+  await page.getByRole('button', { name: 'Cette semaine' }).click();
+  await expect(titre).toHaveText(cetteSemaine ?? '');
 });
 
-test('bouton Nouveau rendez-vous ouvre formulaire', async ({ page }) => {
-  await page.goto('/rendez-vous');
-  await page.waitForLoadState('networkidle');
-  const newBtn = page.getByRole('button', { name: /nouveau|créer|new/i });
-  if (await newBtn.isVisible()) {
-    await newBtn.click();
-    await expect(page.getByRole('dialog').or(page.locator('form'))).toBeVisible(
-      {
-        timeout: 5000,
-      },
-    );
-  }
-});
-
-test('statistiques RDV affichées', async ({ page }) => {
-  await page.goto('/rendez-vous');
-  await page.waitForLoadState('networkidle');
-  const statsTab = page.getByRole('tab', { name: /statistiques|stats/i });
-  if (await statsTab.isVisible()) {
-    await statsTab.click();
-    await page.waitForLoadState('networkidle');
-    await expect(
-      page.getByText(/présent|confirmé|annulé/i).first(),
-    ).toBeVisible({ timeout: 5000 });
-  }
+test("la journée mène aux réglages de l'agenda", async ({ page }, infos) => {
+  test.skip(
+    infos.project.name === 'technicien',
+    "Le technicien n'a pas les réglages",
+  );
+  await page.goto(AGENDA);
+  await page.getByRole('link', { name: "Réglages de l'agenda" }).click();
+  await expect(page).toHaveURL(/\/gestion\/rendez-vous\/config/);
 });

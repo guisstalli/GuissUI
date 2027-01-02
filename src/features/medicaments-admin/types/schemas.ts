@@ -48,21 +48,25 @@ export const PaginatedMedicamentsSchema = z.object({
 });
 export type PaginatedMedicaments = z.infer<typeof PaginatedMedicamentsSchema>;
 
+/** Saisie d'un médicament. Le code ATC n'y est pas : l'API garde le sien. */
 export const MedicamentInputSchema = z.object({
-  dci: z.string().min(1, 'DCI requis').max(255),
-  atc_code: z.string().max(10).optional().default(''),
-  atc_libelle: z.string().max(255).optional().default(''),
-  nom_commercial: z.string().max(255).optional().default(''),
-  forme_galenique: FormeGalenique,
-  dosage_defaut: z.string().max(50).optional().default(''),
-  posologie_defaut: z.string().max(255).optional().default(''),
-  duree_defaut_jours: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(365)
-    .nullable()
-    .optional(),
-  actif: z.boolean().optional().default(true),
+  dci: z.string().trim().min(1, 'Écrivez le nom du médicament.').max(255),
+  nom_commercial: z.string().trim().max(255),
+  forme_galenique: z.enum(FormeGalenique.options, {
+    errorMap: () => ({ message: 'Choisissez la forme.' }),
+  }),
+  dosage_defaut: z.string().trim().max(50),
+  posologie_defaut: z.string().trim().max(255),
+  duree_defaut_jours: z
+    .string()
+    .trim()
+    .refine(
+      (jours) =>
+        jours === '' ||
+        (/^\d+$/.test(jours) && Number(jours) >= 1 && Number(jours) <= 365),
+      'Un nombre de jours, de 1 à 365.',
+    )
+    .transform((jours) => (jours === '' ? null : Number(jours))),
 });
-export type MedicamentInput = z.infer<typeof MedicamentInputSchema>;
+export type MedicamentSaisie = z.input<typeof MedicamentInputSchema>;
+export type MedicamentInput = z.output<typeof MedicamentInputSchema>;

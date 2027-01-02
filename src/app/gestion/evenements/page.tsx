@@ -1,158 +1,141 @@
 'use client';
 
-import { Calendar, ExternalLink, Plus, Search } from 'lucide-react';
+import { CalendarRange, ExternalLink, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
-import { CarteEvenement } from '@/app/gestion/evenements/carte-evenement';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { Segments } from '@/components/ui/segments/segments';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TruncationNotice } from '@/components/ui/truncation-notice/truncation-notice';
 import { paths } from '@/config/paths';
 import { LIEN_JOURNEES } from '@/config/site-public';
 import { useAllStaffEvents } from '@/features/events/api/get-all-staff-events';
 import {
-  FILTRES,
   type Filtre,
+  FILTRES,
   lireFiltre,
   repartir,
+  resumer,
 } from '@/features/events/utils/filtres-evenements';
-import { cn } from '@/lib/utils';
 
-/** L'adresse garde le filtre : on peut la partager, et y revenir. */
-function noterDansAdresse(filtre: Filtre): void {
-  const url = new URL(window.location.href);
-  url.searchParams.set('statut', filtre);
-  window.history.replaceState(null, '', url);
+import { LigneEvenement } from './ligne-evenement';
+
+export default function EvenementsPage() {
+  return (
+    <PageGardee
+      titre="Événements"
+      permission="events:view"
+      droit="events.gestion"
+    >
+      <Evenements />
+    </PageGardee>
+  );
 }
 
-export default function GestionEvenementsPage() {
-  const searchParams = useSearchParams();
-  const [filtre, setFiltre] = useState<Filtre>(() =>
-    lireFiltre(searchParams.get('statut')),
-  );
-  const [recherche, setRecherche] = useState('');
-  const { data, isLoading, isError, refetch } = useAllStaffEvents();
-  const listes = repartir(data?.results ?? [], recherche);
+function Evenements() {
+  const router = useRouter();
+  // L'adresse garde le filtre : on peut la partager, et y revenir.
+  const filtre = lireFiltre(useSearchParams().get('statut'));
+  const { data, isPending, isError, refetch } = useAllStaffEvents();
+  const listes = repartir(data?.results ?? []);
   const events = listes[filtre];
+
+  const choisir = (suivant: Filtre) =>
+    router.replace(
+      suivant === 'tous'
+        ? paths.events.staff.list.getHref()
+        : `${paths.events.staff.list.getHref()}?statut=${suivant}`,
+      { scroll: false },
+    );
 
   return (
     <Shell title="Événements">
-      <div className="flex flex-1 flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold text-foreground">Événements</h1>
-          <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Dépistages</h2>
+            <p role="status" className="text-sm text-muted-foreground">
+              {data && resumer(listes)}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" asChild>
               <Link
                 href={LIEN_JOURNEES}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <ExternalLink className="size-4" aria-hidden="true" />
+                <ExternalLink aria-hidden="true" />
                 Page publique
               </Link>
             </Button>
             <Button asChild>
               <Link href={paths.events.staff.create.getHref()}>
-                <Plus className="size-4" aria-hidden="true" />
+                <Plus aria-hidden="true" />
                 Nouvel événement
               </Link>
             </Button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="group"
-            aria-label="Filtrer les événements"
-            className="flex max-w-full flex-wrap gap-1 rounded-xl bg-muted p-1"
-          >
-            {FILTRES.map(({ valeur, libelle }) => (
-              <button
-                type="button"
-                key={valeur}
-                aria-pressed={filtre === valeur}
-                onClick={() => {
-                  setFiltre(valeur);
-                  noterDansAdresse(valeur);
-                }}
-                className={cn(
-                  'h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  filtre === valeur
-                    ? 'bg-background text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {libelle}
-                {data && (
-                  <span className="ml-1.5 text-xs tabular-nums">
-                    {listes[valeur].length}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="relative w-full sm:w-72">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              aria-label="Chercher un événement"
-              placeholder="Titre ou lieu"
-              value={recherche}
-              onChange={(e) => setRecherche(e.target.value)}
-              className="h-10 pl-9"
-            />
-          </div>
-        </div>
+        <Segments
+          libelle="Filtrer par état"
+          valeur={filtre}
+          onChange={choisir}
+          options={FILTRES.map((option) => ({
+            ...option,
+            compte: data ? listes[option.valeur].length : undefined,
+          }))}
+        />
 
         <TruncationNotice
           shown={data?.results.length ?? 0}
           total={data?.count}
         />
 
-        {isLoading && (
-          <div className="grid gap-4" role="status" aria-label="Chargement">
-            {Array.from({ length: 3 }, (_, i) => (
-              <Skeleton key={i} className="h-48 rounded-xl" />
+        {isPending ? (
+          <div className="grid gap-3" role="status">
+            <span className="sr-only">Chargement des événements</span>
+            {[1, 2, 3].map((n) => (
+              <Skeleton key={n} className="h-24 rounded-xl" />
             ))}
           </div>
-        )}
-        {isError && (
-          <div
-            role="alert"
-            className="grid justify-items-center gap-3 rounded-xl border border-border py-16"
+        ) : isError ? (
+          <Bandeau
+            ton="anormal"
+            action={
+              <Button variant="outline" onClick={() => void refetch()}>
+                Réessayer
+              </Button>
+            }
           >
-            <p className="font-semibold">
-              Les événements n’ont pas pu être chargés.
-            </p>
-            <Button variant="outline" onClick={() => void refetch()}>
-              Réessayer
-            </Button>
-          </div>
-        )}
-        {data && events.length === 0 && (
-          <div className="rounded-xl border-2 border-dashed border-border py-16 text-center">
-            <Calendar
-              className="text-muted-foreground/40 mx-auto mb-3 size-10"
-              aria-hidden="true"
-            />
-            <p className="font-semibold text-muted-foreground">
-              {recherche.trim()
-                ? 'Aucun événement ne correspond dans cette liste'
-                : 'Aucun événement dans cette liste'}
-            </p>
-          </div>
-        )}
-        {events.length > 0 && (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,500px),1fr))] gap-4">
+            Les événements n&apos;ont pas pu être chargés.
+          </Bandeau>
+        ) : events.length === 0 ? (
+          <EtatVide
+            icone={CalendarRange}
+            className="rounded-xl border border-border bg-card"
+            action={
+              filtre !== 'tous' && (
+                <Button variant="outline" onClick={() => choisir('tous')}>
+                  Voir tous les événements
+                </Button>
+              )
+            }
+          >
+            {filtre === 'tous'
+              ? 'Aucun événement.'
+              : 'Aucun événement dans cet état.'}
+          </EtatVide>
+        ) : (
+          <ul className="flex flex-col gap-3">
             {events.map((event) => (
-              <CarteEvenement key={event.id} event={event} />
+              <LigneEvenement key={event.id} event={event} />
             ))}
           </ul>
         )}

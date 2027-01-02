@@ -21,7 +21,6 @@ import {
   Receipt,
   Scale,
   ScrollText,
-  Settings,
   ShieldAlert,
   ShieldCheck,
   Sliders,
@@ -238,13 +237,6 @@ const ENTREES = {
 
   // --- Provisoires : pages que la maquette range ailleurs. Chaque entrée part
   // quand cet « ailleurs » est livré, sinon la page n'aurait plus de chemin. ---
-  // Vers un bouton de l'écran Rendez-vous.
-  reglagesAgenda: {
-    titre: "Réglages de l'agenda",
-    url: paths.rdv.staff.config.getHref(),
-    icone: Settings,
-    permission: 'appointments:view',
-  },
   // Tuile du tableau de bord pour le médecin et le super-utilisateur ; l'entrée
   // reste pour un autre rôle à qui un groupe accorde ce droit.
   arbitrages: {
@@ -276,13 +268,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       [null, ['tableauDeBord', 'patients', 'examens']],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       [
         'Analyse',
@@ -328,13 +314,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       [null, ['tableauDeBord', 'patients', 'examens']],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       ['Analyse', ['signalements', 'assistant']],
       ['Réglages', ['sites', 'prestations', 'parametres', 'utilisateurs']],
@@ -356,11 +336,13 @@ const MENUS: Record<Role, MenuDuRole> = {
           'signalements',
         ],
       ],
-      ['Activité', ['rendezVous', 'reglagesAgenda', 'notifications']],
+      ['Activité', ['rendezVous', 'notifications']],
       ['Assistant IA', ['canaux', 'propositions']],
-      // Sites et Règles de saisie : provisoires ici, Paramètres ne les a pas.
-      ['Réglages', ['sites', 'reglesSaisie', 'parametres']],
+      // Sites : provisoire ici, en attendant de savoir qui les modifie.
+      ['Réglages', ['sites', 'parametres']],
     ],
+    // Rubrique de Paramètres.
+    horsMenu: ['reglesSaisie'],
   },
   SUPERUSER: {
     groupes: [
@@ -370,13 +352,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       ],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       [
         'Analyse',
@@ -400,10 +376,10 @@ const MENUS: Record<Role, MenuDuRole> = {
           'journalModifications',
         ],
       ],
-      // Règles de saisie : provisoire ici, Paramètres ne l'a pas encore.
-      ['Réglages', ['sites', 'prestations', 'reglesSaisie', 'parametres']],
+      ['Réglages', ['sites', 'prestations', 'parametres']],
     ],
-    horsMenu: ['arbitrages'],
+    // Règles de saisie : rubrique de Paramètres.
+    horsMenu: ['arbitrages', 'reglesSaisie'],
   },
 };
 

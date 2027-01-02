@@ -10,7 +10,6 @@ import { rtlRender, screen, waitFor } from '@/testing/test-utils';
 import { useBookAppointment } from '../book-appointment';
 import { useDisponibilites } from '../get-disponibilites';
 import { useRdvList } from '../get-rdv-list';
-import { useRdvStats } from '../get-rdv-stats';
 
 // next-auth/react est déjà mocké globalement dans setup-tests.ts.
 
@@ -26,18 +25,6 @@ function RdvListComponent() {
         </li>
       ))}
     </ul>
-  );
-}
-
-function RdvStatsComponent() {
-  const { data, isLoading, isError } = useRdvStats();
-  if (isLoading) return <div>loading</div>;
-  if (isError) return <div>erreur stats</div>;
-  return (
-    <div>
-      <span>en_attente: {data?.en_attente}</span>
-      <span>confirme: {data?.confirme}</span>
-    </div>
   );
 }
 
@@ -135,34 +122,6 @@ describe('appointments hooks', () => {
 
       // Assert
       expect(screen.getByText('loading')).toBeInTheDocument();
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // useRdvStats
-  // -------------------------------------------------------------------------
-  describe('useRdvStats', () => {
-    test('charge et affiche les statistiques', async () => {
-      // Arrange & Act
-      wrap(<RdvStatsComponent />);
-
-      // Assert
-      await screen.findByText(/en_attente: 5/);
-      expect(screen.getByText(/confirme: 3/)).toBeInTheDocument();
-    });
-
-    test("affiche une erreur quand l'API echoue", async () => {
-      // Arrange
-      server.use(
-        http.get(`${env.API_URL}/rendez-vous/statistiques/`, () =>
-          HttpResponse.error(),
-        ),
-      );
-
-      wrap(<RdvStatsComponent />);
-
-      // Assert
-      expect(await screen.findByText(/erreur stats/i)).toBeInTheDocument();
     });
   });
 

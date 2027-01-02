@@ -98,3 +98,11 @@ L'effectif est toujours affiché. Sous `min_display_n` (réglage clinique, 10 pa
 L'acuité se demande par examen (`unite=examen`), jamais par œil. Couleurs fixes : adulte, enfant, conducteur (`COULEUR_SERIE`).
 
 Qualité et arbitrages n'écrivent jamais le nom du patient. Seule la décision `remplacee` modifie le dossier, et le serveur refuse d'y revenir (409).
+
+## Facture d'un rendez-vous — un seul brouillon
+
+Confirmer un rendez-vous crée dans l'API un brouillon de facture vide. Le compléter par `PATCH /billing/factures/{id}/` (`useEnregistrerFacture`), jamais par un second `POST`. Si le paiement échoue après la création, reprendre à l'encaissement.
+
+## Menu qui ouvre une fenêtre — `modal={false}`
+
+`<DropdownMenu modal={false}>` quand un de ses choix ouvre un `Dialog` : sinon les deux se disputent le focus sans fin et la page se bloque.

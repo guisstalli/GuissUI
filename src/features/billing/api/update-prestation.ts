@@ -20,8 +20,7 @@ const updatePrestation = ({
 
 export const useUpdatePrestation = ({
   onSuccess,
-  onError,
-}: { onSuccess?: () => void; onError?: () => void } = {}) => {
+}: { onSuccess?: () => void } = {}) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: updatePrestation,
@@ -29,6 +28,5 @@ export const useUpdatePrestation = ({
       qc.invalidateQueries({ queryKey: ['prestations'] });
       onSuccess?.();
     },
-    onError,
   });
 };

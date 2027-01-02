@@ -99,6 +99,7 @@ const nextConfig = {
         ['/exams/adult', '/exams?type=adulte'],
         ['/exams/child', '/exams?type=enfant'],
         ['/exams/incomplete', '/exams?etat=cours'],
+        ['/facturation/:id(\\d+)', '/facturation'],
       ].map(([source, destination]) => ({
         source,
         destination,

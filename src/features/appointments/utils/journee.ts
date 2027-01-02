@@ -40,6 +40,54 @@ export function resumerJournee(
   };
 }
 
+/** Filtres de la journée, tels que les portent les tuiles et l'adresse. */
+export const ETATS_JOURNEE = {
+  tous: ['en_attente', 'confirme', 'present', 'absent', 'annule'],
+  attente: ['en_attente'],
+  confirme: ['confirme'],
+  present: ['present'],
+  autre: ['absent', 'annule'],
+} as const satisfies Record<string, readonly RendezVous['statut'][]>;
+
+export type EtatJournee = keyof typeof ETATS_JOURNEE;
+
+export const estEtatJournee = (valeur: string | null): valeur is EtatJournee =>
+  valeur !== null && valeur in ETATS_JOURNEE;
+
+/** Encore attendu : ni venu, ni absent, ni annulé. */
+export const estOuvert = ({ statut }: Pick<RendezVous, 'statut'>) =>
+  statut === 'en_attente' || statut === 'confirme';
+
+/** Chiffres d'un jour quelconque, à la date et à l'heure de `maintenant`. */
+export function compterJournee(
+  rendezVous: readonly RendezVous[],
+  maintenant = new Date(),
+) {
+  const aujourdhui = [
+    maintenant.getFullYear(),
+    String(maintenant.getMonth() + 1).padStart(2, '0'),
+    String(maintenant.getDate()).padStart(2, '0'),
+  ].join('-');
+  const instant = `${aujourdhui}T${heureCourante(maintenant)}`;
+  const estPasse = (r: RendezVous) => `${r.date}T${r.heure_debut}` <= instant;
+  const nombre = (statut: RendezVous['statut']) =>
+    rendezVous.filter((r) => r.statut === statut).length;
+
+  return {
+    total: rendezVous.length,
+    aVenir: rendezVous.filter((r) => estOuvert(r) && !estPasse(r)).length,
+    attente: nombre('en_attente'),
+    confirmes: nombre('confirme'),
+    presents: nombre('present'),
+    // Une personne venue en avance compte parmi les passés : sinon on lirait
+    // « 2 sur 1 ».
+    passes: rendezVous.filter(
+      (r) => r.statut === 'present' || (r.statut !== 'annule' && estPasse(r)),
+    ).length,
+    autres: nombre('absent') + nombre('annule'),
+  };
+}
+
 /** « 4 présents sur 5 passés », vide tant qu'aucun n'est passé. */
 export const presencePassee = ({
   passes,
