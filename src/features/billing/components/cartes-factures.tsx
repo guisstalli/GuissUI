@@ -51,7 +51,8 @@ export function CartesFactures({ filtre, onFiltre }: CartesFacturesProps) {
           `reste dû : ${ecrireMontant(tout.solde_du)}`,
           duJour &&
             duJour.emise > 0 &&
-            `dont ${pluriel(duJour.emise, 'émise')} aujourd’hui`,
+            // La date connue est celle de la création, pas de l'émission.
+            `dont ${pluriel(duJour.emise, 'créée')} aujourd’hui`,
         ]
           .filter(Boolean)
           .join(' · '),

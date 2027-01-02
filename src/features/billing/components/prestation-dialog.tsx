@@ -22,7 +22,7 @@ import type { Prestation } from '../types/schemas';
 interface PrestationDialogProps {
   /** Absente : ajout. */
   prestation?: Prestation;
-  /** Catalogue entier : l'API accepte deux fois le même nom, pas l'écran. */
+  /** Catalogue entier, pour refuser deux fois le même nom. */
   catalogue: readonly Prestation[];
   onFermer: () => void;
 }

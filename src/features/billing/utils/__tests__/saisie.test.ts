@@ -71,6 +71,13 @@ describe('saisie d’une facture', () => {
         lignes: 'Ligne libre : indiquez le libellé et un prix supérieur à 0.',
       },
     ],
+    [
+      { lignes: [{ ...libre, prix: '5000.00', quantite: '1' }] },
+      {
+        lignes:
+          'Ligne libre : écrivez le prix en chiffres, avec une virgule pour les centimes.',
+      },
+    ],
   ])('refuse %j', (changement, erreurs) => {
     expect(erreursFacture(saisie(changement), 1)).toEqual(erreurs);
   });
@@ -165,7 +172,14 @@ describe('saisie d’un paiement', () => {
     expect(erreursPaiement(payer('5000'), 12000)).toEqual({});
   });
 
-  test.each(['0', '', 'dix'])('refuse « %s »', (montant) => {
+  test.each(['5000.00', 'dix'])('« %s » : dit comment l’écrire', (montant) => {
+    expect(erreursPaiement(payer(montant), 12000)).toEqual({
+      montant:
+        'Écrivez le montant en chiffres, avec une virgule pour les centimes.',
+    });
+  });
+
+  test.each(['0', ''])('refuse « %s »', (montant) => {
     expect(erreursPaiement(payer(montant), 12000)).toEqual({
       montant: 'Indiquez un montant supérieur à 0.',
     });

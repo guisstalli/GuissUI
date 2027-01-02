@@ -68,6 +68,8 @@ const lireQuantite = (saisie: string) =>
 
 const quantiteJuste = ({ quantite }: LigneSaisie) =>
   lireQuantite(quantite) >= 1;
+const prixIllisible = ({ prix }: LigneSaisie) =>
+  prix.trim() !== '' && Number.isNaN(lireMontant(prix));
 const ligneJuste = (ligne: LigneSaisie) =>
   quantiteJuste(ligne) &&
   (ligne.prestation_id !== null ||
@@ -113,8 +115,9 @@ export function erreursFacture(
   } else if (!saisie.lignes.every(quantiteJuste)) {
     erreurs.lignes = 'Quantité : un nombre entier, au moins 1.';
   } else if (!saisie.lignes.every(ligneJuste)) {
-    erreurs.lignes =
-      'Ligne libre : indiquez le libellé et un prix supérieur à 0.';
+    erreurs.lignes = saisie.lignes.some(prixIllisible)
+      ? 'Ligne libre : écrivez le prix en chiffres, avec une virgule pour les centimes.'
+      : 'Ligne libre : indiquez le libellé et un prix supérieur à 0.';
   }
   return erreurs;
 }

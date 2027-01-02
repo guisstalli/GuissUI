@@ -223,6 +223,23 @@ describe('useEnregistrerFacture', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.etape).toBe('encaissee');
   });
+
+  test.each([
+    ['le paiement', 'paiements', 'a-verifier'],
+    ["l'émission, avant tout paiement", 'emettre', 'interrompu'],
+  ])(
+    'réponse perdue pendant %s et relecture en échec',
+    async (_, geste, etape) => {
+      server.use(
+        http.post(`${API}:id/${geste}/`, () => HttpResponse.error()),
+        http.get(`${API}99/`, () => new HttpResponse(null, { status: 502 })),
+      );
+      const result = rendre();
+      result.current.mutate({ facture: { creation }, paiement });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data?.etape).toBe(etape);
+    },
+  );
 });
 
 // ─── useEmettreFacture ────────────────────────────────────────────────────────

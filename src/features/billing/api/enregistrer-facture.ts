@@ -34,8 +34,10 @@ export interface ResultatEnregistrement {
   /**
    * `interrompu` : la facture est enregistrée, mais pas le paiement. Il ne
    * faut pas la créer une seconde fois : on reprend à l'étape manquante.
+   * `a-verifier` : paiement envoyé, sans réponse ni relecture. Il est peut-être
+   * passé.
    */
-  etape: 'brouillon' | 'encaissee' | 'interrompu';
+  etape: 'brouillon' | 'encaissee' | 'interrompu' | 'a-verifier';
 }
 
 async function enregistrer({
@@ -48,13 +50,20 @@ async function enregistrer({
       : await updateFacture(demande.brouillonId, demande.changement);
   if (!paiement) return { facture, etape: 'brouillon' };
 
+  let paiementEnvoye = false;
   try {
     await emettreFacture(facture.id);
+    paiementEnvoye = true;
     await addPaiement({ factureId: facture.id, data: paiement });
     return { facture, etape: 'encaissee' };
   } catch {
     // La réponse a pu se perdre après l'écriture : on relit avant de conclure.
-    const relue = await getFacture(facture.id).catch(() => facture);
+    const relue = await getFacture(facture.id, { silentErrors: true }).catch(
+      () => null,
+    );
+    if (!relue) {
+      return { facture, etape: paiementEnvoye ? 'a-verifier' : 'interrompu' };
+    }
     const paye = Number(relue.montant_paye) >= Number(paiement.montant);
     return { facture: relue, etape: paye ? 'encaissee' : 'interrompu' };
   }
