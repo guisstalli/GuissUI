@@ -104,7 +104,10 @@ export const useAppliquerNettoyage = ({
 };
 
 export const getHistoriqueNettoyage = (): Promise<NettoyageRun[]> =>
-  api.get<NettoyageRun[]>('/analytics/qualite/nettoyage/historique/');
+  api.get<NettoyageRun[]>('/analytics/qualite/nettoyage/historique/', {
+    silentErrors: true,
+    silentForbidden: true,
+  });
 
 export const getHistoriqueNettoyageQueryOptions = () =>
   queryOptions({
