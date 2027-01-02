@@ -57,6 +57,7 @@ import {
 } from '@/hooks/use-persistent-tab-state';
 import { useUser } from '@/lib/auth';
 
+import { useDroitsSaisie } from './use-droits-saisie';
 import {
   type ResultatEnregistrement,
   useSaisieExamen,
@@ -304,6 +305,8 @@ export function useChildExamPage() {
 
   const relecture = useDicteeRelecturePayload();
   const aRelire = Object.keys(relecture).length > 0;
+  const { droits, connus } = useDroitsSaisie();
+  const sansAdresseClinique = connus && !droits.clinique;
 
   const enregistrerConclusionRef = useRef(async () => false);
   const {
@@ -412,11 +415,12 @@ export function useChildExamPage() {
         });
       },
     });
-    if (!suivreEnregistrement(technique) || !aRelire) {
+    // L'API n'enregistre « dicté non relu » que par l'adresse clinique, fermée
+    // au technicien : ses mesures sont écrites, il passe à la suite.
+    if (!suivreEnregistrement(technique) || !aRelire || sansAdresseClinique) {
       return technique.statut !== 'echec';
     }
-    // L'API n'enregistre « dicté non relu » que par l'adresse clinique. On lui
-    // rend l'état qu'elle connaît : `false` y effacerait le volet clinique.
+    // On lui rend l'état qu'elle connaît : `false` y effacerait le volet clinique.
     const relecture = await enregistrer({
       blocs: [],
       forcer: true,
@@ -441,6 +445,7 @@ export function useChildExamPage() {
     saveClinical,
     form,
     numericExamId,
+    sansAdresseClinique,
     signalerSaisie,
     suivreEnregistrement,
   ]);

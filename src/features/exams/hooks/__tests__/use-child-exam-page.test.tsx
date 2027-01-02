@@ -1,5 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
+
+import { env } from '@/config/env';
+import { server } from '@/testing/mocks/server';
 
 import { useChildExamPage } from '../use-child-exam-page';
 
@@ -42,6 +45,7 @@ async function ouvrir(
   const page = () => view.result.current;
   return {
     ...view,
+    queryClient,
     serveur,
     page,
     lire: (champ: string) => page().form.getValues(champ as never) as unknown,
@@ -209,6 +213,26 @@ describe('examen enfant : saisie conservée et envois réduits', () => {
         simplified_clinical_exam: true,
       });
       expect(view.serveur.examen().clinical_examen).not.toBeNull();
+    });
+
+    it('le technicien, qui n’a pas l’adresse clinique, n’est pas retenu sur l’écran', async () => {
+      server.use(
+        http.get(`${env.API_URL}/users/me/capabilities/`, () =>
+          HttpResponse.json({
+            capabilities: ['patients.write', 'exams.technical.write'],
+          }),
+        ),
+      );
+      const view = await ouvrir();
+      await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
+      view.taper('visionBinoculaire.hirschberg_type', 'esotropie');
+      view.taper('visionBinoculaire.hirschberg_detail', 'iris');
+      let fait = false;
+      await act(async () => {
+        fait = await view.page().handleSaveClinical();
+      });
+      expect(fait).toBe(true);
+      expect(view.chemins()).toEqual(['technical']);
     });
 
     it('sans volet clinique, le second appel n’en crée pas', async () => {
