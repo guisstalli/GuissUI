@@ -10,7 +10,6 @@ import {
 import { MutationConfig } from '@/lib/react-query';
 
 import type { ExamenChildDetailApi } from '../../types/api-schemas';
-import type { ExamenChildCreate } from '../../types/types';
 import { extraireConclusionNonValidee } from '../../utils/conclusion-status';
 import {
   estExamenModifie,
@@ -18,126 +17,7 @@ import {
   optionsVersion,
 } from '../../utils/examen-modifie';
 import { extraireMesuresManquantes } from '../../utils/mesures-non-faites';
-
-import {
-  getChildExamsQueryOptions,
-  getChildExamQueryOptions,
-  getIncompleteChildExamsQueryOptions,
-} from './get-child-exams';
-
-// =============================================================================
-// CREATE CHILD EXAM (Complet - Stepper)
-// =============================================================================
-
-/**
- * Créer un examen enfant complet (pattern stepper)
- */
-export const createChildExam = (
-  data: ExamenChildCreate,
-): Promise<ExamenChildDetailApi> => {
-  return api.post<ExamenChildDetailApi>(
-    '/depistage/examens/enfants/create/',
-    data,
-    // Le 409 « examen déjà ouvert aujourd'hui » est un résultat métier : la
-    // fenêtre le traduit en bandeau de reprise. Le toast automatique du client
-    // API s'y ajoutait et faisait croire à une panne.
-    { silentStatusCodes: [409] },
-  );
-};
-
-type UseCreateChildExamOptions = {
-  mutationConfig?: MutationConfig<typeof createChildExam>;
-};
-
-export const useCreateChildExam = ({
-  mutationConfig = {},
-}: UseCreateChildExamOptions = {}) => {
-  const queryClient = useQueryClient();
-  const { addNotification } = useNotifications();
-
-  const { onSuccess, ...restConfig } = mutationConfig;
-
-  return useMutation({
-    mutationFn: createChildExam,
-    onSuccess: (data, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getChildExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteChildExamsQueryOptions().queryKey,
-      });
-      addNotification({
-        type: 'success',
-        title: 'Examen créé',
-        message: `L'examen ${data.numero_examen} a été créé.`,
-      });
-      onSuccess?.(data, ...args);
-    },
-    onError: () => {
-      addNotification({
-        type: 'error',
-        title: 'Erreur',
-        message: "Impossible de créer l'examen.",
-      });
-    },
-    ...restConfig,
-  });
-};
-
-// =============================================================================
-// CREATE CHILD EXAM (Minimal)
-// =============================================================================
-
-/**
- * Créer un examen enfant minimal (sans données techniques/cliniques)
- */
-export const createMinimalChildExam = (
-  data: ExamenChildCreate,
-): Promise<ExamenChildDetailApi> => {
-  return api.post<ExamenChildDetailApi>(
-    '/depistage/examens/enfants/create/minimal/',
-    data,
-  );
-};
-
-type UseCreateMinimalChildExamOptions = {
-  mutationConfig?: MutationConfig<typeof createMinimalChildExam>;
-};
-
-export const useCreateMinimalChildExam = ({
-  mutationConfig = {},
-}: UseCreateMinimalChildExamOptions = {}) => {
-  const queryClient = useQueryClient();
-  const { addNotification } = useNotifications();
-
-  const { onSuccess, ...restConfig } = mutationConfig;
-
-  return useMutation({
-    mutationFn: createMinimalChildExam,
-    onSuccess: (data, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getChildExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteChildExamsQueryOptions().queryKey,
-      });
-      addNotification({
-        type: 'success',
-        title: 'Examen créé',
-        message: `L'examen ${data.numero_examen} a été créé (minimal).`,
-      });
-      onSuccess?.(data, ...args);
-    },
-    onError: () => {
-      addNotification({
-        type: 'error',
-        title: 'Erreur',
-        message: "Impossible de créer l'examen.",
-      });
-    },
-    ...restConfig,
-  });
-};
+import { invaliderExamens } from '../invalider-examens';
 
 // =============================================================================
 // UPDATE TECHNICAL DATA
@@ -197,12 +77,7 @@ export const useUpdateTechnicalData = ({
   return useMutation({
     mutationFn: updateTechnicalData,
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getChildExamQueryOptions(variables.id).queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteChildExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Données techniques mises à jour',
@@ -289,12 +164,7 @@ export const useUpdateClinicalData = ({
     mutationFn: ({ id, data, version }) =>
       updateClinicalData({ id, data: avecRelecture(data, relecture), version }),
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getChildExamQueryOptions(variables.id).queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteChildExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Données cliniques mises à jour',
@@ -367,15 +237,7 @@ export const useCompleteChildExam = ({
     mutationFn: ({ id, mesuresNonFaites }) =>
       completeChildExam({ id, relecture, mesuresNonFaites }),
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getChildExamQueryOptions(variables.id).queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getChildExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteChildExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Examen finalisé',
@@ -436,15 +298,7 @@ export const useUncompleteChildExam = ({
   return useMutation({
     mutationFn: uncompleteChildExam,
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getChildExamQueryOptions(variables.id).queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getChildExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteChildExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Examen rouvert',
@@ -486,12 +340,7 @@ export const useDeleteChildExam = ({
   return useMutation({
     mutationFn: deleteChildExam,
     onSuccess: (data, id, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getChildExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteChildExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Examen supprimé',

@@ -975,28 +975,6 @@ export const PlaintesSchema = z
     },
   );
 
-/** Antécédents médicaux / Medical History */
-export const MedicalHistorySchema = z.object({
-  id: z.number().optional(),
-  patient: z.number().optional(),
-  has_antecedents: z.boolean().nullable().optional(),
-  has_antecedents_medico_chirurgicaux: z.boolean().default(false),
-  antecedents_medico_chirurgicaux: z.array(z.string()).default([]),
-  has_pathologie_ophtalmologique: z.boolean().default(false),
-  pathologie_ophtalmologique: z.array(z.string()).default([]),
-  familial: z.array(FamilialEnum).default([]),
-  autre_familial_detail: z.string().optional().nullable(),
-  uses_screen: z.boolean().default(false),
-  screen_time_hours_per_day: z.coerce
-    .number()
-    .min(0)
-    .max(24)
-    .optional()
-    .nullable(),
-  created: z.string().datetime().optional(),
-  modified: z.string().datetime().optional(),
-});
-
 /** Périmétrie */
 export const ExamenAdditionelTypeEnum = z.enum([
   'text',
@@ -1314,7 +1292,6 @@ export const ConclusionSchema = z.object({
 /** Clinical Exam complet */
 export const ClinicalExamSchema = z.object({
   plaintes: PlaintesSchema,
-  medical_history: MedicalHistorySchema,
   perimetry: PerimetrySchema.optional(),
   bp_sup: BpSupSchema.optional(),
   od: z.object({
@@ -1346,19 +1323,6 @@ export const ExamenAdultSchema = z.object({
   is_completed: z.boolean(),
   created: z.string().datetime(),
   modified: z.string().datetime(),
-});
-
-/** Examen adulte création */
-export const ExamenAdultCreateSchema = z.object({
-  patient_id: z.number(),
-  site_id: z.number().optional(),
-  /** Examen auquel celui-ci fait suite. Le backend vérifie qu'il appartient
-   *  au même patient. */
-  examen_precedent_id: z.number().optional(),
-  /** Raison d'un second examen le même jour — reprise après dilatation,
-   *  contrôle de fin de séance. Renseigné, il lève le refus du serveur, sort
-   *  l'examen du compte des doublons et l'exclut du nettoyage automatique. */
-  motif_reprise: z.string().optional(),
 });
 
 /** Patient nested schema */
@@ -1406,14 +1370,6 @@ export const ExamenAdultCompleteSchema = z.object({
   ...DicteeRelecturePayloadShape,
 });
 
-/** Réponse paginée examens adulte */
-export const PaginatedExamenAdultListSchema = z.object({
-  count: z.number(),
-  next: z.string().nullable(),
-  previous: z.string().nullable(),
-  results: z.array(ExamenAdultSchema),
-});
-
 // =============================================================================
 // EXAMEN ENFANT SCHEMAS
 // =============================================================================
@@ -1438,54 +1394,6 @@ export const ExamenChildSchema = z.object({
   modified: z.string().datetime(),
 });
 
-/** Examen enfant création - avec validations conditionnelles */
-export const ExamenChildCreateSchema = z
-  .object({
-    patient_id: z.number(),
-    site_id: z.number().optional(),
-    simplified_clinical_exam: z.boolean().optional(),
-    clinical_examen: ClinicalExamSchema.optional().nullable(),
-    reflet_pupillaire: ClinicalCheckEnum.optional().nullable(),
-    reflet_pupillaire_detail: z.string().max(255).optional().nullable(),
-    fo: ClinicalCheckEnum.optional().nullable(),
-    fo_detail: z.string().max(255).optional().nullable(),
-    technical_data: TechnicalExamSchema.optional(),
-    clinical_data: ClinicalExamSchema.optional(),
-    /** Raison d'un second examen le même jour. Renseigné, il lève le refus du
-     *  serveur et sort l'examen du compte des doublons (campagne du
-     *  17/09/2026 : 189 examens pour 139 enfants). */
-    motif_reprise: z.string().optional(),
-  })
-  .refine(
-    (data) => {
-      // reflet_pupillaire_detail requis si reflet_pupillaire === 'anormal'
-      if (data.reflet_pupillaire === 'anormal') {
-        return (
-          data.reflet_pupillaire_detail &&
-          data.reflet_pupillaire_detail.trim().length > 0
-        );
-      }
-      return true;
-    },
-    {
-      message: 'Détail requis si le reflet pupillaire est anormal',
-      path: ['reflet_pupillaire_detail'],
-    },
-  )
-  .refine(
-    (data) => {
-      // fo_detail requis si fo === 'anormal'
-      if (data.fo === 'anormal') {
-        return data.fo_detail && data.fo_detail.trim().length > 0;
-      }
-      return true;
-    },
-    {
-      message: "Détail requis si le fond d'œil est anormal",
-      path: ['fo_detail'],
-    },
-  );
-
 /** Examen enfant détail */
 export const ExamenChildDetailSchema = z.object({
   id: z.number(),
@@ -1504,14 +1412,6 @@ export const ExamenChildDetailSchema = z.object({
   is_completed: z.boolean(),
   created: z.string().datetime(),
   modified: z.string().datetime(),
-});
-
-/** Réponse paginée examens enfant */
-export const PaginatedExamenChildListSchema = z.object({
-  count: z.number(),
-  next: z.string().nullable(),
-  previous: z.string().nullable(),
-  results: z.array(ExamenChildSchema),
 });
 
 // =============================================================================
@@ -1620,7 +1520,6 @@ export type BiomicroscopyPosteriorFormValues = z.infer<
   typeof BiomicroscopyPosteriorSchema
 >;
 export type ConclusionFormValues = z.infer<typeof ConclusionSchema>;
-export type MedicalHistoryFormValues = z.infer<typeof MedicalHistorySchema>;
 export type ClinicalExamFormValues = z.infer<typeof ClinicalExamSchema>;
 
 // =============================================================================
@@ -1639,22 +1538,14 @@ export type ClinicalCheckChildFormValues = z.infer<
 // =============================================================================
 
 export type ExamenAdult = z.infer<typeof ExamenAdultSchema>;
-export type ExamenAdultCreate = z.infer<typeof ExamenAdultCreateSchema>;
 export type ExamenAdultDetail = z.infer<typeof ExamenAdultDetailSchema>;
 export type ExamenAdultProgressive = z.infer<
   typeof ExamenAdultProgressiveSchema
 >;
 export type ExamenAdultComplete = z.infer<typeof ExamenAdultCompleteSchema>;
-export type PaginatedExamenAdultList = z.infer<
-  typeof PaginatedExamenAdultListSchema
->;
 
 export type ExamenChild = z.infer<typeof ExamenChildSchema>;
-export type ExamenChildCreate = z.infer<typeof ExamenChildCreateSchema>;
 export type ExamenChildDetail = z.infer<typeof ExamenChildDetailSchema>;
-export type PaginatedExamenChildList = z.infer<
-  typeof PaginatedExamenChildListSchema
->;
 
 // =============================================================================
 // TYPES EXPORTÉS - PIÈCES JOINTES
@@ -1666,9 +1557,6 @@ export type ExamenSupplementaireList = z.infer<
 export type ExamenSupplementaire = z.infer<typeof ExamenSupplementaireSchema>;
 export type ExamenSupplementaireCreate = z.infer<
   typeof ExamenSupplementaireCreateSchema
->;
-export type PaginatedExamenSupplementaireList = z.infer<
-  typeof PaginatedExamenSupplementaireListSchema
 >;
 
 export const EYE_LABELS: Record<(typeof EYE_OPTIONS)[number], string> = {

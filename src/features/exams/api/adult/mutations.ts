@@ -8,7 +8,6 @@ import { MutationConfig } from '@/lib/react-query';
 
 import type { ExamenAdultDetailApi } from '../../types/api-schemas';
 import type {
-  ExamenAdultCreate,
   ExamenAdultProgressive,
   ExamenAdultComplete,
 } from '../../types/types';
@@ -23,77 +22,7 @@ import type {
   mapClinicalFormToApi,
 } from '../../utils/form-to-api-mappers';
 import { extraireMesuresManquantes } from '../../utils/mesures-non-faites';
-
-import {
-  getAdultExamsQueryOptions,
-  getAdultExamQueryOptions,
-  getIncompleteAdultExamsQueryOptions,
-} from './get-adult-exams';
-
-// =============================================================================
-// CREATE ADULT EXAM
-// =============================================================================
-
-/**
- * Créer un nouvel examen adulte
- */
-export const createAdultExam = (
-  data: ExamenAdultCreate,
-): Promise<ExamenAdultDetailApi> => {
-  return api.post<ExamenAdultDetailApi>(
-    '/depistage/examens/adultes/create/',
-    data,
-    // Le 409 « examen déjà ouvert aujourd'hui » est un résultat métier : la
-    // fenêtre de création le traduit en bandeau de reprise. Le toast
-    // automatique du client API s'y ajoutait et faisait croire à une panne.
-    { silentStatusCodes: [409] },
-  );
-};
-
-type UseCreateAdultExamOptions = {
-  mutationConfig?: MutationConfig<typeof createAdultExam>;
-};
-
-export const useCreateAdultExam = ({
-  mutationConfig = {},
-}: UseCreateAdultExamOptions = {}) => {
-  const queryClient = useQueryClient();
-  const { addNotification } = useNotifications();
-
-  const { onSuccess, ...restConfig } = mutationConfig;
-
-  return useMutation({
-    mutationFn: createAdultExam,
-    onSuccess: (data, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteAdultExamsQueryOptions().queryKey,
-      });
-      addNotification({
-        type: 'success',
-        title: 'Examen créé',
-        message: `L'examen ${data.numero_examen} a été créé.`,
-      });
-      onSuccess?.(data, ...args);
-    },
-    onError: (error) => {
-      // Un écran sans bandeau de reprise garde le message du serveur, qui dit
-      // quoi faire, plutôt qu'un « impossible » générique.
-      const conflit = (error as { status?: number }).status === 409;
-      addNotification({
-        type: 'error',
-        title: 'Erreur',
-        message:
-          conflit && error.message
-            ? error.message
-            : "Impossible de créer l'examen.",
-      });
-    },
-    ...restConfig,
-  });
-};
+import { invaliderExamens } from '../invalider-examens';
 
 // =============================================================================
 // ADD TECHNICAL DATA
@@ -146,12 +75,7 @@ export const useAddTechnicalData = ({
   return useMutation({
     mutationFn: addTechnicalData,
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamQueryOptions(variables.id).queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteAdultExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       onSuccess?.(data, variables, ...args);
     },
     onError: (erreur) => {
@@ -221,12 +145,7 @@ export const useAddClinicalData = ({
     mutationFn: ({ id, data, version }) =>
       addClinicalData({ id, data: avecRelecture(data, relecture), version }),
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamQueryOptions(variables.id).queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteAdultExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       onSuccess?.(data, variables, ...args);
     },
     onError: (erreur) => {
@@ -284,9 +203,7 @@ export const useUpdateSection = ({
     mutationFn: ({ id, data }) =>
       updateSection({ id, data: avecRelecture(data, relecture) }),
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamQueryOptions(variables.id).queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Section mise à jour',
@@ -347,15 +264,7 @@ export const useCompleteAdultExam = ({
         data: avecRelecture(data ?? { mark_completed: true }, relecture),
       }),
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamQueryOptions(variables.id).queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteAdultExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Examen finalisé',
@@ -416,15 +325,7 @@ export const useUncompleteAdultExam = ({
   return useMutation({
     mutationFn: uncompleteAdultExam,
     onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamQueryOptions(variables.id).queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteAdultExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Examen rouvert',
@@ -469,12 +370,7 @@ export const useDeleteAdultExam = ({
   return useMutation({
     mutationFn: deleteAdultExam,
     onSuccess: (data, id, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getAdultExamsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getIncompleteAdultExamsQueryOptions().queryKey,
-      });
+      invaliderExamens(queryClient);
       addNotification({
         type: 'success',
         title: 'Examen supprimé',

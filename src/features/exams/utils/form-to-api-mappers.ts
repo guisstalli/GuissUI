@@ -8,7 +8,6 @@ import type {
   BiomicroscopyPosterior,
   Perimetry,
   Conclusion,
-  MedicalHistory,
   VisionBinoculaire,
 } from '../types/types';
 
@@ -252,24 +251,6 @@ export const mapPerimetryFormToApi = (data: Perimetry) => {
     limite_temporale_gauche: data.limite_temporale_gauche?.toString() || null,
     score_esternmen: data.score_esternmen?.toString() || null,
     examens_additionnels: data.examens_additionnels ?? [],
-  };
-};
-
-/**
- * Medical History - Mapper vers API
- */
-export const mapMedicalHistoryFormToApi = (data: MedicalHistory) => {
-  return {
-    has_antecedents: data.has_antecedents,
-    has_antecedents_medico_chirurgicaux:
-      data.has_antecedents_medico_chirurgicaux,
-    antecedents_medico_chirurgicaux: data.antecedents_medico_chirurgicaux,
-    has_pathologie_ophtalmologique: data.has_pathologie_ophtalmologique,
-    pathologie_ophtalmologique: data.pathologie_ophtalmologique,
-    familial: data.familial,
-    autre_familial_detail: data.autre_familial_detail,
-    uses_screen: data.uses_screen,
-    screen_time_hours_per_day: data.screen_time_hours_per_day,
   };
 };
 

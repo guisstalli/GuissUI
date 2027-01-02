@@ -9,7 +9,6 @@ import type {
   PerimetryApi,
   ConclusionApi,
   VisionBinoculaireApi,
-  MedicalHistoryApi,
 } from '../types/api-schemas';
 import {
   PAPILLE_EXPLICATIONS,
@@ -28,7 +27,6 @@ import type {
   Perimetry,
   Conclusion,
   VisionBinoculaire,
-  MedicalHistory,
   ClinicalCheckChild,
   Segment,
   Pbo,
@@ -383,29 +381,5 @@ export const mapClinicalCheckChildApiToForm = (data: {
     reflet_pupillaire_detail: data.reflet_pupillaire_detail ?? null,
     fond_oeil: data.fo as ClinicalCheckChild['fond_oeil'],
     fo_detail: data.fo_detail ?? null,
-  };
-};
-
-/**
- * Mappe les données API de Medical History vers les données de formulaire
- */
-export const mapMedicalHistoryApiToForm = (
-  data: MedicalHistoryApi | null | undefined,
-): MedicalHistory | undefined => {
-  if (!data) return undefined;
-  return {
-    id: data.id,
-    patient: data.patient,
-    has_antecedents: data.has_antecedents ?? null,
-    has_antecedents_medico_chirurgicaux:
-      data.has_antecedents_medico_chirurgicaux ?? false,
-    antecedents_medico_chirurgicaux: data.antecedents_medico_chirurgicaux || [],
-    has_pathologie_ophtalmologique:
-      data.has_pathologie_ophtalmologique ?? false,
-    pathologie_ophtalmologique: data.pathologie_ophtalmologique || [],
-    familial: (data.familial || []) as MedicalHistory['familial'],
-    autre_familial_detail: data.autre_familial_detail ?? null,
-    uses_screen: data.uses_screen ?? false,
-    screen_time_hours_per_day: data.screen_time_hours_per_day ?? null,
   };
 };
