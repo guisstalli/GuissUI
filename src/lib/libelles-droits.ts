@@ -71,6 +71,7 @@ const FAMILLES: Famille[] = [
   {
     nom: 'Comptes et droits',
     droits: {
+      'access.supervision': 'Voir la liste des comptes',
       'users.manage': 'Gérer les comptes',
       'permissions.manage': 'Gérer les droits',
       'access.administration': "Gérer les canaux de l'assistant",

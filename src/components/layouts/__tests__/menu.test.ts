@@ -97,7 +97,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
     ]);
   });
 
-  test('accueil : ni rapports IA, ni comptes tant que la page les refuse', () => {
+  test('accueil : pas de rapports IA ; la liste des comptes, en lecture', () => {
     expect(enTexte('STAFF', droits('STAFF'))).toEqual([
       [null, ['Tableau de bord', 'Patients', 'Examens']],
       [
@@ -111,7 +111,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
         ],
       ],
       ['Analyse', ['Signalements', 'Assistant IA']],
-      ['Réglages', ['Sites', 'Prestations', 'Paramètres']],
+      ['Réglages', ['Sites', 'Prestations', 'Paramètres', 'Utilisateurs']],
     ]);
   });
 
@@ -207,9 +207,15 @@ describe('menuDe — la visibilité suit les droits du serveur', () => {
     expect(
       enTexte('TECHNICIEN', droits('TECHNICIEN', ['ai.chat.access'])),
     ).toContainEqual(['Analyse', ['Assistant IA']]);
-    expect(titres('STAFF', droits('STAFF', ['users.manage']))).toContain(
-      'Utilisateurs',
+    expect(titres('STAFF', droits('STAFF', ['permissions.manage']))).toContain(
+      'Droits',
     );
+  });
+
+  test('la liste des comptes suit la garde de rôle du serveur, pas une capacité', () => {
+    expect(
+      titres('TECHNICIEN', droits('TECHNICIEN', ['users.manage'])),
+    ).not.toContain('Utilisateurs');
   });
 
   test('« Valeurs à arbitrer » : sur le tableau de bord du médecin et du super-utilisateur, au menu de qui reçoit le droit', () => {

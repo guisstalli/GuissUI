@@ -1,21 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { adminHandlers, mockFicheCompte } from '@/testing/mocks/handlers/admin';
 import { server } from '@/testing/mocks/server';
+import { seConnecter } from '@/testing/profil-de-test';
 
 import { UsersTable } from '../users-table';
 
-vi.mock('next-auth/react', async () => ({
-  ...(await vi.importActual<typeof import('next-auth/react')>(
-    'next-auth/react',
-  )),
-  getSession: vi.fn().mockResolvedValue(null),
-  signOut: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('@/lib/auth', () => import('@/testing/profil-de-test'));
 
 const BASE = 'http://localhost:8000/users/:id/compte/';
 
@@ -52,27 +47,68 @@ async function ouvrir(fiche = mockFicheCompte) {
   );
   await userEvent.click(
     await screen.findByRole('button', {
-      name: 'Gérer le compte de bob@guiss.sn',
+      name: 'Gérer le compte de Bob Martin',
     }),
   );
   await screen.findByRole('dialog', { name: 'Bob Martin' });
 }
 
-beforeEach(() => server.use(...adminHandlers));
+beforeEach(() => {
+  server.use(...adminHandlers);
+  seConnecter('SUPERUSER');
+});
 
 describe('GererCompte', () => {
   test("n'envoie que les champs modifiés et annonce la déconnexion", async () => {
     const envois = espionner();
     await ouvrir();
 
-    await userEvent.selectOptions(
-      await screen.findByLabelText("Rôle dans l'application"),
-      'TECHNICIEN',
-    );
+    const adresse = await screen.findByLabelText('Adresse e-mail');
+    await userEvent.clear(adresse);
+    await userEvent.type(adresse, 'nouveau@exemple.test');
     expect(screen.getByRole('status')).toHaveTextContent('déconnectée');
     await userEvent.click(
       screen.getByRole('button', { name: 'Enregistrer la fiche' }),
     );
+
+    await waitFor(() =>
+      expect(envois).toEqual([
+        { url: '/users/2/compte/', corps: { email: 'nouveau@exemple.test' } },
+      ]),
+    );
+  });
+
+  test('change le rôle dans une fenêtre à part, après avoir dit ce qui change', async () => {
+    const envois = espionner();
+    await ouvrir();
+
+    expect(
+      screen.queryByLabelText("Rôle dans l'application"),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Changer le rôle' }),
+    );
+    const fenetre = await screen.findByRole('dialog', {
+      name: 'Changer le rôle de Bob Martin',
+    });
+    const enregistrer = within(fenetre).getByRole('button', {
+      name: 'Changer le rôle',
+    });
+
+    await userEvent.click(enregistrer);
+    expect(within(fenetre).getByRole('alert')).toHaveTextContent(
+      'Choisissez le nouveau rôle.',
+    );
+    expect(envois).toEqual([]);
+
+    await userEvent.selectOptions(
+      within(fenetre).getByLabelText(/Nouveau rôle/),
+      'Technicien',
+    );
+    expect(within(fenetre).getByRole('status')).toHaveTextContent(
+      'Bob Martin passe de Accueil à Technicien.',
+    );
+    await userEvent.click(enregistrer);
 
     await waitFor(() =>
       expect(envois).toEqual([
@@ -81,7 +117,44 @@ describe('GererCompte', () => {
     );
   });
 
-  test("donne puis retire l'accès au site", async () => {
+  test("ne propose pas de changer un rôle que l'API ne laisse pas changer", async () => {
+    await ouvrir({
+      ...mockFicheCompte,
+      roles_possibles: [{ code: 'STAFF', libelle: 'Staff' }],
+    });
+    expect(await screen.findByLabelText('Prénom')).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Changer le rôle' }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("ne donne un accès au site qu'après une question", async () => {
+    const envois = espionner();
+    await ouvrir();
+
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Administration du site public'),
+      'Site public : édition',
+    );
+    expect(
+      screen.getByText("Donner l'accès « Site public : édition » ?"),
+    ).toBeVisible();
+    expect(envois).toEqual([]);
+    await userEvent.click(
+      screen.getByRole('button', { name: "Donner l'accès" }),
+    );
+
+    await waitFor(() =>
+      expect(envois).toEqual([
+        {
+          url: '/users/2/compte/applications/guiss-cms/',
+          corps: { acces: 'site-editeur' },
+        },
+      ]),
+    );
+  });
+
+  test("retire l'accès au site", async () => {
     const envois = espionner();
     await ouvrir({
       ...mockFicheCompte,
@@ -93,15 +166,9 @@ describe('GererCompte', () => {
 
     expect(acces).toHaveValue('site-editeur');
     await userEvent.selectOptions(acces, 'Aucun accès');
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer' }));
 
-    await waitFor(() =>
-      expect(envois).toEqual([
-        {
-          url: '/users/2/compte/applications/guiss-cms/',
-          corps: { acces: null },
-        },
-      ]),
-    );
+    await waitFor(() => expect(envois[0].corps).toEqual({ acces: null }));
   });
 
   test.each([

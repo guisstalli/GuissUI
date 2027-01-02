@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import {
 import { Input } from '@/components/ui/form/input';
 import { PhoneInput } from '@/components/ui/form/phone-input';
 import { useNotifications } from '@/components/ui/notifications';
+import { getRoleLabel } from '@/lib/authorization';
 
 import { useUpdateCompte } from '../../api/update-compte';
 import {
@@ -24,6 +26,7 @@ import {
 } from '../../types/compte';
 import type { UserListItem } from '../../types/schemas';
 
+import { ChangerRole } from './changer-role';
 import { SectionCompte } from './section-compte';
 
 const CLASSE_SELECT =
@@ -41,6 +44,7 @@ interface IdentiteFormProps {
 
 export function IdentiteForm({ user, fiche }: IdentiteFormProps) {
   const { addNotification } = useNotifications();
+  const [roleOuvert, setRoleOuvert] = useState(false);
   const profil = user.user_profile;
   const form = useForm<ModifierCompteInput>({
     resolver: zodResolver(ModifierCompteSchema),
@@ -51,7 +55,6 @@ export function IdentiteForm({ user, fiche }: IdentiteFormProps) {
       phone_number: user.phone_number?.replace(/\s/g, '') ?? '',
       numero_ordre: profil?.numero_ordre ?? '',
       email: user.email,
-      role: user.role,
     },
   });
   const { dirtyFields, isDirty } = form.formState;
@@ -174,30 +177,7 @@ export function IdentiteForm({ user, fiche }: IdentiteFormProps) {
               </FormItem>
             )}
           />
-          <FormField
-            control={form.control}
-            name="role"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Rôle dans l&apos;application</FormLabel>
-                <FormControl>
-                  <select
-                    {...field}
-                    disabled={sensibleVerrouille}
-                    className={CLASSE_SELECT}
-                  >
-                    {fiche.roles_possibles.map((r) => (
-                      <option key={r.code} value={r.code}>
-                        {r.libelle}
-                      </option>
-                    ))}
-                  </select>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {(dirtyFields.role || dirtyFields.email) && (
+          {dirtyFields.email && (
             <p role="status" className="text-muted-foreground">
               Cette personne sera déconnectée et devra se reconnecter.
             </p>
@@ -209,6 +189,19 @@ export function IdentiteForm({ user, fiche }: IdentiteFormProps) {
           )}
         </form>
       </Form>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <p>
+          Rôle : <span className="font-medium">{getRoleLabel(user.role)}</span>
+        </p>
+        {fiche.roles_possibles.length > 1 && (
+          <Button variant="outline" onClick={() => setRoleOuvert(true)}>
+            Changer le rôle
+          </Button>
+        )}
+      </div>
+      {roleOuvert && (
+        <ChangerRole compte={user} onClose={() => setRoleOuvert(false)} />
+      )}
     </SectionCompte>
   );
 }

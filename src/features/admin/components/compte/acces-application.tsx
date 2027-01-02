@@ -1,7 +1,9 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
+import { Button } from '@/components/ui/button';
+import { classeChamp } from '@/components/ui/input';
 import { useNotifications } from '@/components/ui/notifications';
 
 import { useSetAccesApplication } from '../../api/set-acces-application';
@@ -13,6 +15,9 @@ interface AccesApplicationProps {
   modifiable: boolean;
 }
 
+const AUCUN = 'Aucun accès';
+
+/** Choisir n'enregistre pas : un accès se donne après une question. */
 export function AccesApplication({
   userId,
   application,
@@ -20,11 +25,17 @@ export function AccesApplication({
 }: AccesApplicationProps) {
   const id = useId();
   const { addNotification } = useNotifications();
-  const { mutate, isPending, variables } = useSetAccesApplication({
-    onSuccess: () =>
-      addNotification({ type: 'success', title: 'Accès enregistré' }),
+  const actuel = application.acces ?? '';
+  const [choix, setChoix] = useState<string | null>(null);
+  const { mutate, isPending } = useSetAccesApplication({
+    onSuccess: () => {
+      setChoix(null);
+      addNotification({ type: 'success', title: 'Accès enregistré' });
+    },
   });
-  const affiche = isPending ? variables.acces : application.acces;
+  const change = choix !== null && choix !== actuel;
+  const libelle = (code: string) =>
+    application.choix.find((c) => c.code === code)?.libelle ?? AUCUN;
 
   return (
     <div className="space-y-1.5">
@@ -33,24 +44,51 @@ export function AccesApplication({
       </label>
       <select
         id={id}
-        value={affiche ?? ''}
+        value={choix ?? actuel}
         disabled={!modifiable || isPending}
-        onChange={(e) =>
-          mutate({
-            id: userId,
-            application: application.code,
-            acces: e.target.value || null,
-          })
-        }
-        className="focus:ring-ring/50 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm outline-none focus:border-ring focus:ring disabled:opacity-50"
+        onChange={(e) => setChoix(e.target.value)}
+        className={classeChamp}
       >
-        <option value="">Aucun accès</option>
+        <option value="">{AUCUN}</option>
         {application.choix.map((c) => (
           <option key={c.code} value={c.code}>
             {c.libelle}
           </option>
         ))}
       </select>
+      {change && (
+        <div
+          role="group"
+          aria-label={`Changer l'accès : ${application.nom}`}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="min-w-0 flex-1">
+            {choix
+              ? `Donner l'accès « ${libelle(choix)} » ?`
+              : "Retirer l'accès ?"}
+          </span>
+          <Button
+            variant="outline"
+            disabled={isPending}
+            onClick={() => setChoix(null)}
+          >
+            Non, garder
+          </Button>
+          <Button
+            variant={choix ? 'default' : 'destructive'}
+            disabled={isPending}
+            onClick={() =>
+              mutate({
+                id: userId,
+                application: application.code,
+                acces: choix || null,
+              })
+            }
+          >
+            {choix ? "Donner l'accès" : 'Retirer'}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

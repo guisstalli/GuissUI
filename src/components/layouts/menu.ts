@@ -179,8 +179,7 @@ const ENTREES = {
     titre: 'Utilisateurs',
     url: paths.admin.users.getHref(),
     icone: ShieldCheck,
-    capacite: CAPABILITY.USERS_MANAGE,
-    groupe: 'Comptes et droits',
+    permission: 'users:view',
   },
   droits: {
     titre: 'Droits',

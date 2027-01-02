@@ -291,20 +291,28 @@ Profil de la personne connectée.
 
 Gestion des comptes de l'équipe.
 
-- **Écran** : `/admin/utilisateurs`.
-- **API** : `/users/`, `admin/create`, `{id}/compte` (et ses actions, et `applications/{application}`), `{id}/sites`, `toggle-active`, `delete`, `hard-delete`, `audit-log`.
-- **Permission** : `admin:users`.
-- **Composants** : `users-table`, `create-user-dialog`, `compte/gerer-compte` (identité, sites, accès aux applications, sécurité).
-- **À savoir** : les comptes se gèrent ici, y compris avec Keycloak. Les groupes de permissions sont dans le module [administration](#administration).
+- **Écrans** : `/admin/utilisateurs`, `/admin/utilisateurs/depart` (composé dans `src/app`, avec les groupes et les canaux).
+- **API** : `/users/`, `admin/create`, `{id}/compte` (et ses actions, et `applications/{application}`), `{id}/sites`, `toggle-active`.
+- **Permissions** : `users:view` pour lire la liste (l'accueil aussi), `admin:users` pour agir.
+- **Composants** : `users-table`, `ligne-compte`, `create-user-dialog`, `compte/gerer-compte` (identité, sites, accès aux applications, sécurité), `compte/changer-role`.
+- **Recherche** : l'API ne cherche que l'adresse exacte. L'écran charge tous les comptes et cherche lui-même, par nom ou adresse.
+- **Rang** : `src/lib/comptes.ts` reprend la hiérarchie de l'API pour ne proposer que les gestes et les rôles qu'elle accepte. L'écran ne supprime aucun compte : il désactive.
+- **À savoir** : les comptes se gèrent ici, y compris avec Keycloak. Les groupes de droits sont dans le module [administration](#administration).
 
 ### administration
 
-Vue d'ensemble, groupes de permissions et journaux.
+Vue d'ensemble, droits et journaux.
 
 - **Écrans** : `/administration`, `/administration/permissions`, `/administration/securite`, `/administration/journal`, `/administration/journal-lectures`.
-- **API** : `/analytics/admin-dashboard/`, `/users/capabilities/`, `/users/permission-groups/`, `/users/security-audit/`, `/logs/audit/`, `/logs/reads/`.
+- **API** : `/analytics/admin-dashboard/`, `/users/capabilities/`, `/users/permission-groups/`, `/users/security-audit/`, `/logs/audit/`, `/logs/reads/`, `/health/`, `/operations/lots/`.
 - **Permissions** : `analytics.admin`, `permissions.manage`, `security.audit.view`, `logs.reads.view`.
-- **Composants** : `capability-gate`, utilisé par de nombreuses pages ; `permission-groups-manager`.
+- **Composants** : `capability-gate`, utilisé par de nombreuses pages ; `droits/*` ; `journaux/*`. Les cartes de la vue d'ensemble sont dans `src/app/administration/vue`, car elles lisent plusieurs modules.
+
+À savoir sur les droits :
+
+- Un groupe ajoute des droits à ceux du rôle, il n'en retire jamais. Les droits du rôle ne sont pas lisibles par l'API pour un autre compte : l'écran le dit.
+- Les changements s'empilent dans un brouillon, se vérifient, puis s'enregistrent groupe par groupe (`enregistrer-droits`). Après un échec, le reste est gardé.
+- Chaque route remplace une liste entière : les groupes sont relus juste avant.
 
 Trois journaux, trois questions :
 
@@ -313,6 +321,8 @@ Trois journaux, trois questions :
 | Sécurité | Qui s'est connecté, qui a été refusé ? |
 | Modifications | Qui a changé quoi ? |
 | Lectures | Qui a consulté quel dossier ? |
+
+Un seul champ cherche un nom, une action ou une date : `use-recherche-journal` le traduit en filtres de l'API, et demande de préciser s'il y a plusieurs réponses. L'adresse IP, la date exacte et les valeurs avant et après sont derrière « Détails ».
 
 ## Réglages
 
