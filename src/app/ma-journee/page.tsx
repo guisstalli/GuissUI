@@ -13,7 +13,6 @@ import { Chiffre } from '@/components/ui/chiffre/chiffre';
 import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
 import { Input, classeChamp } from '@/components/ui/input';
 import { LigneLien, ListeLignes } from '@/components/ui/ligne-lien/ligne-lien';
-import { PhraseLecture } from '@/components/ui/phrase-lecture/phrase-lecture';
 import { Segments } from '@/components/ui/segments/segments';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActiveSites } from '@/features/sites/api/get-active-sites';
@@ -41,7 +40,6 @@ const TITRES_LISTE: Record<Filtre, string> = {
   tous: 'Examens du jour',
   cours: 'Examens en cours',
   termine: 'Examens terminés',
-  inconnu: "Examens d'enfant",
 };
 
 const TYPES = {
@@ -94,11 +92,9 @@ function LigneExamen({
         )}
       </span>
       <span className="col-start-2 sm:col-start-auto">
-        {examen.etat !== 'inconnu' && (
-          <Badge variant={enCours ? 'alerte' : 'succes'}>
-            {enCours ? 'En cours' : 'Terminé'}
-          </Badge>
-        )}
+        <Badge variant={enCours ? 'alerte' : 'succes'}>
+          {enCours ? 'En cours' : 'Terminé'}
+        </Badge>
       </span>
       <span
         className={cn(
@@ -231,11 +227,6 @@ function ContenuMaJournee() {
                   libelle: 'Terminé',
                   compte: compter('termine'),
                 },
-                {
-                  valeur: 'inconnu',
-                  libelle: 'Enfants',
-                  compte: compter('inconnu'),
-                },
               ]}
             />
           </div>
@@ -292,25 +283,17 @@ function ContenuMaJournee() {
           {isPending ? (
             <Skeleton className="h-64" />
           ) : retenus.length > 0 ? (
-            <>
-              <ListeLignes aria-labelledby="examens-du-jour">
-                {retenus.map((examen) => (
-                  <li key={examen.cle}>
-                    <LigneExamen
-                      examen={examen}
-                      avecSite={site === undefined}
-                      saisit={saisit}
-                    />
-                  </li>
-                ))}
-              </ListeLignes>
-              {retenus.some(({ etat }) => etat === 'inconnu') && (
-                <PhraseLecture className="mt-3">
-                  L&apos;état d&apos;un examen d&apos;enfant ne se lit pas dans
-                  cette liste : ouvrez l&apos;examen pour le voir.
-                </PhraseLecture>
-              )}
-            </>
+            <ListeLignes aria-labelledby="examens-du-jour">
+              {retenus.map((examen) => (
+                <li key={examen.cle}>
+                  <LigneExamen
+                    examen={examen}
+                    avecSite={site === undefined}
+                    saisit={saisit}
+                  />
+                </li>
+              ))}
+            </ListeLignes>
           ) : (
             data && (
               <EtatVide icone={ClipboardList}>
