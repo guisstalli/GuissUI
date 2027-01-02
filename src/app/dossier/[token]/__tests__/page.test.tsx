@@ -67,6 +67,30 @@ describe('DossierPartagePage — accès public au dossier', () => {
     expect(link).toHaveAttribute('href', 'blob:mock-dossier');
     expect(link).toHaveAttribute('download', 'dossier-EX-1.pdf');
     expect(screen.getByText('dossier-EX-1.pdf')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Dossier médical' }),
+    ).toBeInTheDocument();
+  });
+
+  test('une conclusion partagée seule ne s’appelle pas « dossier »', async () => {
+    server.use(
+      http.get(
+        SHARE_URL,
+        () =>
+          new HttpResponse('%PDF', {
+            headers: {
+              'Content-Type': 'application/pdf',
+              'Content-Disposition':
+                'attachment; filename="conclusion-EX-1.pdf"',
+            },
+          }),
+      ),
+    );
+    setupPage();
+    expect(
+      await screen.findByRole('heading', { name: "Conclusion de l'examen" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Votre conclusion est prête.')).toBeInTheDocument();
   });
 
   test('affiche un message clair quand le lien a expiré (410)', async () => {
