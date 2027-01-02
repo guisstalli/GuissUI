@@ -30,6 +30,7 @@ import {
 } from '@/lib/authorization';
 import { purgerBrouillons } from '@/lib/brouillons-examen';
 import { useMyCapabilities } from '@/lib/capabilities';
+import { usePropositionsOuvertes } from '@/lib/ecrans-de-chantier';
 import { cn } from '@/lib/utils';
 
 import { allNavUrls, menuDe, resolveActiveUrl } from './menu';
@@ -112,6 +113,13 @@ export function AppSidebar() {
     () => resolveActiveUrl(pathname, allNavUrls()),
     [pathname],
   );
+  const menu = menuDe(user, capacites);
+  const propositions = paths.administration.aiInsights.getHref();
+  const propositionsOuvertes = usePropositionsOuvertes({
+    enabled: menu.some(({ entrees }) =>
+      entrees.some(({ url }) => url === propositions),
+    ),
+  });
   // Le super-utilisateur a toutes les entrées : lignes serrées, sur ordinateur.
   const serre = isSuperuser(user);
 
@@ -142,7 +150,7 @@ export function AppSidebar() {
           {isLoading ? (
             <MenuEnAttente />
           ) : (
-            menuDe(user, capacites).map(({ nom, entrees }) => (
+            menu.map(({ nom, entrees }) => (
               <SidebarGroup
                 key={nom ?? 'principal'}
                 className={cn(serre && 'md:py-0.5')}
@@ -155,6 +163,9 @@ export function AppSidebar() {
                 <SidebarGroupContent>
                   <SidebarMenu className={cn(serre && 'md:gap-px')}>
                     {entrees.map(({ titre, url, icone: Icone }) => {
+                      if (url === propositions && !propositionsOuvertes) {
+                        return null;
+                      }
                       const actif = url === urlActive;
                       return (
                         <SidebarMenuItem key={url}>

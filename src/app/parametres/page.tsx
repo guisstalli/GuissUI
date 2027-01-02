@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  Bot,
   Building2,
   CreditCard,
   Loader2,
@@ -37,6 +38,7 @@ import { useClinicSettings } from '@/features/clinic/api/get-clinic-settings';
 import { ClinicSettingsForm } from '@/features/clinic/components/clinic-settings-form';
 import { ClinicalParametersForm } from '@/features/clinic/components/clinical-parameters-form';
 import { MedicamentsAdminTable } from '@/features/medicaments-admin/components/medicaments-admin-table';
+import { ReglagesAssistant } from '@/features/reglages/components/reglages-assistant';
 import { usePersistentTabState } from '@/hooks/use-persistent-tab-state';
 import { useUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/authorization';
@@ -173,6 +175,8 @@ export default function ParametresPage() {
   const peutReglerNotifications = useHasCapability(
     CAPABILITY.NOTIFICATIONS_REGLAGES,
   );
+  // Le registre des réglages se lit avec le droit d'administration.
+  const voitAssistant = hasPermission(user, 'admin:agent-channels');
   // Les onglets réservés ne doivent pas figurer dans `allowed` : sinon
   // `?tab=clinique` sur un compte non autorisé sélectionne un onglet dont ni
   // le déclencheur ni le contenu ne sont rendus — panneau vide, sans message.
@@ -180,9 +184,11 @@ export default function ParametresPage() {
     paramKey: 'tab',
     storageKey: 'guiss.tab.parametres',
     defaultValue: 'facturation',
-    allowed: canManage
-      ? ['facturation', 'clinique', 'medicaments']
-      : ['facturation'],
+    allowed: [
+      'facturation',
+      ...(canManage ? ['clinique', 'medicaments'] : []),
+      ...(voitAssistant ? ['assistant'] : []),
+    ],
   });
   const { data: billingPrefs, isLoading: loadingBilling } =
     useBillingPreferences();
@@ -229,6 +235,12 @@ export default function ParametresPage() {
               <TabsTrigger value="medicaments" className="gap-2">
                 <Pill className="size-4" />
                 Médicaments
+              </TabsTrigger>
+            )}
+            {voitAssistant && (
+              <TabsTrigger value="assistant" className="gap-2">
+                <Bot className="size-4" />
+                Assistant IA
               </TabsTrigger>
             )}
           </TabsList>
@@ -315,6 +327,12 @@ export default function ParametresPage() {
                   <MedicamentsAdminTable />
                 </CardContent>
               </Card>
+            </TabsContent>
+          )}
+
+          {voitAssistant && (
+            <TabsContent value="assistant" className="mt-4">
+              <ReglagesAssistant />
             </TabsContent>
           )}
         </Tabs>

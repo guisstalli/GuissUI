@@ -44,7 +44,10 @@ export const ligneARelireSchema = z.object({
   examen_id: z.number(),
   numero_examen: z.string().nullable().optional(),
   patient_id: z.number(),
+  patient_nom: z.string().nullable().optional(),
+  patient_prenom: z.string().nullable().optional(),
   site_id: z.number().nullable().optional(),
+  site_nom: z.string().nullable().optional(),
   date: z.string(),
   motifs: z.array(motifSchema),
 });
@@ -64,3 +67,60 @@ export const comptesARelireSchema = z.object({
   libelles: z.record(z.string(), z.string()).optional(),
 });
 export type ComptesARelire = z.infer<typeof comptesARelireSchema>;
+
+/**
+ * Listes de relecture du serveur : des examens SANS diagnostic saisi qui
+ * remplissent un critère. Les critères sont calculés par l'API, jamais ici.
+ */
+export const LISTES_RELECTURE = [
+  'glaucome_haut_risque',
+  'ametropie_forte',
+  'reflet_anormal_incomplet',
+] as const;
+
+export const listeRelectureSchema = z.enum(LISTES_RELECTURE);
+export type ListeRelecture = z.infer<typeof listeRelectureSchema>;
+
+export const LIBELLES_LISTE: Record<ListeRelecture, string> = {
+  glaucome_haut_risque: 'Haut risque de glaucome',
+  ametropie_forte: 'Amétropie forte',
+  reflet_anormal_incomplet: 'Reflet anormal incomplet',
+};
+
+const typeExamenSchema = z.enum(['adulte', 'enfant']);
+
+export const relectureSuggereeSchema = z.object({
+  type_examen: typeExamenSchema,
+  examen_id: z.number(),
+  patient_id: z.number(),
+  listes: z.array(listeRelectureSchema),
+  sans_cycloplegie: z.boolean().optional(),
+  manque: z.array(z.string()).optional(),
+});
+export type RelectureSuggeree = z.infer<typeof relectureSuggereeSchema>;
+
+export const reunionRelectureSchema = z.object({
+  total: z.number(),
+  examens: z.array(relectureSuggereeSchema),
+});
+export type ReunionRelecture = z.infer<typeof reunionRelectureSchema>;
+
+/** Une ligne par PERSONNE, évaluée par l'API sur son examen le plus récent. */
+export const personneAOrienterSchema = z.object({
+  type_examen: typeExamenSchema,
+  examen_id: z.number(),
+  patient_id: z.number(),
+  site: z.string().nullable(),
+  date_examen: z.string(),
+  acuite_meilleur_oeil: z.number(),
+  stade: z.string().nullable(),
+  stade_non_renseigne: z.boolean(),
+});
+export type PersonneAOrienter = z.infer<typeof personneAOrienterSchema>;
+
+export const pageAOrienterSchema = z.object({
+  count: z.number(),
+  results: z.array(personneAOrienterSchema),
+  seuil_dixiemes: z.number(),
+});
+export type PageAOrienter = z.infer<typeof pageAOrienterSchema>;

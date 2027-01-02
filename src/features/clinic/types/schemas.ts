@@ -14,6 +14,8 @@ export const ClinicSettingsSchema = z.object({
   logmar_zero_value: z.number().nullable(),
   adult_min_age: z.number(),
   driver_min_age: z.number(),
+  // Effectif minimal affiché : en dessous, un nombre s'écrit « < 10 ».
+  min_display_n: z.number().optional(),
   rupture_window_exams: z.number(),
   rupture_threshold_points: z.number(),
 });

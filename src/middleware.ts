@@ -8,6 +8,7 @@ import {
   ROLES,
   accueilDuRole,
   droitManquant,
+  estAncienAccueil,
   isAdminAreaPath,
 } from '@/lib/authorization';
 import { accueilDomaineRacine } from '@/lib/domaine-racine';
@@ -32,7 +33,9 @@ const withAuthMiddleware = withAuth(
       NextResponse.redirect(new URL(chemin, req.url));
 
     if (hasInternalRole) {
-      if (pathname === '/') return renvoyer(accueilDuRole(userRole).href);
+      if (pathname === '/' || estAncienAccueil(userRole, pathname)) {
+        return renvoyer(accueilDuRole(userRole).href);
+      }
       // P27 / P27 ter : certaines pages sont fermées à l'agent de saisie.
       const droit = droitManquant(userRole, pathname);
       return droit

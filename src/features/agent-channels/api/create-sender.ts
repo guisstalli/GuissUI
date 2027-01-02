@@ -2,21 +2,25 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-import type { AllowedSender, CreateSenderFormValues } from '../types';
+import type { AllowedSender, NouvelleLiaison } from '../types';
 
-export const createSender = (
-  data: CreateSenderFormValues,
-): Promise<AllowedSender> => api.post('/agent-channels/senders/', data);
+/**
+ * Demande une liaison : le serveur envoie un code au numéro ou à l'adresse.
+ * Refaite sur une liaison jamais confirmée, elle la remplace et envoie un
+ * nouveau code.
+ */
+export const createSender = (data: NouvelleLiaison): Promise<AllowedSender> =>
+  api.post('/agent-channels/senders/', data);
 
 export const useCreateSender = ({
   onSuccess,
-}: { onSuccess?: () => void } = {}) => {
+}: { onSuccess?: (liaison: AllowedSender) => void } = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createSender,
-    onSuccess: () => {
+    onSuccess: (liaison) => {
       queryClient.invalidateQueries({ queryKey: ['agent-channel-senders'] });
-      onSuccess?.();
+      onSuccess?.(liaison);
     },
   });
 };

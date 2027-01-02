@@ -33,5 +33,6 @@ export const getFactureStatsQueryOptions = (params?: FactureStatsParams) =>
 
 export const useFactureStats = ({
   params,
-}: { params?: FactureStatsParams } = {}) =>
-  useQuery(getFactureStatsQueryOptions(params));
+  enabled = true,
+}: { params?: FactureStatsParams; enabled?: boolean } = {}) =>
+  useQuery({ ...getFactureStatsQueryOptions(params), enabled });

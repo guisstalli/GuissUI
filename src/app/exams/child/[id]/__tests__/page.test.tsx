@@ -95,6 +95,9 @@ it('médecin : les étapes de l’enfant, sans conduite', async () => {
     'ConclusionFaite',
   ]);
   expect(screen.getByText('7 ans · garçon')).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: 'Retour au patient' }),
+  ).toHaveAttribute('href', '/patients/2');
   await userEvent.click((await etapes())[4]);
   expect(
     await screen.findByRole('button', { name: "Terminer l'examen" }),

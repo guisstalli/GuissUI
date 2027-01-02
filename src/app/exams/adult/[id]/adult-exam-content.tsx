@@ -64,7 +64,7 @@ import { MedicalHistoryForm } from '@/features/patients/components/medical-histo
 import { antecedentsDemandes } from '@/features/patients/utils/antecedents-demandes';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useUser } from '@/lib/auth';
-import { accueilDuRole } from '@/lib/authorization';
+import { accueilDuRole, retourDepuisExamen } from '@/lib/authorization';
 import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 
 import { GarderMonte } from '../../_garder-monte';
@@ -283,7 +283,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
       etapes={etapes}
       active={commentairesSeuls ? undefined : active}
       onOuvrir={(section) => ouvrirALaMain({ section })}
-      retour={{ href: retourHref, texte: 'Retour au patient' }}
+      retour={retourDepuisExamen(currentUser?.role, retourHref)}
       etroit={estEtroit}
     />
   );

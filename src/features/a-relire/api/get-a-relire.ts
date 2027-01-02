@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
+import { fetchAllPages } from '@/lib/fetch-all-pages';
 
 import {
   pageARelireSchema,
@@ -37,3 +38,28 @@ export const getARelireQueryOptions = (params: ARelireParams = {}) =>
 
 export const useARelire = (params: ARelireParams = {}) =>
   useQuery(getARelireQueryOptions(params));
+
+/**
+ * Toutes les lignes d'un motif, du plus ancien au plus récent. L'API trie à
+ * l'envers et type par type : il faut donc tout lire pour connaître le plus
+ * ancien.
+ */
+export const useARelireParAnciennete = (
+  motif: Motif,
+  { enabled = true }: { enabled?: boolean } = {},
+) =>
+  useQuery({
+    queryKey: ['a-relire', 'par-anciennete', motif],
+    queryFn: async () => {
+      const { count, results } = await fetchAllPages(
+        (page) => getARelire({ motif, ...page }),
+        200,
+      );
+      return {
+        count,
+        results: [...results].sort((a, b) => a.date.localeCompare(b.date)),
+      };
+    },
+    staleTime: 60_000,
+    enabled,
+  });

@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Can } from '@/components/ui/can';
-import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import { CAPABILITY } from '@/lib/capabilities';
 import { cn } from '@/utils/cn';
@@ -15,15 +14,15 @@ import { cn } from '@/utils/cn';
 import { postChat } from '../../api/chat';
 import { streamChat } from '../../api/chat-stream';
 import type { ChatMessage as ChatMessageType, ChatResponse } from '../../types';
+import { messageDEchec } from '../../utils/message-echec';
 import {
   entreesDuPerimetre,
   restrictionsNonTransmises,
   resumePerimetre,
 } from '../../utils/perimetre';
-
-import { ChatInput } from './chat-input';
-import { ChatMessageList } from './chat-message-list';
-import { ChatProgress, type EtapeProgression } from './chat-progress';
+import { ChampQuestion } from '../carnet/champ-question';
+import type { EtapeEnCours } from '../carnet/fiche';
+import { FilDuCarnet } from '../carnet/fil-du-carnet';
 
 type DataChatBubbleProps = {
   /** Filtres appliqués de l'écran — le périmètre de la discussion. */
@@ -31,11 +30,6 @@ type DataChatBubbleProps = {
   /** Noms des sites, pour nommer le périmètre plutôt que ses identifiants. */
   siteNames?: Map<number, string>;
 };
-
-const ERREUR_GENERIQUE =
-  "L'assistant n'a pas pu répondre. Réessayez dans un instant.";
-const ERREUR_QUOTA =
-  "Trop de questions d'affilée. Patientez une minute avant de relancer.";
 
 const nouvelId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -73,7 +67,7 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
   const [messages, setMessages] = useState<ChatMessageType[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [enVol, setEnVol] = useState(false);
-  const [etapes, setEtapes] = useState<EtapeProgression[]>([]);
+  const [etapes, setEtapes] = useState<EtapeEnCours[]>([]);
   const abandon = useRef<AbortController | null>(null);
 
   useEffect(() => () => abandon.current?.abort(), []);
@@ -88,7 +82,7 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
   );
 
   const envoyer = useCallback(
-    async (question: string, pieces: File[]) => {
+    async (question: string) => {
       if (enVol) return;
       setMessages((precedents) => [
         ...precedents,
@@ -105,25 +99,12 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
       abandon.current = controleur;
 
       const afficherErreur = (erreur: unknown) => {
-        const status =
-          erreur instanceof Error && 'status' in erreur
-            ? (erreur as { status?: number }).status
-            : undefined;
-        const message =
-          status === 429
-            ? ERREUR_QUOTA
-            : status === 400 && erreur instanceof Error && erreur.message
-              ? erreur.message
-              : erreur instanceof Error &&
-                  (erreur as Error & { business?: boolean }).business === true
-                ? erreur.message
-                : ERREUR_GENERIQUE;
         setMessages((precedents) => [
           ...precedents,
           {
             id: nouvelId(),
             role: 'assistant',
-            content: message,
+            content: messageDEchec(erreur),
             timestamp: Date.now(),
             isError: true,
           },
@@ -151,7 +132,6 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
           question,
           filters,
           signal: controleur.signal,
-          ...(pieces.length > 0 ? { attachments: pieces } : {}),
           ...(conversationId !== null
             ? { conversation_id: conversationId }
             : {}),
@@ -188,7 +168,6 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
                 question,
                 filters,
                 signal: controleur.signal,
-                ...(pieces.length > 0 ? { attachments: pieces } : {}),
                 ...(conversationId !== null
                   ? { conversation_id: conversationId }
                   : {}),
@@ -293,42 +272,32 @@ function BulleDeDiscussion({ filters, siteNames }: DataChatBubbleProps) {
       {manquants.length > 0 && (
         // Le taire donnerait une réponse à l'air filtré, calculée sur un autre
         // périmètre que celui affiché — l'erreur la plus coûteuse possible ici.
-        <p className="border-b border-border bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <p className="border-b border-border bg-warning-subtle px-3 py-2 text-[11px] leading-relaxed text-warning">
           L&apos;assistant ne peut pas appliquer {manquants.join(', ')} : ses
           réponses porteront sur le reste du périmètre ci-dessus.
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <ChatMessageList messages={messages} isThinking={enVol} />
+      <div className="flex min-h-0 flex-1 flex-col px-3">
+        {messages.length > 0 && (
+          <FilDuCarnet messages={messages} enCours={enVol} etapes={etapes} />
+        )}
       </div>
 
       <div className="border-t border-border p-2.5">
         {enVol && (
-          <div className="mb-2 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p
-                className="flex items-center gap-2 text-xs text-muted-foreground"
-                aria-live="polite"
-              >
-                <Spinner className="size-3" />
-                L&apos;assistant réfléchit…
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-6 gap-1 px-2 text-xs"
-                onClick={() => abandon.current?.abort()}
-              >
-                <Square className="size-3" aria-hidden />
-                Arrêter
-              </Button>
-            </div>
-            <ChatProgress etapes={etapes} />
-          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mb-2 h-6 gap-1 px-2 text-xs"
+            onClick={() => abandon.current?.abort()}
+          >
+            <Square className="size-3" aria-hidden />
+            Arrêter
+          </Button>
         )}
-        <ChatInput onSend={envoyer} disabled={enVol} />
+        <ChampQuestion onDemander={envoyer} occupe={enVol} />
       </div>
     </div>
   );

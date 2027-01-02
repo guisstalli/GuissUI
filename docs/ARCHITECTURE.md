@@ -117,7 +117,7 @@ Ce premier contrôle dépend du rôle :
 - `ADMIN` est un rôle technique, sans accès aux dossiers. Il n'ouvre que `/administration`, `/admin`, `/parametres`, `/sites`, `/signalements`, `/gestion/rendez-vous`, `/notifications` et `/profil`.
 - `DATA_ENTRY` n'ouvre pas `/gestion`, `/facturation`, `/configuration/prestations`, `/assistant-ia` et `/rapports-ia`. L'adresse du refus porte le code du droit qui manque (`/unauthorized?droit=…`) ; la page l'écrit en mots, avec `src/lib/libelles-droits.ts`.
 
-`accueilDuRole()` donne la page d'arrivée de chaque rôle : vue d'ensemble pour `ADMIN` et `SUPERUSER`, tableau de bord pour les autres. La connexion, la racine, le logo, le refus et la page introuvable s'en servent tous.
+`accueilDuRole()` donne la page d'arrivée de chaque rôle : vue d'ensemble pour `ADMIN` et `SUPERUSER`, « Ma journée » pour `TECHNICIEN` et `DATA_ENTRY`, tableau de bord pour les autres. La connexion, la racine, le logo, le refus et la page introuvable s'en servent tous.
 - `STAFF`, `DOCTEUR`, `TECHNICIEN` et `SUPERUSER` passent partout ; chaque écran applique ensuite ses permissions.
 
 ## Connexion et session
