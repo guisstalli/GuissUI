@@ -335,13 +335,11 @@ export function RefractionForm({
         {label}
       </Label>
 
-      {/* OD */}
       <div className="space-y-2">
-        <Label className="text-xs">OD (Droit)</Label>
         <div className="grid grid-cols-3 gap-3">
           <FormField
             control={form.control}
-            name={`${prefix}${type}_od_sphere`}
+            name={`${prefix}${type}_focale_h`}
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-xs">Focale H</FormLabel>
@@ -367,7 +365,7 @@ export function RefractionForm({
           />
           <FormField
             control={form.control}
-            name={`${prefix}${type}_od_cylinder`}
+            name={`${prefix}${type}_focale_v`}
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-xs">Focale V</FormLabel>
@@ -393,91 +391,7 @@ export function RefractionForm({
           />
           <FormField
             control={form.control}
-            name={`${prefix}${type}_od_axis`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Axe H (°)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="180"
-                    placeholder="Axe H"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-      </div>
-
-      {/* OG */}
-      <div className="space-y-2">
-        <Label className="text-xs">OG (Gauche)</Label>
-        <div className="grid grid-cols-3 gap-3">
-          <FormField
-            control={form.control}
-            name={`${prefix}${type}_og_sphere`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Focale H</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.25"
-                    min={bornes.retinoscopie_focale.min}
-                    max={bornes.retinoscopie_focale.max}
-                    placeholder="Focale H"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}${type}_og_cylinder`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Focale V</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.25"
-                    min={bornes.retinoscopie_focale.min}
-                    max={bornes.retinoscopie_focale.max}
-                    placeholder="Focale V"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}${type}_og_axis`}
+            name={`${prefix}${type}_axe`}
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-xs">Axe H (°)</FormLabel>

@@ -31,11 +31,9 @@ interface PaiementFormProps {
 
 const MODE_LABELS: Record<(typeof PAIEMENT_MODE_VALUES)[number], string> = {
   especes: 'Espèces',
-  cheque: 'Chèque',
+  wave: 'Wave',
+  orange_money: 'Orange Money',
   virement: 'Virement bancaire',
-  carte: 'Carte bancaire',
-  mobile_money: 'Mobile Money',
-  autre: 'Autre',
 };
 
 const today = new Date().toISOString().split('T')[0];

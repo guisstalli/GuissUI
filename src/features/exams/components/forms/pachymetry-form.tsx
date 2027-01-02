@@ -1,6 +1,6 @@
 'use client';
 
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext } from 'react-hook-form';
 
 import {
   FormControl,
@@ -10,7 +10,6 @@ import {
   FormMessage,
   Input,
 } from '@/components/ui/form';
-import { cn } from '@/lib/utils';
 
 interface PachymetryFormProps {
   namePrefix?: string;
@@ -23,20 +22,10 @@ interface PachymetryFormProps {
  * FIELDS:
  * - OD / OG (microns)
  * - TO OD / TO OG : tension oculaire, 0–100 mmHg
- *
- * DESIGN: Highlight abnormal values (<400 or >600) — sur l'EPAISSEUR
  */
 export function PachymetryForm({ namePrefix = '' }: PachymetryFormProps) {
   const form = useFormContext();
   const prefix = namePrefix ? `${namePrefix}.` : '';
-
-  const ctoOd = useWatch({ control: form.control, name: `${prefix}cto_od` });
-  const ctoOg = useWatch({ control: form.control, name: `${prefix}cto_og` });
-
-  const isAbnormal = (value: number | null | undefined) => {
-    if (value === null || value === undefined) return false;
-    return value <= 100 || value > 0;
-  };
 
   return (
     <section className="space-y-4">
@@ -135,11 +124,7 @@ export function PachymetryForm({ namePrefix = '' }: PachymetryFormProps) {
                       min="0"
                       max="100"
                       placeholder="0-100"
-                      className={cn(
-                        'pr-10',
-                        isAbnormal(ctoOd) &&
-                          'border-destructive focus-visible:ring-destructive/50',
-                      )}
+                      className="pr-10"
                       {...field}
                       value={field.value ?? ''}
                       onChange={(e) =>
@@ -153,9 +138,6 @@ export function PachymetryForm({ namePrefix = '' }: PachymetryFormProps) {
                     </span>
                   </div>
                 </FormControl>
-                {isAbnormal(ctoOd) && (
-                  <p className="text-xs text-destructive">Valeur anormale</p>
-                )}
                 <FormMessage />
               </FormItem>
             )}
@@ -174,11 +156,7 @@ export function PachymetryForm({ namePrefix = '' }: PachymetryFormProps) {
                       min="0"
                       max="100"
                       placeholder="0-100"
-                      className={cn(
-                        'pr-10',
-                        isAbnormal(ctoOg) &&
-                          'border-destructive focus-visible:ring-destructive/50',
-                      )}
+                      className="pr-10"
                       {...field}
                       value={field.value ?? ''}
                       onChange={(e) =>
@@ -192,9 +170,6 @@ export function PachymetryForm({ namePrefix = '' }: PachymetryFormProps) {
                     </span>
                   </div>
                 </FormControl>
-                {isAbnormal(ctoOg) && (
-                  <p className="text-xs text-destructive">Valeur anormale</p>
-                )}
                 <FormMessage />
               </FormItem>
             )}

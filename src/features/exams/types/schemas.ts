@@ -503,22 +503,14 @@ export const RefractionSchema = z
       .max(10)
       .optional()
       .nullable(),
-    // Retinoscopy Standard OD - Focale H, Focale V, Axe H
-    retino_od_sphere: focaleRetinoscopie(), // Focale Horizontale
-    retino_od_cylinder: focaleRetinoscopie(), // Focale Verticale
-    retino_od_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
-    // Retinoscopy Standard OG - Focale H, Focale V, Axe H
-    retino_og_sphere: focaleRetinoscopie(), // Focale Horizontale
-    retino_og_cylinder: focaleRetinoscopie(), // Focale Verticale
-    retino_og_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
-    // Retinoscopy Cycloplegic OD - Focale H, Focale V, Axe H
-    cyclo_od_sphere: focaleRetinoscopie(), // Focale Horizontale
-    cyclo_od_cylinder: focaleRetinoscopie(), // Focale Verticale
-    cyclo_od_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
-    // Retinoscopy Cycloplegic OG - Focale H, Focale V, Axe H
-    cyclo_og_sphere: focaleRetinoscopie(), // Focale Horizontale
-    cyclo_og_cylinder: focaleRetinoscopie(), // Focale Verticale
-    cyclo_og_axis: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
+    // Rétinoscopie sans cycloplégie : une mesure par examen, comme l'API
+    retino_focale_h: focaleRetinoscopie(), // Focale Horizontale
+    retino_focale_v: focaleRetinoscopie(), // Focale Verticale
+    retino_axe: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
+    // Rétinoscopie avec cycloplégie
+    cyclo_focale_h: focaleRetinoscopie(), // Focale Horizontale
+    cyclo_focale_v: focaleRetinoscopie(), // Focale Verticale
+    cyclo_axe: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
     // Addition (vision de près)
     addition_od: z.coerce.number().min(0).max(5).optional().nullable(),
     addition_og: z.coerce.number().min(0).max(5).optional().nullable(),
@@ -751,9 +743,8 @@ export const TechnicalExamSchema = z.object({
 export const PlaintesSchema = z
   .object({
     id: z.number().optional(),
-    eye_symptom: z
-      .array(EyeSymptomEnum)
-      .min(1, 'Veuillez sélectionner au moins un symptôme'),
+    /** Rien de coché = pas demandé. « Aucun » est une réponse, à cocher. */
+    eye_symptom: z.array(EyeSymptomEnum),
     autre: z.string().optional().nullable(),
     diplopie: z.boolean().default(false),
     diplopie_type: DiplopieTypeEnum.optional().nullable(),
@@ -963,7 +954,8 @@ export const PerimetrySchema = z.object({
 export const BiomicroscopyAnteriorSchema = z
   .object({
     id: z.number().optional(),
-    segment: SegmentEnum,
+    /** Vide tant que l'œil n'a pas été examiné : jamais « Normal » d'office (C23). */
+    segment: SegmentEnum.optional().nullable(),
     cornee: CorneeEnum.optional().nullable(),
     cornee_autre: z.string().optional().nullable(),
     profondeur: ProfondeurEnum.optional().nullable(),
@@ -1044,7 +1036,8 @@ export const BiomicroscopyAnteriorSchema = z
 export const BiomicroscopyPosteriorSchema = z
   .object({
     id: z.number().optional(),
-    segment: SegmentEnum,
+    /** Vide tant que l'œil n'a pas été examiné : jamais « Normal » d'office (C23). */
+    segment: SegmentEnum.optional().nullable(),
     vitre: VitreEnum.optional().nullable(),
     vitre_autres: z.string().optional().nullable(),
     papille: PapilleEnum.optional().nullable(),
@@ -1383,7 +1376,7 @@ export const PaginatedExamenSupplementaireListSchema = z.object({
 // =============================================================================
 
 export const defaultBiomicroscopyAnterior: BiomicroscopyAnteriorFormValues = {
-  segment: 'NORMAL',
+  segment: null,
   cornee: null,
   cornee_autre: null,
   profondeur: null,
@@ -1401,7 +1394,7 @@ export const defaultBiomicroscopyAnterior: BiomicroscopyAnteriorFormValues = {
 };
 
 export const defaultBiomicroscopyPosterior: BiomicroscopyPosteriorFormValues = {
-  segment: 'NORMAL',
+  segment: null,
   vitre: null,
   vitre_autres: null,
   papille: null,

@@ -154,7 +154,7 @@ describe('BiomicroscopyAnteriorForm', () => {
   // Segment NORMAL
   // --------------------------------------------------------------------------
 
-  describe('segment = NORMAL (état initial)', () => {
+  describe('segment vide (état initial) ou NORMAL', () => {
     it("n'affiche pas le bloc de champs détaillés quand segment=NORMAL", () => {
       // Arrange
       render(<BioAntWrapper />);
@@ -162,6 +162,13 @@ describe('BiomicroscopyAnteriorForm', () => {
       // Assert — les selects de cornée, iris, etc. ne sont pas dans le DOM
       expect(screen.queryByText(/profondeur ca/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/transparence/i)).not.toBeInTheDocument();
+    });
+
+    it("n'affirme rien d'avance : aucun état n'est choisi (C23)", () => {
+      render(<BioAntWrapper />);
+      for (const radio of screen.getAllByRole('radio')) {
+        expect(radio).not.toBeChecked();
+      }
     });
 
     it('affiche les boutons radio de statut du segment', () => {

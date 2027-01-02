@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 
+import type { RefractionApi } from '../../types/api-schemas';
 import type {
   VisualAcuity,
   Refraction,
   OcularTension,
   Perimetry,
 } from '../../types/types';
+import { mapRefractionApiToForm } from '../api-to-form-mappers';
 import {
   mapVisualAcuityFormToApi,
   mapRefractionFormToApi,
@@ -148,6 +150,38 @@ describe('mapRefractionFormToApi — cycloplégie', () => {
       mapRefractionFormToApi({ correction: false, cycloplegie: null })
         .cycloplegie,
     ).toBeNull();
+  });
+});
+
+describe('rétinoscopie : une mesure par examen', () => {
+  const API = {
+    retinoscopie_focale_h: '1.50',
+    retinoscopie_focale_v: '2.00',
+    retinoscopie_axe_h: '90.00',
+    retinoscopie_avec_focale_h: null,
+    retinoscopie_avec_focale_v: null,
+    retinoscopie_avec_axe_h: null,
+  } as unknown as RefractionApi;
+
+  it('RÉGRESSION : rouvrir puis enregistrer n’invente pas de mesure avec cycloplégie', () => {
+    const relu = mapRefractionFormToApi(
+      mapRefractionApiToForm(API) as Refraction,
+    );
+    expect(Number(relu.retinoscopie_focale_h)).toBe(1.5);
+    expect(Number(relu.retinoscopie_focale_v)).toBe(2);
+    expect(Number(relu.retinoscopie_axe_h)).toBe(90);
+    expect(relu.retinoscopie_avec_focale_h).toBeNull();
+    expect(relu.retinoscopie_avec_focale_v).toBeNull();
+    expect(relu.retinoscopie_avec_axe_h).toBeNull();
+  });
+
+  it('garde la mesure avec cycloplégie à sa place', () => {
+    const envoi = mapRefractionFormToApi({
+      correction: false,
+      cyclo_focale_h: 3,
+    });
+    expect(Number(envoi.retinoscopie_avec_focale_h)).toBe(3);
+    expect(envoi.retinoscopie_focale_h).toBeNull();
   });
 });
 

@@ -379,7 +379,6 @@ export function AdultExamContent(props: AdultExamContentProps) {
                         sectionStatus={sectionStatus}
                         handleSaveSection={handleSaveSection}
                         isSaving={isSaving}
-                        marquerVu={saisie.marquerVu}
                         clinicalExamId={clinicalExamId}
                         onUploaded={onUploaded}
                       />

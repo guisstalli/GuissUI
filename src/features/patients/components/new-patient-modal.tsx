@@ -145,27 +145,6 @@ export function NewPatientModal({
 
   const handleContinueToForm = () => {
     if (patientType) {
-      // Pré-remplir avec une date par défaut basée sur le type sélectionné
-      if (!form.getValues('date_de_naissance')) {
-        const today = new Date();
-        if (patientType === 'adult') {
-          // Adulte : 25 ans par défaut
-          const adultDate = new Date(
-            today.getFullYear() - 25,
-            today.getMonth(),
-            today.getDate(),
-          );
-          form.setValue('date_de_naissance', format(adultDate, 'yyyy-MM-dd'));
-        } else {
-          // Enfant : 10 ans par défaut
-          const childDate = new Date(
-            today.getFullYear() - 10,
-            today.getMonth(),
-            today.getDate(),
-          );
-          form.setValue('date_de_naissance', format(childDate, 'yyyy-MM-dd'));
-        }
-      }
       setStep('form');
     }
   };
@@ -345,8 +324,8 @@ export function NewPatientModal({
                             Date de naissance{' '}
                             <span className="text-destructive">*</span>
                           </FormLabel>
-                          <FormControl>
-                            <div className="relative">
+                          <div className="relative">
+                            <FormControl>
                               <Input
                                 type="date"
                                 min={minDate}
@@ -354,9 +333,9 @@ export function NewPatientModal({
                                 className="pl-10"
                                 {...field}
                               />
-                              <CalendarIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                            </div>
-                          </FormControl>
+                            </FormControl>
+                            <CalendarIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                          </div>
                           <FormMessage />
                         </FormItem>
                       )}

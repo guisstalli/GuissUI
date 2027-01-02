@@ -176,7 +176,7 @@ export function BiomicroscopyPosteriorForm({
             <FormControl>
               <RadioGroup
                 onValueChange={field.onChange}
-                value={field.value}
+                value={field.value ?? ''}
                 className="flex gap-4"
               >
                 {SEGMENT_STATUS.map((status) => (
@@ -201,7 +201,7 @@ export function BiomicroscopyPosteriorForm({
       />
 
       {/* Detailed fields - only shown when NOT NORMAL */}
-      {!isNormal && (
+      {segment && !isNormal && (
         <div className="space-y-4 rounded-md border border-border p-4">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
             {/* Vitré */}

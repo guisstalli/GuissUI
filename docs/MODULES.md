@@ -109,6 +109,8 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 
 - En « présence de lésion », les champs de la biomicroscopie restent **facultatifs**.
 - Un reflet pupillaire rouge est normal : ni latéralité ni précision.
+- Rien n'est coché d'avance (plaintes, segments) : un examen non fait reste vide, jamais « Normal ».
+- La rétinoscopie est une mesure par examen, sans et avec cycloplégie : l'API ne distingue pas l'œil.
 - Les bornes de la rétinoscopie et de la sphère prescrite viennent de l'API (`utils/retinoscopie-bornes.ts`).
 - L'expérience de conduite peut ne pas exister encore : l'API répond `null`, pas une erreur.
 

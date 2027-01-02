@@ -168,18 +168,12 @@ export const mapRefractionFormToApi = (data: Refraction) => {
     avodg_avec_correction_prescrite: toFixedDecimalString(avodgAvecCorrection),
     addition_od: toFixedDecimalString(data.addition_od),
     addition_og: toFixedDecimalString(data.addition_og),
-    retinoscopie_focale_h: toFixedDecimalString(data.retino_od_sphere),
-    retinoscopie_focale_v: toFixedDecimalString(data.retino_od_cylinder),
-    retinoscopie_axe_h: toFixedDecimalString(data.retino_od_axis),
-    retinoscopie_avec_focale_h: toFixedDecimalString(
-      data.cyclo_od_sphere ?? data.retino_og_sphere ?? null,
-    ),
-    retinoscopie_avec_focale_v: toFixedDecimalString(
-      data.cyclo_od_cylinder ?? data.retino_og_cylinder ?? null,
-    ),
-    retinoscopie_avec_axe_h: toFixedDecimalString(
-      data.cyclo_od_axis ?? data.retino_og_axis ?? null,
-    ),
+    retinoscopie_focale_h: toFixedDecimalString(data.retino_focale_h),
+    retinoscopie_focale_v: toFixedDecimalString(data.retino_focale_v),
+    retinoscopie_axe_h: toFixedDecimalString(data.retino_axe),
+    retinoscopie_avec_focale_h: toFixedDecimalString(data.cyclo_focale_h),
+    retinoscopie_avec_focale_v: toFixedDecimalString(data.cyclo_focale_v),
+    retinoscopie_avec_axe_h: toFixedDecimalString(data.cyclo_axe),
     dp: toFixedDecimalString(data.dp),
   };
 };

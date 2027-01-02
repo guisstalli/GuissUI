@@ -3,7 +3,13 @@
  * doit être proposée sans bloquer la création.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
@@ -115,6 +121,10 @@ describe('« Ce patient existe peut-être déjà »', () => {
       screen.getByPlaceholderText('Entrez le prénom'),
       'Awa',
     );
+    // La date n'est plus inventée : la recherche attend qu'elle soit saisie.
+    fireEvent.change(screen.getByLabelText(/date de naissance/i), {
+      target: { value: '1990-05-12' },
+    });
 
     const lien = await screen.findByRole(
       'link',

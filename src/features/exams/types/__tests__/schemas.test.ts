@@ -171,16 +171,12 @@ describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
   });
 
   describe('bornes de la sphère de rétinoscopie (PRE-3)', () => {
-    // UI-1 : les QUATRE focales, horizontales (sphère) ET verticales (cylindre).
+    // UI-1 : les QUATRE focales, horizontales ET verticales.
     const champs = [
-      'retino_od_sphere',
-      'retino_og_sphere',
-      'cyclo_od_sphere',
-      'cyclo_og_sphere',
-      'retino_od_cylinder',
-      'retino_og_cylinder',
-      'cyclo_od_cylinder',
-      'cyclo_og_cylinder',
+      'retino_focale_h',
+      'retino_focale_v',
+      'cyclo_focale_h',
+      'cyclo_focale_v',
     ] as const;
 
     afterEach(() => definirBornesCourantes(BORNES_SAISIE_REPLI));
@@ -193,12 +189,12 @@ describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
       expect(
         RefractionSchema.safeParse({
           correction: false,
-          retino_od_cylinder: -25,
-          cyclo_og_sphere: 20,
+          retino_focale_v: -25,
+          cyclo_focale_h: 20,
         }).success,
       ).toBe(true);
       expect(
-        RefractionSchema.safeParse({ correction: false, retino_od_sphere: 21 })
+        RefractionSchema.safeParse({ correction: false, retino_focale_h: 21 })
           .success,
       ).toBe(false);
     });
@@ -767,15 +763,10 @@ describe('PlaintesSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  it('échoue si eye_symptom est vide', () => {
-    // Arrange
-    const data = { ...baseValid, eye_symptom: [] };
-
-    // Act
-    const result = PlaintesSchema.safeParse(data);
-
-    // Assert
-    expect(result.success).toBe(false);
+  it('accepte une liste vide : rien de coché veut dire « pas demandé » (C23)', () => {
+    expect(
+      PlaintesSchema.safeParse({ ...baseValid, eye_symptom: [] }).success,
+    ).toBe(true);
   });
 
   describe('autre conditionnel (eye_symptom contient AUTRES)', () => {

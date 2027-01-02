@@ -34,7 +34,6 @@ import {
 import {
   BLOCS_CLINIQUES_ENFANT,
   BLOCS_ENFANT,
-  BLOCS_PREREMPLIS,
   BLOCS_TECHNIQUES,
   BLOCS_VOLET_CLINIQUE,
   blocsExamenEnfant,
@@ -310,18 +309,12 @@ export function useChildExamPage() {
         og_cylinder: null,
         og_axis: null,
         og_visual_acuity: null,
-        retino_od_sphere: null,
-        retino_od_cylinder: null,
-        retino_od_axis: null,
-        retino_og_sphere: null,
-        retino_og_cylinder: null,
-        retino_og_axis: null,
-        cyclo_od_sphere: null,
-        cyclo_od_cylinder: null,
-        cyclo_od_axis: null,
-        cyclo_og_sphere: null,
-        cyclo_og_cylinder: null,
-        cyclo_og_axis: null,
+        retino_focale_h: null,
+        retino_focale_v: null,
+        retino_axe: null,
+        cyclo_focale_h: null,
+        cyclo_focale_v: null,
+        cyclo_axe: null,
         dp: null,
         cycloplegie: null,
         correction: false,
@@ -356,7 +349,7 @@ export function useChildExamPage() {
         fo_detail: null,
       },
       plaintes: {
-        eye_symptom: ['AUCUN'],
+        eye_symptom: [],
         autre: null,
         diplopie: false,
         diplopie_type: null,
@@ -642,7 +635,6 @@ export function useChildExamPage() {
   const handleSaveComplementary = useCallback(async () => {
     const resultat = await enregistrer({
       blocs: BLOCS_VOLET_CLINIQUE,
-      siVus: BLOCS_PREREMPLIS,
       forcer: aRelire,
       valider: () =>
         validerSection(

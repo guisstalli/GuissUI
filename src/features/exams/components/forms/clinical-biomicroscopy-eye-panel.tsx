@@ -68,7 +68,10 @@ export function BiomicroscopyEyePanel({
           render={({ field }) => (
             <FormItem>
               <FormLabel>État du segment</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
+              <Select
+                onValueChange={field.onChange}
+                value={field.value ?? undefined}
+              >
                 <FormControl>
                   <SelectTrigger className="w-48">
                     <SelectValue placeholder="Sélectionner..." />
@@ -463,7 +466,10 @@ export function BiomicroscopyEyePanel({
           render={({ field }) => (
             <FormItem>
               <FormLabel>État du segment</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
+              <Select
+                onValueChange={field.onChange}
+                value={field.value ?? undefined}
+              >
                 <FormControl>
                   <SelectTrigger className="w-48">
                     <SelectValue placeholder="Sélectionner..." />

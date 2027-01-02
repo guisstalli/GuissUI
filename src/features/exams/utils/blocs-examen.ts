@@ -45,13 +45,6 @@ export const BLOCS_BIOMICROSCOPIE = [
   'og.bp_sg_posterieur',
 ] as const;
 
-/**
- * Blocs dont l'écran vierge affirme déjà un résultat : « Aucun » symptôme,
- * segment « Normal ». Tant que personne ne les a eus sous les yeux, les
- * enregistrer inventerait un constat clinique.
- */
-export const BLOCS_PREREMPLIS = ['plaintes', ...BLOCS_BIOMICROSCOPIE] as const;
-
 export const BLOCS_CLINIQUES_ENFANT = [
   'visionBinoculaire',
   'clinicalCheck',
@@ -157,7 +150,9 @@ const MOTS: Record<string, string> = {
   visual: 'acuité',
   acuity: 'visuelle',
   retino: 'rétinoscopie',
-  cyclo: 'sous cycloplégie',
+  cyclo: 'rétinoscopie sous cycloplégie',
+  focale: 'focale',
+  axe: 'axe',
   dp: 'distance pupillaire',
   cycloplegie: 'cycloplégie',
   cto: 'tension corrigée',

@@ -60,32 +60,17 @@ export const FormeGalenique = z.enum([
   'AUTRE',
 ]);
 
-export const MedicamentSchema = z
-  .object({
-    medicament_id: z.number().nullable().optional(),
-    nom_prescrit: z.string().min(1, 'Nom requis'),
-    forme_galenique: FormeGalenique.default('AUTRE'),
-    dosage: z.string().optional().default(''),
-    oeil: z.enum(['OD', 'OG', 'ODG']).default('ODG'),
-    posologie: z.string().min(1, 'Posologie requise'),
-    duree_jours: z.coerce.number().int().positive().nullable().optional(),
-    quantite: z.string().optional().default(''),
-    instructions: z.string().optional().default(''),
-  })
-  .superRefine((data, ctx) => {
-    if (
-      data.forme_galenique === 'COLLYRE' ||
-      data.forme_galenique === 'POMMADE'
-    ) {
-      if (!data.oeil || data.oeil === 'ODG') {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Œil concerné requis pour un collyre ou une pommade',
-          path: ['oeil'],
-        });
-      }
-    }
-  });
+export const MedicamentSchema = z.object({
+  medicament_id: z.number().nullable().optional(),
+  nom_prescrit: z.string().min(1, 'Nom requis'),
+  forme_galenique: FormeGalenique.default('AUTRE'),
+  dosage: z.string().optional().default(''),
+  oeil: z.enum(['OD', 'OG', 'ODG']).default('ODG'),
+  posologie: z.string().min(1, 'Posologie requise'),
+  duree_jours: z.coerce.number().int().positive().nullable().optional(),
+  quantite: z.string().optional().default(''),
+  instructions: z.string().optional().default(''),
+});
 
 export type LigneMedicament = z.infer<typeof MedicamentSchema>;
 

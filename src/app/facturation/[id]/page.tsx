@@ -49,11 +49,9 @@ import { messageEchecPdf } from '@/utils/download-pdf';
 
 const MODE_LABELS: Record<string, string> = {
   especes: 'Espèces',
-  cheque: 'Chèque',
-  virement: 'Virement',
-  carte: 'Carte bancaire',
-  mobile_money: 'Mobile Money',
-  autre: 'Autre',
+  wave: 'Wave',
+  orange_money: 'Orange Money',
+  virement: 'Virement bancaire',
 };
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
