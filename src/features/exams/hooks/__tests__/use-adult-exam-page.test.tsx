@@ -391,7 +391,7 @@ describe('C. brouillon et finalisation', () => {
     },
   );
 
-  it('finaliser avec un brouillon sans réponse demande confirmation', async () => {
+  it('terminer avec un brouillon sans réponse demande confirmation', async () => {
     const premiere = await ouvrir();
     premiere.taper('ocularTension.od', 18);
     premiere.unmount();
@@ -400,10 +400,12 @@ describe('C. brouillon et finalisation', () => {
       expect(page.result.current.saisie.brouillonPropose).not.toBeNull(),
     );
 
-    act(() => page.result.current.handleFinalizeExam());
+    await act(async () => {
+      await page.result.current.terminer();
+    });
 
     expect(useGardeNavigationStore.getState().demande?.titre).toBe(
-      'Finaliser sans enregistrer ?',
+      'Terminer sans enregistrer ?',
     );
     expect(page.serveur.envois).toHaveLength(0);
     expect(lireStockage()).toContain('"valeur":18');
@@ -424,19 +426,123 @@ describe('C. brouillon et finalisation', () => {
     expect(lireStockage()).toContain('"valeur":19');
   });
 
-  it('finaliser avec une saisie non enregistrée demande confirmation', async () => {
+  it('terminer avec une mesure non enregistrée demande confirmation', async () => {
     const page = await ouvrir();
     page.taper('ocularTension.od', 18);
-    act(() => page.result.current.handleFinalizeExam());
+    await act(async () => {
+      await page.result.current.terminer();
+    });
+    expect(useGardeNavigationStore.getState().demande?.titre).toBe(
+      'Terminer sans enregistrer ?',
+    );
     expect(page.serveur.envois).toHaveLength(0);
     expect(page.result.current.saisie.estModifie()).toBe(true);
+    expect(page.result.current.isCompleting).toBe(false);
+    act(() => useGardeNavigationStore.getState().repondre(false));
+  });
+});
+
+describe('terminer en un geste', () => {
+  const terminer = (
+    page: Awaited<ReturnType<typeof ouvrir>>,
+    demande?: Parameters<typeof page.result.current.terminer>[0],
+  ) =>
+    act(async () => {
+      await page.result.current.terminer(demande);
+    });
+  const chemins = (page: Awaited<ReturnType<typeof ouvrir>>) =>
+    page.serveur.envois.map((e) => e.chemin.split('/').at(-2));
+
+  it('sans modification, termine sans renvoyer la conclusion, et reste sur l’examen', async () => {
+    const page = await ouvrir();
+    await terminer(page);
+    expect(chemins(page)).toEqual(['complete']);
+    await waitFor(() => expect(page.result.current.isComplete).toBe(true));
+    expect(routeur.push).not.toHaveBeenCalled();
   });
 
-  it('sans modification, finalise directement', async () => {
+  it('enregistre la conclusion écrite, puis l’ordonnance, puis termine', async () => {
     const page = await ouvrir();
-    act(() => page.result.current.handleFinalizeExam());
-    await waitFor(() =>
-      expect(routeur.push).toHaveBeenCalledWith('/patients/2'),
+    page.taper('conclusion.cat', 'Contrôle dans 6 mois');
+    const ordre: string[] = [];
+    const enregistrerOrdonnances = vi.fn(async () => {
+      ordre.push(...(chemins(page) as string[]), 'ordonnance');
+      return true;
+    });
+
+    await terminer(page, { enregistrerOrdonnances });
+
+    expect(ordre).toEqual(['add-clinical', 'ordonnance']);
+    expect(chemins(page)).toEqual(['add-clinical', 'complete']);
+    expect(page.serveur.envois[0].corps).toEqual({
+      conclusion: expect.objectContaining({ cat: 'Contrôle dans 6 mois' }),
+    });
+    expect(useGardeNavigationStore.getState().resteUneSaisie()).toBe(false);
+  });
+
+  it('ne termine pas si l’ordonnance n’est pas enregistrée', async () => {
+    const page = await ouvrir();
+    await terminer(page, { enregistrerOrdonnances: async () => false });
+    expect(chemins(page)).toEqual([]);
+  });
+
+  it('ne termine pas si la conclusion est refusée', async () => {
+    const page = await ouvrir();
+    page.taper('conclusion.cat', 'Contrôle');
+    page.serveur.echouerUneFois(() =>
+      HttpResponse.json({ detail: 'Refus' }, { status: 400 }),
     );
+    await terminer(page);
+    expect(chemins(page)).toEqual(['add-clinical']);
+    expect(page.lire('conclusion.cat')).toBe('Contrôle');
+  });
+
+  it('un médecin valide une conclusion préparée en terminant (PRE-8)', async () => {
+    const { clinical_examen } = EXAMEN_ADULTE;
+    const page = await ouvrir({
+      examen: {
+        ...EXAMEN_ADULTE,
+        clinical_examen: {
+          ...clinical_examen,
+          conclusion: {
+            ...clinical_examen.conclusion,
+            statut_validation: 'a_valider',
+          },
+        },
+      },
+    });
+    await terminer(page);
+    expect(chemins(page)).toEqual(['add-clinical', 'complete']);
+  });
+
+  it('garde les mesures réclamées par l’API, puis envoie les motifs', async () => {
+    const page = await ouvrir();
+    page.serveur.echouerUneFois(() =>
+      HttpResponse.json(
+        { mesures_manquantes: ['pachymetrie'] },
+        { status: 400 },
+      ),
+    );
+    await terminer(page);
+    expect(page.result.current.mesuresManquantes).toEqual(['pachymetrie']);
+
+    await terminer(page, { motifs: { pachymetrie: 'Appareil en panne' } });
+
+    expect(page.serveur.envois.at(-1)?.corps).toEqual({
+      mark_completed: true,
+      mesures_non_faites: { pachymetrie: 'Appareil en panne' },
+    });
+    expect(page.result.current.mesuresManquantes).toBeNull();
+  });
+
+  it('oublie les mesures réclamées dès qu’une mesure est enregistrée', async () => {
+    const page = await ouvrir();
+    page.serveur.echouerUneFois(() =>
+      HttpResponse.json({ mesures_manquantes: ['tension'] }, { status: 400 }),
+    );
+    await terminer(page);
+    page.taper('ocularTension.od', 18);
+    await page.enregistrer('technical');
+    expect(page.result.current.mesuresManquantes).toBeNull();
   });
 });

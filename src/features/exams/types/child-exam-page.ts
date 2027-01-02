@@ -2,7 +2,6 @@ import { ClipboardList, Eye, FileText, Stethoscope } from 'lucide-react';
 
 export type Section = 'technical' | 'clinical' | 'complementary' | 'conclusion';
 export type TechnicalSubsection = 'acuity' | 'refraction' | 'tension';
-export type ClinicalSubsection = 'visionBinoculaire' | 'clinicalCheck';
 export type ComplementarySubsection =
   | 'plaintes'
   | 'biomicroscopy'
@@ -34,7 +33,6 @@ export const SECTIONS_ALLOWED = [
   'conclusion',
 ];
 export const TECHNICAL_SUBS = ['acuity', 'refraction', 'tension'];
-export const CLINICAL_SUBS = ['visionBinoculaire', 'clinicalCheck'];
 export const COMPLEMENTARY_SUBS = [
   'plaintes',
   'biomicroscopy',

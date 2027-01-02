@@ -29,6 +29,12 @@ export const PatientNestedApiSchema = z.object({
   created: z.string(),
 });
 
+/** Site où l'examen a été fait. */
+export const SiteExamenApiSchema = z.object({
+  id: z.number(),
+  libelle: z.string(),
+});
+
 // =============================================================================
 // TECHNICAL EXAM API SCHEMAS
 // =============================================================================
@@ -298,6 +304,19 @@ export const DriverExperienceApiSchema = z.object({
 // EXAMEN ADULTE API SCHEMAS
 // =============================================================================
 
+/** Contrôle de saisie calculé par l'API : ni un refus, ni un diagnostic. */
+export const AlerteSaisieApiSchema = z.object({
+  code: z.string(),
+  oeil: z.string().optional(),
+  message: z.string(),
+});
+
+const suiviExamenApi = {
+  alertes_saisie: z.array(AlerteSaisieApiSchema).nullable().optional(),
+  /** Motif par mesure exigée non réalisée, consigné à la fin de l'examen. */
+  mesures_non_faites: z.record(z.string()).nullable().optional(),
+};
+
 /** Examen adulte détail API Response */
 export const ExamenAdultDetailApiSchema = z.object({
   /** Change à chaque écriture de l'examen ; absente sur une ancienne API. */
@@ -305,6 +324,7 @@ export const ExamenAdultDetailApiSchema = z.object({
   id: z.number(),
   numero_examen: z.string(),
   patient: PatientNestedApiSchema,
+  site: SiteExamenApiSchema.nullable().optional(),
   technical_examen: TechnicalExamenApiSchema.nullable().optional(),
   clinical_examen: ClinicalExamenApiSchema.nullable().optional(),
   driver_experience: DriverExperienceApiSchema.nullable().optional(),
@@ -312,6 +332,7 @@ export const ExamenAdultDetailApiSchema = z.object({
   completion_status: z.record(z.unknown()).optional(),
   /** Champs dictés enregistrés sans relecture (mention « dicté non relu »). Jamais le texte. */
   dictee_non_relue: z.array(z.string()).optional(),
+  ...suiviExamenApi,
   created: z.string(),
   modified: z.string(),
 });
@@ -343,9 +364,11 @@ export const ExamenChildDetailApiSchema = z.object({
   version: z.string().optional(),
   /** Champs dictés enregistrés sans relecture (mention « dicté non relu »). Jamais le texte. */
   dictee_non_relue: z.array(z.string()).optional(),
+  ...suiviExamenApi,
   id: z.number(),
   numero_examen: z.string(),
   patient: PatientNestedApiSchema,
+  site: SiteExamenApiSchema.nullable().optional(),
   simplified_clinical_exam: z.boolean().optional().nullable(),
   clinical_examen: ClinicalExamenApiSchema.nullable().optional(),
   reflet_pupillaire: z.string().nullable().optional(),
@@ -369,6 +392,7 @@ export const ExamenChildDetailApiSchema = z.object({
 // =============================================================================
 
 export type PatientNestedApi = z.infer<typeof PatientNestedApiSchema>;
+export type AlerteSaisieApi = z.infer<typeof AlerteSaisieApiSchema>;
 export type DriverExperienceApi = z.infer<typeof DriverExperienceApiSchema>;
 export type VisualAcuityApi = z.infer<typeof VisualAcuityApiSchema>;
 export type RefractionApi = z.infer<typeof RefractionApiSchema>;

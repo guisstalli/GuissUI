@@ -1,8 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 
-import { useNotifications } from '@/components/ui/notifications';
-
 import { useChildExamPage } from '../use-child-exam-page';
 
 import {
@@ -23,6 +21,11 @@ vi.mock('next/navigation', () => {
 
 vi.mock('@/lib/auth', () => ({
   useUser: () => ({ user: { id: '7', role: 'DOCTEUR' } }),
+}));
+
+const relecture = vi.hoisted(() => ({ valeur: {} as Record<string, unknown> }));
+vi.mock('@/components/ui/dictation/use-dictee-relecture-payload', () => ({
+  useDicteeRelecturePayload: () => relecture.valeur,
 }));
 
 async function ouvrir(
@@ -58,13 +61,8 @@ async function ouvrir(
   };
 }
 
-const messages = () =>
-  useNotifications
-    .getState()
-    .notifications.map((n) => `${n.title} ${n.message ?? ''}`)
-    .join(' | ');
-
 beforeEach(() => {
+  relecture.valeur = {};
   window.sessionStorage.clear();
   window.localStorage.clear();
 });
@@ -105,48 +103,127 @@ describe('examen enfant : saisie conservée et envois réduits', () => {
     });
   });
 
-  it('un reflet rouge part sans latéralité ni précision', async () => {
+  it('un reflet rouge vide la latéralité et la précision du dossier', async () => {
     const view = await ouvrir();
     view.taper('visionBinoculaire.pupillary_reflex', 'rouge');
     await act(() => view.page().handleSaveClinical());
-    const envoye = view.serveur.envois[0].corps.vision_binoculaire;
-    expect(envoye).toMatchObject({ reflet_pupillaire: 'rouge' });
-    expect(envoye).not.toHaveProperty('reflet_lateralite');
+    expect(view.serveur.envois[0].corps.vision_binoculaire).toMatchObject({
+      reflet_pupillaire: 'rouge',
+      reflet_lateralite: null,
+      reflet_pupillaire_detail: null,
+    });
   });
 
-  it('le second appel part avec la version rendue par le premier', async () => {
+  it('un reflet retiré part à null : il ne reste pas dans le dossier', async () => {
     const view = await ouvrir({
       examen: {
         ...EXAMEN_ENFANT,
-        simplified_clinical_exam: false,
-        clinical_examen: null,
+        vision_binoculaire: { reflet_pupillaire: 'rouge' },
       },
     });
-    await act(() => view.page().handleToggleSimplifiedClinicalExam(true));
-    view.taper('visionBinoculaire.hirschberg_type', 'esotropie');
-    view.taper('visionBinoculaire.hirschberg_detail', 'iris');
-    // Un rechargement ne défait pas le bouton qui n'est pas encore enregistré.
-    await view.recharger();
-    expect(view.page().simplifiedClinicalExam).toBe(true);
-
+    view.taper('visionBinoculaire.pupillary_reflex', null);
     await act(() => view.page().handleSaveClinical());
-
-    expect(view.chemins()).toEqual(['technical', 'clinical']);
-    expect(view.serveur.envois.map((e) => e.ifMatch)).toEqual(['v1', 'v2']);
-    expect(view.serveur.envois[1].corps).toEqual({
-      simplified_clinical_exam: true,
+    expect(view.serveur.envois[0].corps.vision_binoculaire).toMatchObject({
+      reflet_pupillaire: null,
     });
-    expect(view.page().saisie.estModifie()).toBe(false);
   });
 
-  it('ancienne API : les deux appels complets, sans If-Match', async () => {
-    const view = await ouvrir({ avecVersion: false });
-    view.taper('visionBinoculaire.hirschberg_type', 'esotropie');
-    view.taper('visionBinoculaire.hirschberg_detail', 'iris');
+  it.each([
+    ['technique', 'handleSaveTechnical'],
+    ['clinique', 'handleSaveClinical'],
+    ['complémentaire', 'handleSaveComplementary'],
+  ] as const)(
+    'rouvrir puis enregistrer le volet %s sans rien changer n’envoie rien et laisse continuer',
+    async (_, enregistrer) => {
+      const view = await ouvrir();
+      let fait = false;
+      await act(async () => {
+        fait = await view.page()[enregistrer]();
+      });
+      expect(fait).toBe(true);
+      expect(view.serveur.envois).toEqual([]);
+    },
+  );
+
+  it('sans version (ancienne API), rouvrir puis enregistrer renvoie les mêmes valeurs', async () => {
+    const view = await ouvrir({
+      avecVersion: false,
+      examen: {
+        ...EXAMEN_ENFANT,
+        vision_binoculaire: {
+          hirschberg_type: 'esotropie',
+          hirschberg_detail: 'iris',
+          reflet_pupillaire: 'leucocorie',
+          reflet_lateralite: 'od',
+          reflet_pupillaire_detail: 'Reflet blanc',
+        },
+        reflet_pupillaire: 'anormal',
+        reflet_pupillaire_detail: 'Reflet blanc',
+      },
+    });
     await act(() => view.page().handleSaveClinical());
-    expect(view.chemins()).toEqual(['technical', 'clinical']);
-    expect(view.serveur.envois.map((e) => e.ifMatch)).toEqual([null, null]);
-    expect(view.serveur.envois[0].corps).toHaveProperty('fo');
+    expect(view.serveur.envois).toHaveLength(1);
+    expect(view.serveur.envois[0].corps).toMatchObject({
+      vision_binoculaire: {
+        hirschberg_type: 'esotropie',
+        hirschberg_detail: 'iris',
+        reflet_pupillaire: 'leucocorie',
+        reflet_lateralite: 'od',
+        reflet_pupillaire_detail: 'Reflet blanc',
+      },
+      reflet_pupillaire: 'anormal',
+      reflet_pupillaire_detail: 'Reflet blanc',
+      fo: 'normal',
+      fo_detail: null,
+    });
+  });
+
+  it('rend faux quand le serveur refuse : l’écran ne passe pas à la suite', async () => {
+    const view = await ouvrir();
+    view.taper('ocularTension.od', 18);
+    view.serveur.echouerUneFois(() =>
+      HttpResponse.json({ detail: 'Refus' }, { status: 400 }),
+    );
+    let fait = true;
+    await act(async () => {
+      fait = await view.page().handleSaveTechnical();
+    });
+    expect(fait).toBe(false);
+  });
+
+  describe('dictée non relue', () => {
+    beforeEach(() => {
+      relecture.valeur = { dictee_non_relue: ['enfant.fond_oeil_detail'] };
+    });
+
+    it('le second appel part avec la version rendue par le premier, sans toucher au volet', async () => {
+      const view = await ouvrir();
+      view.taper('visionBinoculaire.hirschberg_type', 'esotropie');
+      view.taper('visionBinoculaire.hirschberg_detail', 'iris');
+
+      await act(() => view.page().handleSaveClinical());
+
+      expect(view.chemins()).toEqual(['technical', 'clinical']);
+      expect(view.serveur.envois.map((e) => e.ifMatch)).toEqual(['v1', 'v2']);
+      expect(view.serveur.envois[1].corps).toMatchObject({
+        simplified_clinical_exam: true,
+      });
+      expect(view.serveur.examen().clinical_examen).not.toBeNull();
+    });
+
+    it('sans volet clinique, le second appel n’en crée pas', async () => {
+      const view = await ouvrir({
+        examen: {
+          ...EXAMEN_ENFANT,
+          simplified_clinical_exam: false,
+          clinical_examen: null,
+        },
+      });
+      await act(() => view.page().handleSaveClinical());
+      expect(view.serveur.envois.at(-1)?.corps).toMatchObject({
+        simplified_clinical_exam: false,
+      });
+    });
   });
 
   it("n'envoie que le segment modifié du volet complémentaire", async () => {
@@ -178,59 +255,56 @@ describe('examen enfant : saisie conservée et envois réduits', () => {
   });
 });
 
-describe('examen enfant : désactivation du volet allégé', () => {
-  it('efface le volet et ne le compte plus comme saisie en cours', async () => {
-    const view = await ouvrir();
-    await act(() => view.page().handleToggleSimplifiedClinicalExam(false));
-    expect(view.serveur.examen().clinical_examen).toBeNull();
-    expect(view.page().simplifiedClinicalExam).toBe(false);
-    expect(view.page().saisie.estModifie()).toBe(false);
-  });
+describe('examen enfant : conclusion toujours là', () => {
+  const SANS_VOLET = {
+    ...EXAMEN_ENFANT,
+    simplified_clinical_exam: false,
+    clinical_examen: null,
+  };
 
-  it("n'efface pas un volet qu'un autre vient de modifier", async () => {
-    const view = await ouvrir();
-    view.serveur.ecrireAilleurs({
-      clinical_examen: { conclusion: { observation: 'Ajout du médecin' } },
+  it('une conclusion s’enregistre sur un examen sans volet clinique', async () => {
+    const view = await ouvrir({ examen: SANS_VOLET });
+    view.taper('conclusion.observation', 'Contrôle');
+    await act(() => view.page().handleSaveConclusion());
+    expect(view.chemins()).toEqual(['clinical']);
+    expect(view.serveur.envois[0].corps).toMatchObject({
+      simplified_clinical_exam: true,
+      conclusion: { observation: 'Contrôle' },
     });
-    await act(() => view.page().handleToggleSimplifiedClinicalExam(false));
-
-    expect(view.serveur.envois).toHaveLength(1);
-    expect(view.serveur.examen().clinical_examen).not.toBeNull();
-    expect(view.page().simplifiedClinicalExam).toBe(true);
-    expect(view.lire('conclusion.observation')).toBe('Ajout du médecin');
-    expect(messages()).toContain("Rien n'a été enregistré");
   });
 
-  it('remet le bouton en place si le serveur refuse', async () => {
-    const view = await ouvrir();
-    view.serveur.echouerUneFois(() =>
-      HttpResponse.json({ detail: 'Refus' }, { status: 400 }),
-    );
-    await act(() => view.page().handleToggleSimplifiedClinicalExam(false));
-    expect(view.page().simplifiedClinicalExam).toBe(true);
-  });
-});
-
-describe('examen enfant : brouillon', () => {
-  it('reprendre un brouillon du volet allégé réactive ce volet', async () => {
-    const ferme = {
-      ...EXAMEN_ENFANT,
-      simplified_clinical_exam: false,
-      clinical_examen: null,
-    };
-    const premiere = await ouvrir({ examen: ferme });
-    await act(() => premiere.page().handleToggleSimplifiedClinicalExam(true));
+  it('un brouillon de conclusion se reprend sur un examen sans volet clinique', async () => {
+    const premiere = await ouvrir({ examen: SANS_VOLET });
     premiere.taper('conclusion.observation', 'Brouillon');
     premiere.unmount();
 
-    const view = await ouvrir({ examen: ferme });
+    const view = await ouvrir({ examen: SANS_VOLET });
     await waitFor(() =>
       expect(view.page().saisie.brouillonPropose).not.toBeNull(),
     );
     act(() => {
       view.page().saisie.reprendreBrouillon();
     });
-    expect(view.page().simplifiedClinicalExam).toBe(true);
     expect(view.lire('conclusion.observation')).toBe('Brouillon');
+  });
+
+  it('terminer enregistre la conclusion écrite, puis termine', async () => {
+    const view = await ouvrir();
+    view.taper('conclusion.cat', 'Lunettes');
+    await act(async () => {
+      await view.page().terminer();
+    });
+    expect(view.chemins()).toEqual(['clinical', 'complete']);
+  });
+
+  it('terminer sans rien changer ne renvoie pas la conclusion', async () => {
+    const view = await ouvrir();
+    await act(async () => {
+      await view.page().terminer({ motifs: { tension: 'Enfant agité' } });
+    });
+    expect(view.chemins()).toEqual(['complete']);
+    expect(view.serveur.envois[0].corps).toMatchObject({
+      mesures_non_faites: { tension: 'Enfant agité' },
+    });
   });
 });

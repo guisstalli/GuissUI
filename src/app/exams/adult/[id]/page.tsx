@@ -9,7 +9,6 @@ import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-co
 import { GardeNavigationDialog } from '@/components/ui/garde-navigation/garde-navigation-dialog';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { ConflitsSaisieDialog } from '@/features/exams/components/conflits-saisie-dialog';
-import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import { useAdultExamPage } from '@/features/exams/hooks/use-adult-exam-page';
 
 import { AdultExamContent } from './adult-exam-content';
@@ -41,10 +40,8 @@ function AdultExamPageInner() {
     clinicalSubsection,
     examData,
     examId,
-    finaliser,
     form,
     handleAttachmentUploaded,
-    handleFinalizeExam,
     handleSaveSection,
     handleUncompleteExam,
     isComplete,
@@ -61,12 +58,10 @@ function AdultExamPageInner() {
     sectionStatus,
     setActiveSection,
     setClinicalSubsection,
-    setMesuresManquantes,
-    setShowSaveDialog,
     setTechnicalSubsection,
-    showSaveDialog,
     technicalCompleted,
     technicalSubsection,
+    terminer,
     totalClinical,
     totalTechnical,
   } = useAdultExamPage();
@@ -122,11 +117,10 @@ function AdultExamPageInner() {
         setTechnicalSubsection={setTechnicalSubsection}
         clinicalSubsection={clinicalSubsection}
         setClinicalSubsection={setClinicalSubsection}
-        showSaveDialog={showSaveDialog}
-        setShowSaveDialog={setShowSaveDialog}
         sectionStatus={sectionStatus}
         handleSaveSection={handleSaveSection}
-        handleFinalizeExam={handleFinalizeExam}
+        terminer={terminer}
+        mesuresManquantes={mesuresManquantes}
         handleUncompleteExam={handleUncompleteExam}
         technicalCompleted={technicalCompleted}
         clinicalCompleted={clinicalCompleted}
@@ -139,7 +133,7 @@ function AdultExamPageInner() {
         // Attachments
         clinicalExamId={clinicalExamId}
         dicteeNonRelue={examData?.dictee_non_relue}
-        conclusion={examData?.clinical_examen?.conclusion}
+        examen={examData}
         onUploaded={handleAttachmentUploaded}
       />
       <ConflitsSaisieDialog
@@ -147,14 +141,6 @@ function AdultExamPageInner() {
         onResoudre={saisie.resoudre}
       />
       <GardeNavigationDialog />
-      {mesuresManquantes && (
-        <MesuresNonFaitesDialog
-          mesures={mesuresManquantes}
-          isPending={isCompleting}
-          onConfirm={finaliser}
-          onCancel={() => setMesuresManquantes(null)}
-        />
-      )}
     </SidebarProvider>
   );
 }

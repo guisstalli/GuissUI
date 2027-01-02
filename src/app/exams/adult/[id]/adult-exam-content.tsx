@@ -1,13 +1,13 @@
 'use client';
 
-import { AlertCircle, ArrowLeft, Car } from 'lucide-react';
+import { ArrowLeft, Car } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
 import { FormProvider } from 'react-hook-form';
 
 import { Header } from '@/components/layouts/header';
 import { AppSidebar } from '@/components/layouts/sidebar';
 import { Badge } from '@/components/ui/badge';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
 import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
 import {
@@ -16,19 +16,8 @@ import {
   ResizablePanelGroup,
 } from '@/components/ui/resizable';
 import { SidebarInset } from '@/components/ui/sidebar';
-import {
-  useDownloadAdultReport,
-  useDownloadAdultConclusion,
-} from '@/features/exams/api/adult/download-report';
-import {
-  findOrdonnance,
-  useDownloadOrdonnance,
-  useExamOrdonnances,
-} from '@/features/exams/api/ordonnances';
 import { AdultExamClinicalPanel } from '@/features/exams/components/adult-exam-clinical-panel';
-import { AdultExamConclusionPanel } from '@/features/exams/components/adult-exam-conclusion-panel';
 import { AdultExamExperiencePanel } from '@/features/exams/components/adult-exam-experience-panel';
-import { AdultExamFinalizeDialog } from '@/features/exams/components/adult-exam-finalize-dialog';
 import { AdultExamSidebar } from '@/features/exams/components/adult-exam-sidebar';
 import { AdultExamTechnicalPanel } from '@/features/exams/components/adult-exam-technical-panel';
 import {
@@ -38,27 +27,24 @@ import {
 } from '@/features/exams/components/adult-exam-types';
 import { BrouillonBandeau } from '@/features/exams/components/brouillon-bandeau';
 import { CommentThread } from '@/features/exams/components/comment-thread';
-import {
-  OrdonnanceFormDialog,
-  type PrescriptionData,
-} from '@/features/exams/components/ordonnance-form-dialog';
+import { EtapeConclusion } from '@/features/exams/components/conclusion/etape-conclusion';
 import {
   LARGEUR_PANNEAU_EXAMEN,
   PanneauExamenRepliable,
 } from '@/features/exams/components/panneau-examen-repliable';
+import { useOrdonnanceEnCours } from '@/features/exams/hooks/use-ordonnance-en-cours';
 import type { SaisieExamen } from '@/features/exams/hooks/use-saisie-examen';
+import type { DemandeTerminer } from '@/features/exams/hooks/use-terminer-examen';
 import {
   type ClinicalSubsection,
   type Section,
   type TechnicalSubsection,
 } from '@/features/exams/types/adult-exam';
 import { BASE_SECTIONS } from '@/features/exams/types/adult-exam-page';
-import type { ConclusionApi } from '@/features/exams/types/api-schemas';
-import { conclusionEstAValider } from '@/features/exams/utils/conclusion-status';
+import type { ExamenAdultDetailApi } from '@/features/exams/types/api-schemas';
 import { BanniereAntecedents } from '@/features/patients/components/banniere-antecedents';
 import { ActionsSignalementExamen } from '@/features/signalements/components/actions-signalement-examen';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useUser } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 interface AdultExamContentProps {
@@ -74,11 +60,10 @@ interface AdultExamContentProps {
   setTechnicalSubsection: (s: TechnicalSubsection) => void;
   clinicalSubsection: ClinicalSubsection;
   setClinicalSubsection: (s: ClinicalSubsection) => void;
-  showSaveDialog: boolean;
-  setShowSaveDialog: (b: boolean) => void;
   sectionStatus: SectionStatus;
   handleSaveSection: (section: Section) => void;
-  handleFinalizeExam: () => void;
+  terminer: (demande: DemandeTerminer) => unknown;
+  mesuresManquantes: string[] | null;
   handleUncompleteExam: () => void;
   technicalCompleted: number;
   clinicalCompleted: number;
@@ -92,8 +77,7 @@ interface AdultExamContentProps {
   clinicalExamId?: number;
   /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
   dicteeNonRelue?: readonly string[];
-  /** PRE-8 : conclusion préparée par la saisie, en attente d'un médecin. */
-  conclusion?: ConclusionApi | null;
+  examen?: ExamenAdultDetailApi;
   onUploaded?: () => void;
 }
 
@@ -111,11 +95,10 @@ export function AdultExamContent(props: AdultExamContentProps) {
     setTechnicalSubsection,
     clinicalSubsection,
     setClinicalSubsection,
-    showSaveDialog,
-    setShowSaveDialog,
     sectionStatus,
     handleSaveSection,
-    handleFinalizeExam,
+    terminer,
+    mesuresManquantes,
     handleUncompleteExam,
     technicalCompleted,
     clinicalCompleted,
@@ -127,32 +110,18 @@ export function AdultExamContent(props: AdultExamContentProps) {
     isUncompleting,
     clinicalExamId,
     dicteeNonRelue,
-    conclusion,
+    examen,
     onUploaded,
   } = props;
-  const conclusionAValider = conclusionEstAValider(conclusion);
+  const ordonnance = useOrdonnanceEnCours({
+    type: 'adulte',
+    examId: numericExamId,
+  });
 
-  const { mutate: downloadReport, isPending: isDownloadingReport } =
-    useDownloadAdultReport();
-  const { mutate: downloadConclusion, isPending: isDownloadingConclusion } =
-    useDownloadAdultConclusion();
-
-  const { data: ordonnancesList } = useExamOrdonnances('adult', numericExamId);
-  const medicamentOrdonnance = findOrdonnance(
-    ordonnancesList,
-    'MEDICAMENTEUSE',
-  );
-  const optiqueOrdonnance = findOrdonnance(ordonnancesList, 'OPTIQUE');
-  const { mutate: downloadOrdonnance } = useDownloadOrdonnance();
-
-  const { user: currentUser } = useUser();
-  const canGenerateOrdonnance =
-    currentUser?.role === 'DOCTEUR' ||
-    currentUser?.role === 'ADMIN' ||
-    currentUser?.role === 'SUPERUSER';
-
-  const [medicamentDialogOpen, setMedicamentDialogOpen] = useState(false);
-  const [optiqueDialogOpen, setOptiqueDialogOpen] = useState(false);
+  const retourHref =
+    patient.hasDriver && patient.driverId
+      ? `/conducteurs/${patient.driverId}`
+      : `/patients/${patient.id}`;
 
   const estEtroit = useIsMobile(LARGEUR_PANNEAU_EXAMEN);
 
@@ -165,7 +134,6 @@ export function AdultExamContent(props: AdultExamContentProps) {
 
   const panneau = (
     <AdultExamSidebar
-      examId={examId}
       patient={patient}
       sections={sections}
       activeSection={activeSection}
@@ -176,21 +144,6 @@ export function AdultExamContent(props: AdultExamContentProps) {
       totalTechnical={totalTechnical}
       totalClinical={totalClinical}
       isComplete={isComplete}
-      isCompleting={isCompleting}
-      isUncompleting={isUncompleting}
-      setShowSaveDialog={setShowSaveDialog}
-      handleUncompleteExam={handleUncompleteExam}
-      isDownloadingReport={isDownloadingReport}
-      isDownloadingConclusion={isDownloadingConclusion}
-      downloadReport={downloadReport}
-      downloadConclusion={downloadConclusion}
-      conclusionAValider={conclusionAValider}
-      canGenerateOrdonnance={canGenerateOrdonnance}
-      medicamentOrdonnance={medicamentOrdonnance}
-      optiqueOrdonnance={optiqueOrdonnance}
-      setMedicamentDialogOpen={setMedicamentDialogOpen}
-      setOptiqueDialogOpen={setOptiqueDialogOpen}
-      downloadOrdonnance={downloadOrdonnance}
     />
   );
 
@@ -212,28 +165,6 @@ export function AdultExamContent(props: AdultExamContentProps) {
         <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
         <div className="flex flex-1 overflow-hidden">
-          <OrdonnanceFormDialog
-            examId={numericExamId}
-            examType="adult"
-            mode="medicamenteuse"
-            open={medicamentDialogOpen}
-            onClose={() => setMedicamentDialogOpen(false)}
-            initialData={
-              (medicamentOrdonnance?.prescription_data as PrescriptionData) ??
-              null
-            }
-          />
-          <OrdonnanceFormDialog
-            examId={numericExamId}
-            examType="adult"
-            mode="optique"
-            open={optiqueDialogOpen}
-            onClose={() => setOptiqueDialogOpen(false)}
-            initialData={
-              (optiqueOrdonnance?.prescription_data as PrescriptionData) ?? null
-            }
-          />
-
           <ResizablePanelGroup
             direction="horizontal"
             autoSaveId="guiss.exam.adult.layout"
@@ -300,13 +231,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
                 {/* Back Link */}
                 <div className="mb-4">
                   <Button variant="ghost" size="sm" asChild>
-                    <Link
-                      href={
-                        patient.hasDriver && patient.driverId
-                          ? `/conducteurs/${patient.driverId}`
-                          : `/patients/${patient.id}`
-                      }
-                    >
+                    <Link href={retourHref}>
                       <ArrowLeft className="mr-1.5 size-4" aria-hidden="true" />
                       {patient.hasDriver
                         ? 'Retour au conducteur'
@@ -332,22 +257,12 @@ export function AdultExamContent(props: AdultExamContentProps) {
                   </div>
                 </div>
 
-                {/* Examen finalisé = lecture seule tant qu'il n'est pas rouvert */}
-                {isComplete && (
-                  <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-                    <AlertCircle
-                      className="size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <p>
-                      Examen finalisé — lecture seule. Utilisez «&nbsp;Rouvrir
-                      l&apos;examen&nbsp;»{' '}
-                      {estEtroit
-                        ? 'dans « Actions de l’examen »'
-                        : 'dans la barre latérale'}{' '}
-                      pour le modifier.
-                    </p>
-                  </div>
+                {/* Examen terminé = lecture seule tant qu'il n'est pas rouvert */}
+                {isComplete && activeSection !== 'conclusion' && (
+                  <Bandeau ton="info" className="mb-4">
+                    Examen terminé, en lecture seule. Il se rouvre depuis la
+                    conclusion.
+                  </Bandeau>
                 )}
 
                 {!isComplete && (
@@ -356,6 +271,30 @@ export function AdultExamContent(props: AdultExamContentProps) {
                     onReprendre={saisie.reprendreBrouillon}
                     onSupprimer={saisie.supprimerBrouillon}
                   />
+                )}
+
+                {/* Hors du cadre désactivé : un examen terminé se rouvre et
+                    s'imprime d'ici. */}
+                {activeSection === 'conclusion' && examen && (
+                  <FormProvider {...form}>
+                    <EtapeConclusion
+                      type="adulte"
+                      examen={examen}
+                      conducteur={patient.hasDriver}
+                      retourHref={retourHref}
+                      ordonnance={ordonnance}
+                      isSaving={isSaving}
+                      isCompleting={isCompleting}
+                      isUncompleting={isUncompleting}
+                      mesuresManquantes={mesuresManquantes}
+                      conclusionModifiee={() =>
+                        saisie.blocModifie('conclusion')
+                      }
+                      onEnregistrer={() => handleSaveSection('conclusion')}
+                      onTerminer={terminer}
+                      onRouvrir={handleUncompleteExam}
+                    />
+                  </FormProvider>
                 )}
 
                 <fieldset disabled={isComplete} className="min-w-0">
@@ -384,17 +323,6 @@ export function AdultExamContent(props: AdultExamContentProps) {
                         onUploaded={onUploaded}
                       />
                     )}
-
-                    {/* Conclusion Section */}
-                    {activeSection === 'conclusion' && (
-                      <AdultExamConclusionPanel
-                        handleSaveSection={handleSaveSection}
-                        isSaving={isSaving}
-                        isDriver={patient.hasDriver}
-                        conclusion={conclusion}
-                        examId={numericExamId}
-                      />
-                    )}
                   </FormProvider>
 
                   {/* Driver Experience Section — outside FormProvider, standalone form */}
@@ -419,14 +347,6 @@ export function AdultExamContent(props: AdultExamContentProps) {
           </ResizablePanelGroup>
         </div>
       </SidebarInset>
-
-      {/* Finalize Confirmation Dialog */}
-      <AdultExamFinalizeDialog
-        open={showSaveDialog}
-        onOpenChange={setShowSaveDialog}
-        handleFinalizeExam={handleFinalizeExam}
-        isCompleting={isCompleting}
-      />
     </>
   );
 }

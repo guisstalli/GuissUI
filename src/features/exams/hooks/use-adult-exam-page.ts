@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -37,14 +37,11 @@ import {
   BLOCS_VOLET_CLINIQUE,
   blocsExamenAdulte,
 } from '@/features/exams/utils/blocs-examen';
+import { conclusionAEnregistrer } from '@/features/exams/utils/conclusion-status';
 import {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
 } from '@/features/exams/utils/form-to-api-mappers';
-import {
-  extraireMesuresManquantes,
-  type MesuresNonFaites,
-} from '@/features/exams/utils/mesures-non-faites';
 import { statutExamenAdulte } from '@/features/exams/utils/statut-sections';
 import { validerSection } from '@/features/exams/utils/valider-section';
 import {
@@ -53,22 +50,12 @@ import {
   useUrlParamMirror,
 } from '@/hooks/use-persistent-tab-state';
 import { useUser } from '@/lib/auth';
-import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 
 import { useSaisieExamen } from './use-saisie-examen';
-
-const FINALISER_SANS_ENREGISTRER = {
-  titre: 'Finaliser sans enregistrer ?',
-  description:
-    'Des modifications de cet examen ne sont pas enregistrées. Si vous finalisez maintenant, elles seront perdues.',
-  libelleConfirmer: 'Finaliser sans enregistrer',
-  quitte: false,
-  efface: true,
-};
+import { useTerminerExamen } from './use-terminer-examen';
 
 export function useAdultExamPage() {
   const params = useParams();
-  const router = useRouter();
   const examId = params.id as string;
   const isNewExam = examId === 'new';
   const numericExamId = isNewExam ? 0 : Number(examId);
@@ -121,7 +108,6 @@ export function useAdultExamPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [sectionStatus, setSectionStatus] = useState<SectionStatus>({
     technical: {
       acuity: false,
@@ -158,8 +144,7 @@ export function useAdultExamPage() {
     useAddTechnicalData();
   const { mutateAsync: addClinical, isPending: isSavingClinical } =
     useAddClinicalData();
-  const { mutate: completeExam, isPending: isCompleting } =
-    useCompleteAdultExam();
+  const { mutateAsync: completeExam } = useCompleteAdultExam();
   const { mutate: uncompleteExam, isPending: isUncompleting } =
     useUncompleteAdultExam();
 
@@ -331,7 +316,7 @@ export function useAdultExamPage() {
     });
   }, [addNotification]);
 
-  const { enregistrer } = saisie;
+  const { abandonner, blocModifie, enregistrer } = saisie;
   const nombreFichiers = attachmentsData?.length ?? 0;
   const actualiserStatut = useCallback(
     (examen: ExamenAdultDetailApi) =>
@@ -340,6 +325,30 @@ export function useAdultExamPage() {
   );
   const relecture = useDicteeRelecturePayload();
   const aRelire = Object.keys(relecture).length > 0;
+
+  const enregistrerConclusionRef = useRef(async () => false);
+  const {
+    enCours: isCompleting,
+    mesuresManquantes,
+    oublierMesuresManquantes,
+    terminer,
+  } = useTerminerExamen({
+    completer: (motifs) =>
+      completeExam({
+        id: numericExamId,
+        ...(motifs && {
+          data: { mark_completed: true, mesures_non_faites: motifs },
+        }),
+      }),
+    conclusionAEnregistrer: () =>
+      conclusionAEnregistrer({
+        modifiee: blocModifie('conclusion'),
+        enregistree: examData?.clinical_examen?.conclusion,
+        role: user?.role,
+      }),
+    enregistrerConclusion: () => enregistrerConclusionRef.current(),
+    abandonner,
+  });
 
   const handleSaveTechnical = useCallback(async () => {
     const resultat = await enregistrer({
@@ -377,6 +386,7 @@ export function useAdultExamPage() {
     });
     if (resultat.statut === 'rien') signalerRien();
     if (resultat.statut !== 'enregistre') return;
+    oublierMesuresManquantes();
     // The mutation already invalidates the exam detail query
     // (['exams', 'adult', id]); no manual refetch needed.
     actualiserStatut(resultat.examen);
@@ -386,12 +396,13 @@ export function useAdultExamPage() {
     enregistrer,
     form,
     numericExamId,
+    oublierMesuresManquantes,
     signalerRien,
     signalerSaisie,
   ]);
 
   const handleSaveClinical = useCallback(
-    async (section: 'clinical' | 'conclusion') => {
+    async (section: 'clinical' | 'conclusion'): Promise<boolean> => {
       const resultat = await enregistrer({
         blocs: [...BLOCS_VOLET_CLINIQUE, 'conclusion'],
         // Un médecin valide une conclusion préparée en l'enregistrant, même
@@ -435,8 +446,10 @@ export function useAdultExamPage() {
         },
       });
       if (resultat.statut === 'rien') signalerRien();
-      if (resultat.statut !== 'enregistre') return;
+      if (resultat.statut !== 'enregistre') return false;
+      if (section === 'clinical') oublierMesuresManquantes();
       actualiserStatut(resultat.examen);
+      return true;
     },
     [
       aRelire,
@@ -445,10 +458,12 @@ export function useAdultExamPage() {
       enregistrer,
       form,
       numericExamId,
+      oublierMesuresManquantes,
       signalerRien,
       signalerSaisie,
     ],
   );
+  enregistrerConclusionRef.current = () => handleSaveClinical('conclusion');
 
   const handleSaveSection = useCallback(
     async (section: Section) => {
@@ -465,58 +480,6 @@ export function useAdultExamPage() {
     },
     [handleSaveTechnical, handleSaveClinical, examData?.is_completed],
   );
-
-  // Mesures exigées par le protocole et absentes, en attente d'un motif.
-  const [mesuresManquantes, setMesuresManquantes] = useState<string[] | null>(
-    null,
-  );
-
-  const { abandonner } = saisie;
-  const finaliser = useCallback(
-    (motifs?: MesuresNonFaites) => {
-      setShowSaveDialog(false);
-      completeExam(
-        {
-          id: numericExamId,
-          ...(motifs && {
-            data: { mark_completed: true, mesures_non_faites: motifs },
-          }),
-        },
-        {
-          onSuccess: () => {
-            setMesuresManquantes(null);
-            // Enregistré, ou abandon confirmé juste avant.
-            abandonner();
-            if (patient.hasDriver && patient.driverId) {
-              router.push(`/conducteurs/${patient.driverId}`);
-            } else {
-              router.push(`/patients/${patient.id}`);
-            }
-          },
-          onError: (erreur) => {
-            const manquantes = extraireMesuresManquantes(erreur);
-            if (manquantes) setMesuresManquantes(manquantes);
-          },
-        },
-      );
-    },
-    [
-      abandonner,
-      completeExam,
-      numericExamId,
-      patient.id,
-      patient.hasDriver,
-      patient.driverId,
-      router,
-    ],
-  );
-
-  const handleFinalizeExam = useCallback(() => {
-    setShowSaveDialog(false);
-    useGardeNavigationStore
-      .getState()
-      .demanderAvant(() => finaliser(), FINALISER_SANS_ENREGISTRER);
-  }, [finaliser]);
 
   const handleUncompleteExam = useCallback(() => {
     uncompleteExam({ id: numericExamId });
@@ -553,10 +516,8 @@ export function useAdultExamPage() {
     clinicalSubsection,
     examData,
     examId,
-    finaliser,
     form,
     handleAttachmentUploaded,
-    handleFinalizeExam,
     handleSaveSection,
     handleUncompleteExam,
     isComplete,
@@ -573,12 +534,10 @@ export function useAdultExamPage() {
     sectionStatus,
     setActiveSection,
     setClinicalSubsection,
-    setMesuresManquantes,
-    setShowSaveDialog,
     setTechnicalSubsection,
-    showSaveDialog,
     technicalCompleted,
     technicalSubsection,
+    terminer,
     totalClinical,
     totalTechnical,
   };

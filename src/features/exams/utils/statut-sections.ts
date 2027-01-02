@@ -71,3 +71,25 @@ export function statutExamenEnfant(examen: ExamenChildDetailApi) {
     conclusion: conclusionFaite(examen),
   };
 }
+
+/** Onglets de l'étape Technique de l'enfant : « fait » si le serveur a une valeur. */
+export function ongletsTechniquesEnfant(examen: ExamenChildDetailApi) {
+  const blocs = blocsExamenEnfant(examen);
+  const fait = (bloc: string) => estRenseigne(blocs, bloc);
+  return {
+    acuity: fait('visualAcuity'),
+    refraction: fait('refraction'),
+    tension: fait('ocularTension') || fait('pachymetry'),
+  };
+}
+
+export function ongletsComplementairesEnfant(examen: ExamenChildDetailApi) {
+  const blocs = blocsExamenEnfant(examen);
+  const fait = (bloc: string) => estRenseigne(blocs, bloc);
+  return {
+    plaintes: fait('plaintes'),
+    // Les deux segments des deux yeux, comme à la finalisation (PRE-1).
+    biomicroscopy: BLOCS_BIOMICROSCOPIE.every(fait),
+    perimetry: fait('perimetry'),
+  };
+}

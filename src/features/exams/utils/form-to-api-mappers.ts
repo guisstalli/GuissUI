@@ -9,6 +9,7 @@ import type {
   Perimetry,
   Conclusion,
   MedicalHistory,
+  VisionBinoculaire,
 } from '../types/types';
 
 // =============================================================================
@@ -316,6 +317,28 @@ export const mapMedicalHistoryFormToApi = (data: MedicalHistory) => {
     autre_familial_detail: data.autre_familial_detail,
     uses_screen: data.uses_screen,
     screen_time_hours_per_day: data.screen_time_hours_per_day,
+  };
+};
+
+/**
+ * Vision binoculaire - Mapper vers API
+ *
+ * Le reflet part toujours, `null` compris : sans cela un reflet retiré à
+ * l'écran restait dans le dossier. Le formulaire vide lui-même la latéralité
+ * et la précision d'un reflet qui n'est plus anormal.
+ */
+export const mapVisionBinoculaireFormToApi = (data: VisionBinoculaire) => {
+  return {
+    hirschberg_type: data.hirschberg_type,
+    hirschberg_detail: data.hirschberg_detail,
+    stereoscopie_lang_ii: data.stereoscopy_lang,
+    cover_vl_type: data.cover_test_vl_type,
+    cover_vl_direction: data.cover_test_vl_direction,
+    cover_vp_type: data.cover_test_vp_type,
+    cover_vp_direction: data.cover_test_vp_direction,
+    reflet_pupillaire: data.pupillary_reflex ?? null,
+    reflet_lateralite: data.pupillary_reflex_laterality ?? null,
+    reflet_pupillaire_detail: data.pupillary_reflex_detail ?? null,
   };
 };
 
