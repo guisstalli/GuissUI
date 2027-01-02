@@ -323,6 +323,7 @@ Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` l
 | `Button` | `button` | Bouton de 32 px ; `isLoading`, `icon`, `variant="saved"` |
 | `Input`, `Checkbox` | `input`, `checkbox/checkbox` | Les mêmes que dans `form` |
 | `ChampSaisie`, `LigneLue` | `champ-saisie/champ-saisie` | Champ avec libellé, refus et avis, en pile ou en ligne ; la même ligne en lecture, dans une `<dl>` |
+| `CarteReglage` | `carte-reglage/carte-reglage` | Carte d'un groupe de réglages : titre, étiquette, champs, bande d'enregistrement ; `classeLectureSeule` garde les valeurs lisibles sans droit de modifier |
 | `Initiales` | `initiales/initiales` | Pastille d'initiales, colorée par type de patient |
 | `PiedPages` | `pied-pages/pied-pages` | « Page 1 sur 3 », Précédent et Suivant ; rien s'il n'y a qu'une page |
 

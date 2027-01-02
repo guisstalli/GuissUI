@@ -41,7 +41,7 @@ Dossier de conduite d'un patient : permis et accidents.
 - **Écrans** : onglet Identité de `/patients/[id]`, « Nouveau patient », et `/conducteurs/[id]` qui renvoie vers la fiche.
 - **API** : `/conducteurs/` : `create`, `create-for-patient`, `{id}/edit`, `{id}/accidents`, `restore`.
 - **Permissions** : celles des patients. Rendre un statut demande `patients:restore`.
-- **Composants** : `champs-permis` (création et fiche), `driver-record-dialog`.
+- **Composants** : `champs-permis` (création et fiche).
 
 À savoir :
 
@@ -162,20 +162,26 @@ Montre les règles qui imposent ou refusent une saisie, avec leur source et leur
 Agenda de l'équipe et prise de rendez-vous en ligne.
 
 - **Écrans** : `/gestion/rendez-vous`, `/gestion/rendez-vous/config`, `/public/rendez-vous` et ses liens d'annulation et de changement.
-- **API interne** : `/rendez-vous/`, `{id}/confirmer`, `annuler`, `present`, `absent`, `replanifier`, `statistiques`, `config`, `jours-fermes`.
+- **API interne** : `/rendez-vous/`, `{id}/confirmer`, `annuler`, `present`, `absent`, `config`, `jours-fermes`.
 - **API publique** : `/rendez-vous/disponibilites/`, `disponibilites/semaine`, `reserver`, `annuler/{token}`, `changer/{token}`, `replanifier/confirmer/{token}`.
 - **Permissions** : `appointments:view` (le technicien et l'`ADMIN` lisent seulement), `appointments:edit`.
-- **À savoir** : les pages publiques sont ouvertes depuis des liens envoyés par message. Garder leurs adresses. La clé du lien (`token`) remplace la connexion.
+- **Composants** : `journee-rdv` (tuiles et liste), `semaine-rdv`, `reglages-agenda` (page et rubrique de Paramètres).
+
+À savoir :
+
+- Les pages publiques sont ouvertes depuis des liens envoyés par message. Garder leurs adresses. La clé du lien (`token`) remplace la connexion.
+- Confirmer un rendez-vous crée un brouillon de facture vide dans l'API. « Facturer » le complète : ne pas en créer un second.
+- Dans les réglages, « 0 report » veut dire « sans limite ».
 
 ### events
 
 Journées de dépistage : préparation, publication, inscriptions, pointage.
 
 - **Écrans** : `/gestion/evenements` et ses pages ; `/public/evenements/[slug]` et son inscription.
-- **API interne** : `/events/`, `creer`, `images`, `{id}/modifier`, `publier`, `depublier`, `demarrer`, `terminer`, `rouvrir`, `annuler`, `retablir`, `supprimer`, `inscriptions`, `checkin`, `statistiques`, `dossier`, `qr-code`.
+- **API interne** : `/events/`, `creer`, `images`, `{id}/modifier`, `publier`, `depublier`, `terminer`, `rouvrir`, `annuler`, `retablir`, `supprimer`, `inscriptions`, `checkin`, `statistiques`, `qr-code`.
 - **API publique** : `/events/public/{slug}/`, `inscrire`, `inscription/annuler/{token}`.
 - **Permissions** : `events:view` (menu) ; `config.manage` pour rétablir une journée annulée ou rouvrir une journée terminée.
-- **Composants** : `editeur-description` (texte riche), `champ-photo` et `cadrage-photo`, `affiche-imprimable`, `campaign-dossier-dialog`.
+- **Composants** : `editeur-description` (texte riche), `champ-photo` et `cadrage-photo`, `affiche-imprimable`, `table-inscrits` (chercher et pointer), `geste-evenement-dialog` (annuler, clôturer, rouvrir…).
 
 À savoir :
 
@@ -187,10 +193,16 @@ Journées de dépistage : préparation, publication, inscriptions, pointage.
 
 Factures, paiements, tarifs et préférences de facturation.
 
-- **Écrans** : `/facturation`, `/facturation/[id]`, `/configuration/prestations`, onglet Facturation de `/parametres`.
+- **Écrans** : `/facturation`, `/configuration/prestations`, rubrique Facturation de `/parametres`.
 - **API** : `/billing/factures/` (`stats`, `{id}/emettre`, `annuler`, `paiements`, `pdf`), `/billing/prestations/`, `/billing/preferences/`.
-- **Permissions** : `billing:view` (menu) ; les prestations suivent `sites:view`.
-- **Composants** : `create-facture-form`, `paiement-form`, `facture-preview-dialog`, `factures-table`.
+- **Permissions** : `billing.view` pour lire, `billing.manage` pour créer, encaisser, annuler et changer les prix.
+- **Composants** : `factures-table`, `formulaire-facture`, `encaisser-dialog`, `prestations-table`, `preferences-facture`.
+
+À savoir :
+
+- « Créer et encaisser » enchaîne trois appels (créer, émettre, payer). Si le paiement échoue, `enregistrer-facture` relit la facture et l'écran reprend à l'encaissement : la facture n'est jamais recréée.
+- L'API ne cherche pas dans les factures : il n'y a pas de champ de recherche.
+- Un paiement partiel ou trop élevé est accepté par l'API. L'écran le signale sans bloquer.
 
 ## Statistiques et IA
 
@@ -307,37 +319,43 @@ Trois journaux, trois questions :
 
 ### reglages
 
-Modèle de l'assistant par usage (assistant, rapports, tâches planifiées) et interrupteur de la dictée vocale.
+Registre des réglages du serveur, modèle de l'assistant par usage (assistant, rapports, tâches planifiées) et interrupteur de la dictée vocale.
 
-- **Écran** : `/parametres`, onglet « Assistant IA ».
+- **Écran** : `/parametres`, rubriques « Réglages » et « Assistant IA ».
 - **API** : `/reglages/`, `/reglages/{cle}/`, `/reglages/profils-modele/{usage}/`.
-- **Permissions** : `admin:agent-channels` pour lire, `ai.models.manage` pour modifier.
-- **À savoir** : chaque changement exige un motif. La dictée ne s'allume qu'après l'accord de la Pre.
+- **Permissions** : `config.manage` ; `ai.models.manage` pour le modèle, la dictée et la passerelle d'IA.
+
+À savoir :
+
+- Chaque changement exige un motif. La dictée ne s'allume qu'après l'accord de la Pre.
+- Valeurs, bornes et types viennent de l'API. `utils/familles.ts` ne tient que le rangement, les noms et les mots des choix. Un réglage inconnu apparaît dans « Autres réglages ».
+- L'API ne dit ni qu'un réglage a plusieurs réponses, ni le droit qu'il exige en plus : voir `A_COCHER` et `droitDe`.
 
 ### sites
 
 Lieux de dépistage.
 
 - **Écran** : `/sites`. `site-selector` sert à la création d'un patient, d'un conducteur ou d'un examen.
-- **API** : `/depistage/sites/`, `{id}/reactivate`, `{id}/hard-delete`.
-- **Permissions** : `config.view` pour la page, `sites:create`, `sites:hard-delete`.
-- **À savoir** : supprimer un site le désactive. Seul `hard-delete` est définitif.
+- **API** : `/depistage/sites/`, `active`, `{id}`, `{id}/reactivate`.
+- **Permission** : `config.view` ; qui voit l'écran peut aussi y écrire, comme dans l'API.
+- **À savoir** : `DELETE` désactive. La liste n'a pas l'adresse : lire la fiche avant de modifier, sinon elle serait effacée.
 
 ### clinic
 
-Coordonnées de la clinique et paramètres cliniques.
+Identité de l'établissement, imprimée sur les ordonnances et les factures.
 
-- **Écran** : onglet Clinique de `/parametres`.
+- **Écran** : rubrique Établissement de `/parametres` (`?tab=clinique`).
 - **API** : `/clinic/settings/` et `/clinic/settings/update/`.
-- **Permission** : `settings:manage`.
+- **Permission** : `config.view` pour lire, `config.manage` pour modifier.
+- **À savoir** : les âges et seuils rendus avec ces réglages sont une copie du registre ; ils se modifient dans [reglages](#reglages).
 
 ### medicaments-admin
 
 Liste locale des médicaments proposés dans les ordonnances.
 
-- **Écran** : onglet Médicaments de `/parametres`.
-- **API** : `/depistage/medicaments/`, `{id}/toggle`, `import-rxnorm`.
-- **Permission** : `settings:manage`.
+- **Écran** : rubrique Médicaments de `/parametres`.
+- **API** : `/depistage/medicaments/`, `{id}/toggle`.
+- **Permission** : `config.manage`.
 
 ### notifications
 

@@ -59,3 +59,11 @@ Après une écriture sur un examen, invalider `['exams']` et `['patient-exams']`
 ## Refus et panne — ne pas les confondre
 
 Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas.
+
+## Facture d'un rendez-vous — un seul brouillon
+
+Confirmer un rendez-vous crée dans l'API un brouillon de facture vide. Le compléter par `PATCH /billing/factures/{id}/` (`useEnregistrerFacture`), jamais par un second `POST`. Si le paiement échoue après la création, reprendre à l'encaissement.
+
+## Menu qui ouvre une fenêtre — `modal={false}`
+
+`<DropdownMenu modal={false}>` quand un de ses choix ouvre un `Dialog` : sinon les deux se disputent le focus sans fin et la page se bloque.
