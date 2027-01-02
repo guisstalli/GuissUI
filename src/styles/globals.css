@@ -60,28 +60,36 @@
   --text-disabled: #94a3b8;
   /* slate-400 */
 
-  /* Status Colors */
-  --success: #16a34a;
-  /* green-600 */
+  /* Status Colors : 4,5:1 au moins sur leur fond pâle (voir tokens.test.ts) */
+  --success: #15803d;
+  /* green-700 */
   --success-subtle: #dcfce7;
   /* green-100 */
-  --warning: #d97706;
-  /* amber-600 */
+  --warning: #92400e;
+  /* amber-800 */
   --warning-subtle: #fef3c7;
   /* amber-100 */
-  --danger: #dc2626;
-  /* red-600 */
+  --danger: #b91c1c;
+  /* red-700 */
   --danger-subtle: #fee2e2;
   /* red-100 */
-  --info: #0284c7;
-  /* sky-600 */
+  --info: #0369a1;
+  /* sky-700 */
   --info-subtle: #e0f2fe;
   /* sky-100 */
-  --medical-info: #0284c7;
-  /* sky-600 - Medical context */
+  --medical-info: #0369a1;
+  /* sky-700 - Medical context */
+
+  /* Type d'examen : texte et fond des badges */
+  --adulte: #1d4ed8;
+  --adulte-subtle: #dbeafe;
+  --enfant: #047857;
+  --enfant-subtle: #d1fae5;
+  --conducteur: #6d28d9;
+  --conducteur-subtle: #ede9fe;
 
   /* Destructive (alias for danger) */
-  --destructive: #dc2626;
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
 
   /* Borders */
@@ -89,16 +97,29 @@
   /* slate-200 */
   --border-strong: #cbd5e1;
   /* slate-300 */
-  --input: #e2e8f0;
+  --border-field: #8493a8;
+  /* contour des champs : 3:1 sur une carte blanche */
+  --input: var(--border-field);
   --ring: #0369a1;
   /* sky-700 */
 
   /* Charts */
   --chart-1: #0369a1;
   --chart-2: #0ea5e9;
-  --chart-3: #16a34a;
+  --chart-3: #15803d;
   --chart-4: #d97706;
   --chart-5: #64748b;
+
+  /* Séries des graphiques : une couleur garde le même sens partout. Mêmes
+     valeurs en sombre, où elles restent lisibles. */
+  --serie-adulte: #3b82f6;
+  --serie-enfant: #10b981;
+  --serie-conducteur: #8b5cf6;
+  --serie-autre: #9ca3af;
+  --serie-bon: #10b981;
+  --serie-moyen: #94a3b8;
+  --serie-surveiller: #f59e0b;
+  --serie-grave: #ef4444;
 
   --radius: 0.5rem;
 
@@ -168,24 +189,32 @@
   /* slate-500 */
 
   /* Status Colors */
-  --success: #22c55e;
-  /* green-500 */
+  --success: #4ade80;
+  /* green-400 */
   --success-subtle: #14532d;
   /* green-900 */
-  --warning: #f59e0b;
-  /* amber-500 */
+  --warning: #fbbf24;
+  /* amber-400 */
   --warning-subtle: #78350f;
   /* amber-900 */
-  --danger: #ef4444;
-  /* red-500 */
+  --danger: #fca5a5;
+  /* red-300 */
   --danger-subtle: #7f1d1d;
   /* red-900 */
-  --info: #38bdf8;
-  /* sky-400 */
+  --info: #7dd3fc;
+  /* sky-300 */
   --info-subtle: #075985;
   /* sky-800 */
   --medical-info: #38bdf8;
   /* sky-400 - Medical context */
+
+  /* Type d'examen */
+  --adulte: #bfdbfe;
+  --adulte-subtle: #1e3a8a;
+  --enfant: #a7f3d0;
+  --enfant-subtle: #064e3b;
+  --conducteur: #ddd6fe;
+  --conducteur-subtle: #4c1d95;
 
   /* Destructive (alias for danger) */
   --destructive: #ef4444;
@@ -196,7 +225,8 @@
   /* slate-800 */
   --border-strong: #334155;
   /* slate-700 */
-  --input: #1e293b;
+  --border-field: #64748b;
+  /* slate-500 : 3:1 sur la carte sombre */
   --ring: #38bdf8;
 
   /* Charts */
@@ -219,7 +249,7 @@
 
 /* Mode « plein soleil » (tablette en campagne), habillé en charte v13 :
    fond blanc, texte noir, gris de texte plus foncé, filets marqués, bouton
-   primaire bleu foncé (5,9:1 avec du blanc), cibles de 44 px.
+   primaire bleu foncé (7,6:1 avec du blanc), cibles de 44 px.
    Activé par la classe .soleil sur <html> (voir stores/soleil-store.ts).
    Prioritaire sur le thème sombre : les jetons sombres sont déclarés sous
    `.dark:not(.soleil)`, donc ignorés dès que la classe soleil est posée, et la
@@ -236,22 +266,25 @@ html.soleil {
   --popover: #ffffff;
   --popover-foreground: #000000;
   --muted: #f1f5f9;
-  --muted-foreground: #334155;
+  --muted-foreground: #1e293b;
   --secondary: #f1f5f9;
   --accent: #f1f5f9;
   --text-primary: #000000;
   --text-secondary: #0f172a;
-  --text-muted: #334155;
-  --border: #94a3b8;
-  --border-strong: #475569;
-  --input: #475569;
-  --primary: #0369a1;
-  --primary-hover: #075985;
+  --text-muted: #1e293b;
+  --border: #64748b;
+  --border-strong: #334155;
+  --border-field: #0f172a;
+  --primary: #075985;
+  --primary-hover: #0c4a6e;
   --primary-foreground: #ffffff;
   --ring: #000000;
 }
 
-.soleil button,
+/* Case, interrupteur et bouton radio gardent leur forme : c'est leur libellé
+   qui agrandit la zone à toucher. */
+.soleil
+  button:not([role='checkbox'], [role='switch'], [data-slot='radio-group-item']),
 .soleil [role='tab'],
 .soleil input:not([type='checkbox']):not([type='radio']),
 .soleil select,
@@ -361,33 +394,45 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Medical Badge utilities - GUISS Design Tokens */
-@layer components {
-  .badge-default {
-    background-color: var(--surface-muted);
-    color: var(--text-secondary);
-  }
-
-  .badge-success {
-    background-color: var(--success-subtle);
-    color: var(--success);
-  }
-
-  .badge-warning {
-    background-color: var(--warning-subtle);
-    color: var(--warning);
-  }
-
-  .badge-danger {
-    background-color: var(--danger-subtle);
-    color: var(--danger);
-  }
-
-  .badge-info {
-    background-color: var(--info-subtle);
-    color: var(--info);
+/* Anneau de focus commun. Un composant qui dessine le sien pose
+   `focus-visible:outline-none`. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
+
+/* Au doigt, les cibles passent à 44 px sans activer le plein soleil.
+   `.cible` et `.cible-icone` sont posées par Button, les champs et les onglets. */
+@layer components {
+  @media (pointer: coarse) {
+    .cible,
+    select,
+    [data-sidebar='menu-button'] {
+      min-height: 44px;
+    }
+
+    .cible-icone {
+      min-width: 44px;
+    }
+  }
+}
+
+/* L'appareil demande moins de mouvement : tout s'arrête, y compris les
+   transitions CSS que MotionConfig (provider.tsx) ne voit pas. 1 ms et non 0 :
+   Radix attend la fin de l'animation pour démonter un dialogue. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Feuille imprimée (liste « À appeler ») : invisible à l'écran, seule sur le
    papier. Sans feuille dans la page, l'impression reste celle du navigateur. */
 .feuille-impression {

@@ -106,6 +106,20 @@ module.exports = {
           subtle: 'var(--info-subtle)',
         },
 
+        // Type d'examen (badges)
+        adulte: {
+          DEFAULT: 'var(--adulte)',
+          subtle: 'var(--adulte-subtle)',
+        },
+        enfant: {
+          DEFAULT: 'var(--enfant)',
+          subtle: 'var(--enfant-subtle)',
+        },
+        conducteur: {
+          DEFAULT: 'var(--conducteur)',
+          subtle: 'var(--conducteur-subtle)',
+        },
+
         // Medical Info (exam context)
         'medical-info': 'var(--medical-info)',
 
