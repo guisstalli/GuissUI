@@ -15,13 +15,11 @@ Ne jamais mettre `required` sur le label "Téléphone" dans les formulaires cond
 Le backend retourne `200 + null` si aucune expérience n'existe encore.
 Initialiser le formulaire avec des valeurs vides quand `data === null`.
 
-## Patients — exclure les conducteurs
+## Patients — un conducteur est un patient
 
-Toujours passer `is_driver: false` dans les queryParams de `usePatients()` sur la page liste patients.
+Une seule liste. `is_driver` sert à la tuile choisie dans `src/app/patients/page.tsx` : Adultes `is_adult: true, is_driver: false`, Conducteurs `is_driver: true`. Enfants : `is_adult: false` seul. Pendant une recherche, aucun de ces filtres : elle porte sur les trois types.
 
-```typescript
-const queryParams = { ..., is_driver: false as const };
-```
+Un statut retiré laisse `has_driver` vrai : sur la fiche, c'est `useDossierConducteur` qui dit si le dossier est actif ou archivé.
 
 ## Biomicroscopie — champs PRESENCE_LESION optionnels
 
@@ -48,11 +46,11 @@ Ne jamais utiliser `String(value)` directement sur un objet d'erreurs.
 {isComplete && (          // ❌ masque les boutons sur examens non finalisés
 ```
 
-## Filtre site — examens adulte
+## Liste des examens — fusion de deux listes
 
-`useSites()` vient de `src/features/sites/api/get-sites.ts`.
-Afficher `site.libelle` comme label dans le `<Select>`.
-Passer `site: Number(siteFilter)` dans queryParams si sélectionné.
+L'API a une liste d'adultes et une d'enfants, et celle des enfants ne rend pas `is_completed`. `liste-examens.ts` lit un flux par type et par état, puis les fusionne par date. Si un flux échoue, la page entière est en erreur : jamais de liste partielle.
+
+Après une écriture sur un examen, invalider `['exams']` et `['patient-exams']`. `['exams', 'adult', undefined]` ne touche pas les listes filtrées.
 
 ## Accueil du rôle — une seule source
 
