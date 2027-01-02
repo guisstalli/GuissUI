@@ -59,7 +59,7 @@ export const useConfirmAccidents = () => {
       addNotification({
         type: 'success',
         title: 'Accidents confirmés',
-        message: 'Rien n’a changé depuis la dernière visite.',
+        message: 'La confirmation est datée sur cet examen.',
       });
     },
     onError: () => {

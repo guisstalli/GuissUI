@@ -61,4 +61,23 @@ export const DriverAccidentsInputSchema = z
     }
   });
 
+/** À l'examen : la précision d'un dommage est exigée, la personne est présente. */
+export const DriverAccidentsExamenSchema =
+  DriverAccidentsInputSchema.superRefine((data, ctx) => {
+    if (data.corporel_dommage && !data.corporel_dommage_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Choisissez la durée de l'ITT.",
+        path: ['corporel_dommage_type'],
+      });
+    }
+    if (data.materiel_dommage && !data.materiel_dommage_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choisissez la gravité.',
+        path: ['materiel_dommage_type'],
+      });
+    }
+  });
+
 export type DriverAccidentsInput = z.infer<typeof DriverAccidentsInputSchema>;

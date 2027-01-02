@@ -29,6 +29,7 @@ import {
   DOMMAGE_CORPOREL_VALUES,
   DOMMAGE_MATERIEL_LABELS,
   DOMMAGE_MATERIEL_VALUES,
+  DriverAccidentsExamenSchema,
   DriverAccidentsInputSchema,
   type DriverAccidents,
   type DriverAccidentsInput,
@@ -130,16 +131,27 @@ function sansTypeOrphelin(data: DriverAccidentsInput): DriverAccidentsInput {
   };
 }
 
-function AccidentsEditForm({
+export function AccidentsEditForm({
   driverId,
   accidents,
   onDone,
-}: DriverAccidentsCardProps & { onDone: () => void }) {
+  precisionsExigees = false,
+}: DriverAccidentsCardProps & {
+  onDone: (enregistre: boolean) => void;
+  /** À l'examen, un dommage « Oui » exige sa durée d'ITT ou sa gravité. */
+  precisionsExigees?: boolean;
+}) {
   const form = useForm<DriverAccidentsInput>({
-    resolver: zodResolver(DriverAccidentsInputSchema),
+    resolver: zodResolver(
+      precisionsExigees
+        ? DriverAccidentsExamenSchema
+        : DriverAccidentsInputSchema,
+    ),
     defaultValues: toFormValues(accidents),
   });
-  const { mutate, isPending } = useUpdateDriverAccidents({ onSuccess: onDone });
+  const { mutate, isPending } = useUpdateDriverAccidents({
+    onSuccess: () => onDone(true),
+  });
 
   const corporel = form.watch('corporel_dommage');
   const materiel = form.watch('materiel_dommage');
@@ -301,7 +313,7 @@ function AccidentsEditForm({
         )}
 
         <div className="flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="ghost" onClick={onDone}>
+          <Button type="button" variant="ghost" onClick={() => onDone(false)}>
             Annuler
           </Button>
           <Button type="submit" disabled={isPending}>
