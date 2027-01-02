@@ -20,7 +20,9 @@ test('login avec credentials valides redirige vers dashboard', async ({
 test('login avec mauvais mot de passe affiche une erreur', async ({ page }) => {
   await page.goto('/auth/login');
   await page.getByLabel(/e.mail|adresse/i).fill('staff1@guiss.sn');
-  await page.getByLabel('Mot de passe', { exact: true }).fill('MauvaisMotDePasse!');
+  await page
+    .getByLabel('Mot de passe', { exact: true })
+    .fill('MauvaisMotDePasse!');
   await page
     .getByRole('button', { name: /connexion|se connecter|login/i })
     .click();
