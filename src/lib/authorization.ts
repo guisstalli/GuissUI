@@ -146,6 +146,15 @@ export function accueilDuRole(role: string | undefined): Accueil {
   }
 }
 
+/** Sortie d'un examen : « Ma journée » sur le terrain, sinon la fiche du patient. */
+export const retourDepuisExamen = (
+  role: string | undefined,
+  hrefPatient: string,
+): { href: string; texte: string } =>
+  accueilDuRole(role).href === MA_JOURNEE.href
+    ? { href: MA_JOURNEE.href, texte: 'Retour à ma journée' }
+    : { href: hrefPatient, texte: 'Retour au patient' };
+
 /**
  * Le tableau de bord n'est plus l'écran de ce rôle : un ancien lien ou un
  * favori doit mener à « Ma journée ».
