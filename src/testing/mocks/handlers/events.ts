@@ -128,7 +128,7 @@ export const mockInscriptions = [
     numero_inscription: 'INS-2026-002',
     nom: 'Diop',
     prenom: 'Fatou',
-    phone_number: '+221775726004',
+    phone_number: '+221770000004',
     date_de_naissance: '1991-04-03',
     sex: 'F',
     statut: 'inscrit',

@@ -19,6 +19,7 @@ import {
   type LigneMedicament,
   nombreOuVide,
   OEIL_LABELS,
+  oeilAChoisir,
   type OeilConcerne,
   type OrdonnanceFormValues,
 } from '@/features/exams/utils/ordonnance-schema';
@@ -38,7 +39,7 @@ const LIGNE_VIDE: LigneMedicament = {
   nom_prescrit: '',
   forme_galenique: 'AUTRE',
   dosage: '',
-  oeil: 'ODG',
+  oeil: null,
   posologie: '',
   duree_jours: null,
   quantite: '',
@@ -99,6 +100,7 @@ function Ligne({
   const id = useId();
   const nom = `medicaments.${index}` as const;
   const erreurs = form.formState.errors.medicaments?.[index];
+  const aChoisir = oeilAChoisir(form.watch(`${nom}.forme_galenique`));
   const poser = (champ: keyof LigneMedicament, valeur: unknown) =>
     form.setValue(`${nom}.${champ}`, valeur as never, {
       shouldDirty: true,
@@ -175,18 +177,23 @@ function Ligne({
             })}
           />
         </Champ>
-        <Champ libelle="Œil" id={`${id}-oeil`}>
+        <Champ
+          libelle="Œil"
+          id={`${id}-oeil`}
+          obligatoire={aChoisir}
+          erreur={erreurs?.oeil?.message}
+        >
           <Controller
             control={form.control}
             name={`${nom}.oeil`}
             render={({ field }) => (
               <Select
-                value={field.value ?? 'ODG'}
+                value={field.value ?? (aChoisir ? '' : 'ODG')}
                 // Radix rend une chaîne vide quand la ligne se recharge.
                 onValueChange={(v) => v && field.onChange(v)}
               >
                 <SelectTrigger id={`${id}-oeil`}>
-                  <SelectValue />
+                  <SelectValue placeholder="Choisir l'œil" />
                 </SelectTrigger>
                 <SelectContent>
                   {(Object.keys(OEIL_LABELS) as OeilConcerne[]).map((code) => (

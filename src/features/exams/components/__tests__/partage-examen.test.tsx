@@ -156,7 +156,7 @@ describe('partager un examen', () => {
     const envois = ouvrir({ telephone: null });
     const champ = screen.getByLabelText('Téléphone WhatsApp');
     await userEvent.clear(champ);
-    await userEvent.type(champ, '775726004');
+    await userEvent.type(champ, '770000000');
     await clic('Créer le lien');
     expect(await screen.findByText(/indiquez l'indicatif/)).toBeInTheDocument();
     expect(envois).toEqual([]);

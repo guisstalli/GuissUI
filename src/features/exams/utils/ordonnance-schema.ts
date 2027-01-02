@@ -49,17 +49,32 @@ export const FormeGalenique = z.enum([
   'AUTRE',
 ]);
 
-export const MedicamentSchema = z.object({
-  medicament_id: z.number().nullable().optional(),
-  nom_prescrit: z.string().min(1, 'Nom requis'),
-  forme_galenique: FormeGalenique.default('AUTRE'),
-  dosage: z.string().optional().default(''),
-  oeil: z.enum(['OD', 'OG', 'ODG']).default('ODG'),
-  posologie: z.string().min(1, 'Posologie requise'),
-  duree_jours: z.coerce.number().int().positive().nullable().optional(),
-  quantite: z.string().optional().default(''),
-  instructions: z.string().optional().default(''),
-});
+/** Traitement local : l'œil se choisit, il ne se devine pas. */
+export const oeilAChoisir = (forme: string | undefined): boolean =>
+  forme === 'COLLYRE' || forme === 'POMMADE';
+
+export const MedicamentSchema = z
+  .object({
+    medicament_id: z.number().nullable().optional(),
+    nom_prescrit: z.string().min(1, 'Nom requis'),
+    forme_galenique: FormeGalenique.default('AUTRE'),
+    dosage: z.string().optional().default(''),
+    /** `null` : pas encore choisi. Hors traitement local, vaut les deux yeux. */
+    oeil: z.enum(['OD', 'OG', 'ODG']).nullable().default(null),
+    posologie: z.string().min(1, 'Posologie requise'),
+    duree_jours: z.coerce.number().int().positive().nullable().optional(),
+    quantite: z.string().optional().default(''),
+    instructions: z.string().optional().default(''),
+  })
+  .superRefine(({ forme_galenique, oeil }, ctx) => {
+    if (oeil === null && oeilAChoisir(forme_galenique)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Œil concerné requis pour un collyre ou une pommade',
+        path: ['oeil'],
+      });
+    }
+  });
 
 export type LigneMedicament = z.infer<typeof MedicamentSchema>;
 
@@ -206,7 +221,10 @@ export function buildPrescriptionData(
   }
   // Mode médicamenteuse — pas de correction_optique du tout.
   return {
-    medicaments: values.medicaments,
+    medicaments: values.medicaments.map((ligne) => ({
+      ...ligne,
+      oeil: ligne.oeil ?? 'ODG',
+    })),
     notes_generales: values.notes_generales ?? '',
     prochain_rdv: values.prochain_rdv ?? '',
   };
