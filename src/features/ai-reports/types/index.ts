@@ -11,6 +11,7 @@ export const REPORT_STATUS = {
   REJECTED: 'REJECTED',
   DELIVERED: 'DELIVERED',
   FAILED: 'FAILED',
+  INTERRUPTED: 'INTERRUPTED',
 } as const;
 
 export type ReportStatus = (typeof REPORT_STATUS)[keyof typeof REPORT_STATUS];
@@ -19,7 +20,7 @@ export type ReportStatus = (typeof REPORT_STATUS)[keyof typeof REPORT_STATUS];
  * Statuts TERMINAUX — le polling s'arrête dès qu'on en atteint un. On raisonne
  * en « terminal » (liste fermée, stable) plutôt qu'en « en cours » : si le
  * backend ajoute un statut intermédiaire (GENERATING, QUEUED…), le polling
- * continue au lieu de s'arrêter en silence sur un « En attente » figé.
+ * continue au lieu de s'arrêter en silence sur un « En cours » figé.
  */
 export const REPORT_STATUS_TERMINAL: ReportStatus[] = [
   REPORT_STATUS.DRAFT,
@@ -27,16 +28,17 @@ export const REPORT_STATUS_TERMINAL: ReportStatus[] = [
   REPORT_STATUS.REJECTED,
   REPORT_STATUS.DELIVERED,
   REPORT_STATUS.FAILED,
+  REPORT_STATUS.INTERRUPTED,
 ];
 
-/** Libellés FR (miroir des labels backend) */
 export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
-  PENDING: 'En file de génération',
-  DRAFT: 'Brouillon (à relire)',
+  PENDING: 'En cours',
+  DRAFT: 'À relire',
   APPROVED: 'Approuvé',
   REJECTED: 'Rejeté',
   DELIVERED: 'Diffusé',
-  FAILED: 'Échec de génération',
+  FAILED: 'Échoué',
+  INTERRUPTED: 'Interrompu',
 };
 
 // =============================================================================
@@ -105,17 +107,6 @@ export const sourceDisplaySchema = z.object({
 
 export type Distribution = z.infer<typeof distributionSchema>;
 
-export const askResponseSchema = z.object({
-  answer_markdown: z.string(),
-  sources: z.unknown(),
-  sources_display: z.array(sourceDisplaySchema),
-  verification: z.unknown(),
-  tools_used: z.array(z.string()),
-  /** Conversation créée (1re question) ou continuée — sert à router vers /assistant-ia/[id] */
-  conversation_id: z.number(),
-  message_id: z.number(),
-});
-
 /**
  * Pas de la trajectoire agentique (miroir de AgentStep backend) : pensée,
  * outils appelés, erreurs d'outils du pas (auto-corrigées par l'agent).
@@ -160,12 +151,6 @@ export const chatResponseSchema = z.object({
   sources_display: z.array(sourceDisplaySchema).default([]),
 });
 
-// Contraintes pièces jointes — miroir de apps/ai_core/agent/attachments.py
-export const CHAT_MAX_ATTACHMENTS = 5;
-export const CHAT_MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024; // 8 Mo
-export const CHAT_ATTACHMENT_ACCEPT =
-  '.png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.pptx,.xlsx,.txt,.md,.csv';
-
 // =============================================================================
 // Conversations — fil persistant de l'assistant (miroir des serializers backend)
 // =============================================================================
@@ -195,9 +180,6 @@ export const conversationMessageSchema = z.object({
    *  antérieurs à la migration, qui n'ont pas le champ. */
   artifacts: z.array(chatArtifactSchema).default([]),
   created_at: z.string(),
-  /** Trajectoire agentique — présente uniquement sur les tours semés côté
-   *  client depuis /chat/ (le détail serveur ne la renvoie pas). */
-  trajectory: z.array(trajectoryStepSchema).optional(),
 });
 
 export const conversationDetailSchema = z.object({
@@ -218,8 +200,6 @@ export const capabilitySchema = z.object({
 export type ReportListItem = z.infer<typeof reportListItemSchema>;
 export type ReportDetail = z.infer<typeof reportDetailSchema>;
 export type SourceDisplay = z.infer<typeof sourceDisplaySchema>;
-export type AskResponse = z.infer<typeof askResponseSchema>;
-export type TrajectoryStep = z.infer<typeof trajectoryStepSchema>;
 export type ChatResponse = z.infer<typeof chatResponseSchema>;
 export type ChatArtifact = z.infer<typeof chatArtifactSchema>;
 export type ReportArtifact = z.infer<typeof reportArtifactSchema>;
@@ -236,14 +216,6 @@ export type GenerateReportResponse = {
 // =============================================================================
 // Schémas Zod — formulaires
 // =============================================================================
-
-export const askFormSchema = z.object({
-  question: z
-    .string()
-    .min(1, 'La question est requise')
-    .max(2000, 'Maximum 2000 caractères'),
-});
-export type AskFormValues = z.infer<typeof askFormSchema>;
 
 export const generateReportFormSchema = z
   .object({
@@ -354,8 +326,6 @@ export type ChatMessage = {
   verification?: unknown;
   tools_used?: string[];
   timestamp: number;
-  /** Trajectoire agentique du tour (pas → outils → erreurs auto-corrigées) */
-  trajectory?: TrajectoryStep[];
   /** Rapports déclenchés pendant ce tour — rendus en cartes sous la réponse */
   artifacts?: ChatArtifact[];
   /** Message d'erreur affiché dans le fil (429, indisponibilité…) */
@@ -376,7 +346,6 @@ export const toChatMessage = (message: ConversationMessage): ChatMessage => {
     verification: message.verification ?? undefined,
     tools_used: message.tools_used,
     timestamp: Date.parse(message.created_at),
-    trajectory: message.trajectory,
     artifacts: message.artifacts,
     isError: isFailed,
   };

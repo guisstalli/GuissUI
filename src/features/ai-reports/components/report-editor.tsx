@@ -6,9 +6,10 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 
-import { useUpdateReportMarkdown } from '../../api/update-report-markdown';
-import type { ReportDetail } from '../../types';
-import { MarkdownContent } from '../markdown-content';
+import { useUpdateReportMarkdown } from '../api/update-report-markdown';
+import type { ReportDetail } from '../types';
+
+import { MarkdownContent } from './markdown-content';
 
 /**
  * Aperçu d'un rapport, corrigeable sur place tant qu'il est au brouillon.

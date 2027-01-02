@@ -2,10 +2,8 @@
  * Tests d'intégration — hooks API conversations (MSW)
  *
  * Couvre :
- * - useConversations : liste paginée (sidebar)
+ * - useConversations : liste paginée
  * - useConversation : détail avec messages ordonnés ; 404 → erreur
- * - useRenameConversation : PATCH + invalidation de la liste
- * - useDeleteConversation : DELETE 204
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
@@ -25,10 +23,8 @@ vi.mock('next-auth/react', async () => {
   };
 });
 
-import { useDeleteConversation } from '../delete-conversation';
 import { useConversation } from '../get-conversation';
 import { useConversations } from '../get-conversations';
-import { useRenameConversation } from '../rename-conversation';
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -82,32 +78,5 @@ describe('useConversation', () => {
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-  });
-});
-
-describe('useRenameConversation', () => {
-  test('renomme et retourne le nouveau titre', async () => {
-    server.use(...aiReportsHandlers);
-    const { result } = renderHook(() => useRenameConversation(), {
-      wrapper: createWrapper(),
-    });
-
-    result.current.mutate({ conversationId: 42, title: 'Suivi glaucome' });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.title).toBe('Suivi glaucome');
-  });
-});
-
-describe('useDeleteConversation', () => {
-  test('supprime la conversation (204)', async () => {
-    server.use(...aiReportsHandlers);
-    const { result } = renderHook(() => useDeleteConversation(), {
-      wrapper: createWrapper(),
-    });
-
-    result.current.mutate(42);
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 });

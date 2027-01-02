@@ -6,7 +6,7 @@ import { env } from '@/config/env';
 import { server } from '@/testing/mocks/server';
 import { rtlRender, screen, userEvent, waitFor } from '@/testing/test-utils';
 
-import type { ReportDetail } from '../../../types';
+import type { ReportDetail } from '../../types';
 import { ReportEditor } from '../report-editor';
 
 /**

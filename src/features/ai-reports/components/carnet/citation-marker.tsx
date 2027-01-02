@@ -13,10 +13,10 @@ type MarqueurProps = {
 };
 
 /**
- * Renvoi « [n] » vers la carte source qui porte le chiffre qui précède.
+ * Renvoi « [n] » vers la étape du calcul qui porte le chiffre qui précède.
  *
  * Rendu en bouton et non en lien : la destination n'est pas une page mais une
- * carte à déplier dans le fil. Un `<a href="#…">` aurait fait sauter le
+ * étape à déplier sous la réponse. Un `<a href="#…">` aurait fait sauter le
  * navigateur vers une ancre repliée, donc invisible.
  */
 function Marqueur({ numero, onSelect }: MarqueurProps) {
@@ -27,7 +27,7 @@ function Marqueur({ numero, onSelect }: MarqueurProps) {
       aria-label={`Voir la source ${numero}`}
       className={cn(
         'mx-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded',
-        'bg-primary/10 px-1 align-super text-[10px] font-medium leading-4 text-primary',
+        'bg-primary-subtle px-1 align-super text-[10px] font-medium leading-4 text-primary',
         'transition-colors hover:bg-primary hover:text-primary-foreground',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       )}

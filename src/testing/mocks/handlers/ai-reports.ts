@@ -198,25 +198,6 @@ export const aiReportsHandlers = [
     },
   ),
 
-  http.patch(
-    `${env.API_URL}/ai-reports/conversations/:id/`,
-    async ({ params, request }) => {
-      await networkDelay();
-      const body = (await request.json()) as { title?: string };
-      return HttpResponse.json({
-        id: Number(params.id),
-        title: body.title ?? mockConversationListItem.title,
-        created_at: mockConversationListItem.created_at,
-        updated_at: '2026-07-06T11:00:00Z',
-      });
-    },
-  ),
-
-  http.delete(`${env.API_URL}/ai-reports/conversations/:id/`, async () => {
-    await networkDelay();
-    return new HttpResponse(null, { status: 204 });
-  }),
-
   http.get(`${env.API_URL}/ai-reports/:id/`, async ({ params }) => {
     await networkDelay();
     if (String(params.id) === '1') {
