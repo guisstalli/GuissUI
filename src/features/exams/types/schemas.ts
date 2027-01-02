@@ -279,13 +279,20 @@ export const PapilleExplicationEnum = z.enum(PAPILLE_EXPLICATIONS);
 /** C/D à partir duquel l'API exige l'explication (glaucome suspect). */
 export const SEUIL_CD_EXPLICATION = 0.4;
 
+/**
+ * C/D tel que l'API l'enregistre : au dixième, un demi monte. Elle arrondit
+ * AVANT d'appliquer ses règles, donc 0,35 compte pour 0,4.
+ */
+export const arrondirCd = (cd: number): number =>
+  Math.round(Number((cd * 10).toPrecision(12))) / 10;
+
 export const explicationPapilleRequise = (
   papille: string | null | undefined,
   cd: number | null | undefined,
 ): boolean =>
   papille === 'NORMALE' &&
   typeof cd === 'number' &&
-  cd >= SEUIL_CD_EXPLICATION - 1e-9;
+  arrondirCd(cd) >= SEUIL_CD_EXPLICATION;
 
 /** Macula values - Aligné avec Macula Python */
 export const MACULA_VALUES = ['NORMAL', 'CICATRICE', 'OEDEME', 'DMLA'] as const;
@@ -1185,13 +1192,16 @@ export const BiomicroscopyPosteriorSchema = z
     cd: z.coerce
       .number()
       .superRefine((valeur, ctx) => {
-        if (valeur !== 0 && valeur >= 0 && valeur <= 1) return;
+        const garde = arrondirCd(valeur);
+        if (garde > 0 && garde <= 1) return;
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message:
             valeur === 0
               ? "0 n'est pas une mesure : laissez vide si le C/D n'est pas mesuré."
-              : 'Le rapport C/D doit être entre 0,1 et 1.',
+              : valeur > 0 && garde === 0
+                ? "Arrondi au dixième, ce C/D serait enregistré 0 : laissez vide s'il n'est pas mesuré."
+                : 'Le rapport C/D doit être entre 0,1 et 1.',
         });
       })
       .optional()

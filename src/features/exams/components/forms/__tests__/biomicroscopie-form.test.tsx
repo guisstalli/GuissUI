@@ -193,6 +193,47 @@ describe('Biomicroscopie : segment postérieur', () => {
     expect(lire(`${POST}.papille_explication`)).toBeNull();
   });
 
+  // L'API arrondit au dixième (un demi monte) AVANT d'appliquer ses règles.
+  it('juge le C/D arrondi comme l’API et dit ce qui sera enregistré', async () => {
+    const { lire, form } = monterPosterieur({ papille: 'NORMALE' });
+    await userEvent.type(cd(), '0,35');
+
+    expect(
+      screen.getByText('Sera enregistré 0,4 (au dixième).'),
+    ).toBeInTheDocument();
+    expect(explication()).toBeInTheDocument();
+    expect(await valider(form as never, POST)).toEqual(['papille_explication']);
+    expect(lire(`${POST}.cd`)).toBe(0.35);
+
+    await userEvent.clear(cd());
+    await userEvent.type(cd(), '0,34');
+    expect(
+      screen.getByText('Sera enregistré 0,3 (au dixième).'),
+    ).toBeInTheDocument();
+    expect(explication()).not.toBeInTheDocument();
+    expect(await valider(form as never, POST)).toEqual([]);
+
+    await userEvent.clear(cd());
+    await userEvent.type(cd(), '0,3');
+    expect(screen.queryByText(/Sera enregistré/)).not.toBeInTheDocument();
+  });
+
+  it('un C/D qui deviendrait 0 est refusé ici, pas par l’API', async () => {
+    const { form } = monterPosterieur();
+    await userEvent.type(cd(), '0,04');
+    expect(await valider(form as never, POST)).toEqual(['cd']);
+    expect(
+      screen.getByText(/Arrondi au dixième, ce C\/D serait enregistré 0/),
+    ).toBeInTheDocument();
+  });
+
+  it('compare les deux yeux sur les valeurs arrondies', () => {
+    monterPosterieur({ cd: 0.45 }, { cd: 0.34 });
+    expect(
+      screen.getByText('Écart de C/D entre les deux yeux : vérifiez.'),
+    ).toBeInTheDocument();
+  });
+
   it('fait vérifier un écart de C/D de 0,2 entre les yeux, une seule fois', () => {
     monterPosterieur({ cd: 0.5 }, { cd: 0.3 });
     expect(

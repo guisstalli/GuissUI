@@ -5,6 +5,7 @@ import {
   definirBornesCourantes,
 } from '../../utils/retinoscopie-bornes';
 import {
+  arrondirCd,
   VisualAcuitySchema,
   OcularTensionSchema,
   PachymetrySchema,
@@ -342,6 +343,20 @@ describe('Lunettes et papille — règles de saisie de l’API', () => {
     expect(messagesDe(BiomicroscopyPosteriorSchema, { cd: 0 })).toEqual({
       cd: expect.stringContaining("0 n'est pas une mesure"),
     });
+  });
+
+  it('arrondit le C/D comme l’API, sans rien refuser de plus qu’elle', () => {
+    // Au millième, sur les chiffres écrits : la moitié monte toujours.
+    for (let milliemes = 0; milliemes <= 1000; milliemes += 1) {
+      expect([milliemes, arrondirCd(milliemes / 1000)]).toEqual([
+        milliemes,
+        Math.floor((milliemes + 50) / 100) / 10,
+      ]);
+    }
+    expect(messagesDe(BiomicroscopyPosteriorSchema, { cd: 1.04 })).toEqual({});
+    expect(
+      messagesDe(BiomicroscopyPosteriorSchema, { cd: 1.05 }),
+    ).toHaveProperty('cd');
   });
 });
 

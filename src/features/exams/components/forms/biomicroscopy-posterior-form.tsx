@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/form';
 import { Segments } from '@/components/ui/segments/segments';
 
-import { explicationPapilleRequise } from '../../types/schemas';
+import { arrondirCd, explicationPapilleRequise } from '../../types/schemas';
 
 import { BiomicroscopieOeil, type Structure } from './biomicroscopie-oeil';
 import { MesureChamp } from './mesure-champ';
@@ -96,6 +96,12 @@ const EXPLICATIONS = [
 /** Écart entre les deux yeux à faire vérifier (Pre, 11-13/10). */
 const ECART_CD = 0.2;
 
+/** Ce que l'API enregistrera quand ce n'est pas ce qui est tapé. */
+const noteCd = (cd: unknown): string | null =>
+  typeof cd === 'number' && arrondirCd(cd) !== cd
+    ? `Sera enregistré ${String(arrondirCd(cd)).replace('.', ',')} (au dixième).`
+    : null;
+
 export function BiomicroscopyPosteriorForm({
   namePrefix,
   eyeLabel,
@@ -131,7 +137,7 @@ export function BiomicroscopyPosteriorForm({
         namePrefix.startsWith('og.') &&
         typeof cd === 'number' &&
         typeof cdOd === 'number' &&
-        Math.abs(cd - cdOd) >= ECART_CD - 1e-9
+        Math.abs(arrondirCd(cd) - arrondirCd(cdOd)) >= ECART_CD - 1e-9
           ? 'Écart de C/D entre les deux yeux : vérifiez.'
           : null,
       ]}
@@ -142,6 +148,7 @@ export function BiomicroscopyPosteriorForm({
             nom={`${eyeLabel}, rapport C/D, facultatif`}
             libelle="Rapport C/D (facultatif)"
             className="max-w-48"
+            note={noteCd(cd)}
             onChanger={(valeur) => suivreExplication(papille, valeur ?? 0)}
           />
           {explicationPapilleRequise(papille, cd) && (
