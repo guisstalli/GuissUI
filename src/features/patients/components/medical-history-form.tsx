@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import dayjs from 'dayjs';
 import { History, Loader2, Pencil } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import {
   type FieldPath,
   useForm,
@@ -44,6 +44,7 @@ import {
   medicalHistorySchema,
   type MedicalHistoryFormValues,
 } from '../types/medical-history-schema';
+import type { Antecedent } from '../types/types';
 import { antecedentsDemandes } from '../utils/antecedents-demandes';
 import {
   aDesDetails,
@@ -330,17 +331,30 @@ export function MedicalHistoryForm({
   const [repondues, setRepondues] = useState<ReadonlySet<Question>>(new Set());
 
   const dejaNotes = antecedentsDemandes(antecedent);
-  const formulaireOuvert = enSaisie || !dejaNotes;
-
   const { isDirty } = form.formState;
+  // Une saisie commencée ne se referme pas si la fiche arrive d'ailleurs.
+  const formulaireOuvert = enSaisie || isDirty || !dejaNotes;
   useGardeNavigation(() => isDirty, 'Des antécédents ne sont pas enregistrés.');
 
   // Un rechargement ne remplace jamais une saisie commencée.
+  const lueRef = useRef<Antecedent | null>(null);
   useEffect(() => {
     if (antecedent && !form.formState.isDirty) {
+      lueRef.current = antecedent;
       form.reset(lireAntecedents(antecedent));
     }
   }, [antecedent, form]);
+
+  /** Garde les réponses changées ici, prend le reste de la fiche relue. */
+  const reprendre = (fraiche: Antecedent | null) => {
+    const depart = lireAntecedents(lueRef.current);
+    const saisie = form.getValues();
+    lueRef.current = fraiche;
+    form.reset(lireAntecedents(fraiche));
+    (Object.keys(depart) as (keyof MedicalHistoryFormValues)[])
+      .filter((c) => JSON.stringify(saisie[c]) !== JSON.stringify(depart[c]))
+      .forEach((c) => form.setValue(c, saisie[c], { shouldDirty: true }));
+  };
 
   const global = form.watch('has_antecedents');
   const familial = form.watch('familial');
@@ -364,7 +378,21 @@ export function MedicalHistoryForm({
     async (data) => {
       setSignaler(true);
       try {
-        await mutateAsync({
+        // L'API n'a pas de version pour cette fiche : on la relit avant d'écrire.
+        const relue = await refetch();
+        if (relue.isError) throw relue.error;
+        const fraiche = relue.data ?? null;
+        if (fraiche?.modified !== lueRef.current?.modified) {
+          setEnSaisie(true);
+          reprendre(fraiche);
+          setRetour({
+            ton: 'erreur',
+            texte:
+              "Enregistrés ailleurs entre-temps : rien n'est parti. Vérifiez, puis enregistrez de nouveau.",
+          });
+          return;
+        }
+        lueRef.current = await mutateAsync({
           patientId,
           data: ecrireAntecedents(patientId, data),
         });

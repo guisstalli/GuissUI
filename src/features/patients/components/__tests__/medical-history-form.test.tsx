@@ -198,6 +198,64 @@ it('les addictions ne sont demandées qu’aux conducteurs', async () => {
   ).not.toBeInTheDocument();
 });
 
+it('enregistrés ailleurs pendant la saisie : rien ne part avant de les avoir vus', async () => {
+  const { envois } = ouvrir(null);
+  await repondre(GENERALE, 'Oui');
+  await repondre('Pathologies ophtalmologiques', 'Non');
+  // Un collègue vient d'écrire la première fiche.
+  server.use(
+    http.get('*/depistage/patients/2/antecedent/', () =>
+      HttpResponse.json(FICHE),
+    ),
+  );
+  await enregistrer();
+  expect(
+    await screen.findByText(/Enregistrés ailleurs entre-temps/),
+  ).toBeVisible();
+  expect(envois).toHaveLength(0);
+  // Sa saisie est reprise, celle d'ici reste ouverte.
+  expect(screen.getByText('BA00 - Hypertension essentielle')).toBeVisible();
+
+  await enregistrer();
+  await waitFor(() => expect(envois).toHaveLength(1));
+  expect(envois[0]).toMatchObject({
+    has_antecedents: true,
+    antecedents_medico_chirurgicaux: ['BA00 - Hypertension essentielle'],
+    has_pathologie_ophtalmologique: false,
+    familial: ['GPAO'],
+    screen_time_hours_per_day: 6,
+  });
+});
+
+it('modifiés ailleurs : la réponse changée ici l’emporte, le reste suit le collègue', async () => {
+  const { envois } = ouvrir(FICHE);
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Modifier' }),
+  );
+  await repondre('Utilise un écran chaque jour', 'Non');
+  server.use(
+    http.get('*/depistage/patients/2/antecedent/', () =>
+      HttpResponse.json({
+        ...FICHE,
+        familial: ['GPAO', 'DIABETE'],
+        modified: '2026-09-17T10:00:00Z',
+      }),
+    ),
+  );
+  await enregistrer();
+  expect(
+    await screen.findByText(/Enregistrés ailleurs entre-temps/),
+  ).toBeVisible();
+  expect(envois).toHaveLength(0);
+  await enregistrer();
+  await waitFor(() => expect(envois).toHaveLength(1));
+  expect(envois[0]).toMatchObject({
+    familial: ['GPAO', 'DIABETE'],
+    uses_screen: false,
+    screen_time_hours_per_day: null,
+  });
+});
+
 it('une erreur de chargement n’est pas une fiche vide', async () => {
   server.use(
     http.get('*/depistage/patients/2/antecedent/', () =>
