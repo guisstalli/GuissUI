@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { Notifications } from '@/components/ui/notifications';
 import { env } from '@/config/env';
 import type { Role } from '@/lib/authorization';
+import {
+  compteDeTest as compte,
+  listeDesComptes,
+} from '@/testing/comptes-de-test';
 import { server } from '@/testing/mocks/server';
 import { allerVers } from '@/testing/navigation-de-test';
 import { seConnecter } from '@/testing/profil-de-test';
@@ -29,19 +33,6 @@ vi.mock('@/app/_shell', () => ({
   ),
 }));
 
-const compte = (
-  id: number,
-  role: Role,
-  prenom: string,
-  surcharge: Record<string, unknown> = {},
-) => ({
-  id,
-  email: `${prenom}@exemple.test`.toLowerCase(),
-  role,
-  is_active: true,
-  user_profile: { first_name: prenom, last_name: 'Essai' },
-  ...surcharge,
-});
 // La personne connectée porte le numéro 1 (profil-de-test).
 const equipe = (moi: Role) => [
   compte(1, moi, 'Moi'),
@@ -134,16 +125,8 @@ function afficher(role: Role = 'ADMIN') {
       return HttpResponse.json(cible);
     };
   const url = `${env.API_URL}/users/permission-groups/`;
-  const comptes = equipe(role);
   server.use(
-    http.get(`${env.API_URL}/users/`, () =>
-      HttpResponse.json({
-        count: comptes.length,
-        next: null,
-        previous: null,
-        results: comptes,
-      }),
-    ),
+    listeDesComptes(equipe(role)),
     http.get(`${env.API_URL}/users/capabilities/`, () =>
       HttpResponse.json([
         droit('billing.manage', 'facturation'),

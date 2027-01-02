@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { env } from '@/config/env';
 import type { Role } from '@/lib/authorization';
+import {
+  compteDeTest as compte,
+  listeDesComptes,
+} from '@/testing/comptes-de-test';
 import { server } from '@/testing/mocks/server';
 import { allerVers } from '@/testing/navigation-de-test';
 import { seConnecter } from '@/testing/profil-de-test';
@@ -17,13 +21,6 @@ vi.mock('@/app/_shell', () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-const compte = (id: number, role: Role, prenom: string, actif = true) => ({
-  id,
-  email: `${prenom}@exemple.test`.toLowerCase(),
-  role,
-  is_active: actif,
-  user_profile: { first_name: prenom, last_name: 'Essai' },
-});
 const groupe = (id: number, name: string, user_ids: number[]) => ({
   id,
   name,
@@ -61,21 +58,14 @@ function afficher(role: Role = 'ADMIN') {
   const comptes = [
     compte(1, role, 'Moi'),
     compte(2, 'STAFF', 'Awa'),
-    compte(3, 'DOCTEUR', 'Binta', false),
+    compte(3, 'DOCTEUR', 'Binta', { is_active: false }),
     compte(5, 'ADMIN', 'Dior'),
     compte(6, 'SUPERUSER', 'Elhadj'),
   ];
   let groupes = [groupe(1, 'Facturation', [2, 4]), groupe(2, 'Dictée', [3])];
   const api = env.API_URL;
   server.use(
-    http.get(`${api}/users/`, () =>
-      HttpResponse.json({
-        count: comptes.length,
-        next: null,
-        previous: null,
-        results: comptes,
-      }),
-    ),
+    listeDesComptes(comptes),
     http.get(`${api}/users/permission-groups/`, () =>
       HttpResponse.json(groupes),
     ),
