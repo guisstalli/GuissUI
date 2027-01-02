@@ -1,7 +1,13 @@
 'use client';
 
 import { useId } from 'react';
-import { useFormContext, useWatch } from 'react-hook-form';
+import {
+  type FieldError,
+  get,
+  useFormContext,
+  useFormState,
+  useWatch,
+} from 'react-hook-form';
 
 import {
   FormControl,
@@ -70,6 +76,8 @@ interface AcuiteChampProps {
   name: string;
   /** Chemin du stade ; absent pour les deux yeux ensemble. */
   nameStade?: string;
+  /** Champ qui reçoit la même mesure : son erreur s'affiche ici. */
+  nameCopie?: string;
   oeil: string;
   groupe: string;
   /** Avis non bloquant sous l'échelle. */
@@ -82,6 +90,7 @@ interface AcuiteChampProps {
 export function AcuiteChamp({
   name,
   nameStade,
+  nameCopie,
   oeil,
   groupe,
   avis,
@@ -90,19 +99,23 @@ export function AcuiteChamp({
   const form = useFormContext();
   const idMessage = useId();
   const valeur = useWatch({ control: form.control, name });
+  const { errors } = useFormState({ control: form.control });
+  const erreurCopie = nameCopie
+    ? (get(errors, nameCopie) as FieldError | undefined)
+    : undefined;
 
   return (
     <div className="min-w-0">
       <FormField
         control={form.control}
         name={name}
-        render={({ field, fieldState }) => (
+        render={({ field, fieldState: { error = erreurCopie } }) => (
           <div>
             <EchelleMonoyer
               oeil={oeil}
               groupe={groupe}
               valeur={field.value}
-              invalide={!!fieldState.error}
+              invalide={!!error}
               decritPar={idMessage}
               onChange={(v) => {
                 field.onChange(v);
@@ -112,12 +125,12 @@ export function AcuiteChamp({
               }}
             />
             <div id={idMessage} aria-live="polite">
-              {fieldState.error ? (
+              {error ? (
                 <p
                   role="alert"
                   className="mt-1 text-xs font-medium text-danger"
                 >
-                  {fieldState.error.message}
+                  {error.message}
                 </p>
               ) : (
                 avis && (

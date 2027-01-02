@@ -1,8 +1,8 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { afficherErreurs } from '../../../utils/valider-section';
 import { monterFormulaire } from '../../../utils/__tests__/formulaire-examen';
+import { afficherErreurs } from '../../../utils/valider-section';
 import { VisualAcuityForm } from '../visual-acuity-form';
 
 const ouvrir = (valeurs: Record<string, unknown> = {}) =>
@@ -70,14 +70,14 @@ describe('échelle de Monoyer', () => {
 describe('stade de basse vision', () => {
   it('apparaît pour un œil à 0, jamais pour les deux yeux, et se vide ensuite', async () => {
     const { lire } = ouvrir();
-    expect(screen.queryByText('Stade de basse vision')).toBeNull();
+    expect(screen.queryByText('Stade de basse vision')).not.toBeInTheDocument();
     await userEvent.click(
       ligne(
         'Sans lunettes, Les deux yeux (ODG)',
         'Ne lit pas la plus grosse lettre',
       ),
     );
-    expect(screen.queryByText('Stade de basse vision')).toBeNull();
+    expect(screen.queryByText('Stade de basse vision')).not.toBeInTheDocument();
 
     await userEvent.click(ligne(SANS_OD, 'Ne lit pas la plus grosse lettre'));
     await userEvent.click(
@@ -106,7 +106,9 @@ describe('lunettes', () => {
     within(echelle('Porte déjà des lunettes ?'))
       .getAllByRole('radio')
       .forEach((r) => expect(r).not.toBeChecked());
-    expect(screen.queryByText('Avec ses lunettes actuelles')).toBeNull();
+    expect(
+      screen.queryByText('Avec ses lunettes actuelles'),
+    ).not.toBeInTheDocument();
 
     await repondre('Oui');
     await userEvent.click(ligne(AVEC_OD, '9/10'));
@@ -115,7 +117,9 @@ describe('lunettes', () => {
     await repondre('Non');
     expect(lire('visualAcuity.porte_lunettes')).toBe(false);
     expect(lire('visualAcuity.avac_od')).toBeNull();
-    expect(screen.queryByText('Avec ses lunettes actuelles')).toBeNull();
+    expect(
+      screen.queryByText('Avec ses lunettes actuelles'),
+    ).not.toBeInTheDocument();
 
     await repondre('Non renseigné');
     expect(lire('visualAcuity.porte_lunettes')).toBeNull();
