@@ -99,7 +99,6 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
           'Analytiques',
           'Analytiques conducteurs',
           'Qualité des données',
-          'Valeurs à arbitrer',
           'Signalements',
           'Assistant IA',
           'Rapports IA',
@@ -143,7 +142,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
       [
         null,
         [
-          'Tableau de bord',
+          'Ma journée',
           'Patients',
           'Examens',
           'Conducteurs',
@@ -161,7 +160,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
       [
         null,
         [
-          'Tableau de bord',
+          'Ma journée',
           'Patients',
           'Examens',
           'Conducteurs',
@@ -239,6 +238,18 @@ describe('menuDe — la visibilité suit les droits du serveur', () => {
     expect(titres('STAFF', droits('STAFF', ['users.manage']))).toContain(
       'Utilisateurs',
     );
+  });
+
+  test('« Valeurs à arbitrer » : sur le tableau de bord du médecin et du super-utilisateur, au menu de qui reçoit le droit', () => {
+    expect(titres('DOCTEUR', droits('DOCTEUR'))).not.toContain(
+      'Valeurs à arbitrer',
+    );
+    expect(titres('SUPERUSER', droits('SUPERUSER'))).not.toContain(
+      'Valeurs à arbitrer',
+    );
+    expect(
+      titres('TECHNICIEN', droits('TECHNICIEN', ['quality.arbitrate'])),
+    ).toContain('Valeurs à arbitrer');
   });
 
   test("un droit accordé n'ouvre pas une page fermée au rôle", () => {

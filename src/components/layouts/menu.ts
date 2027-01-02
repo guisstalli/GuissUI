@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bell,
   Bot,
+  CalendarCheck,
   CalendarDays,
   CalendarRange,
   ClipboardCheck,
@@ -69,7 +70,7 @@ export type GroupeMenu = { nom: string | null; entrees: EntreeMenu[] };
 
 /**
  * Toutes les entrées, une seule fois. Une entrée n'existe ici que si sa page
- * existe : « Ma journée » et « Revue des droits » s'ajouteront avec la leur.
+ * existe : « Revue des droits » s'ajoutera avec la sienne.
  */
 const ENTREES = {
   vueDEnsemble: {
@@ -83,6 +84,12 @@ const ENTREES = {
     titre: 'Tableau de bord',
     url: paths.dashboard.getHref(),
     icone: LayoutDashboard,
+  },
+  maJournee: {
+    titre: 'Ma journée',
+    url: paths.maJournee.getHref(),
+    icone: CalendarCheck,
+    capacite: CAPABILITY.EXAMS_READ,
   },
   aRelire: {
     // Liste nominative : le serveur exige analytics.read ET patients.read.
@@ -275,7 +282,8 @@ const ENTREES = {
     icone: BarChart3,
     permission: 'analytics:view',
   },
-  // Vers le tableau de bord du médecin.
+  // Tuile du tableau de bord pour le médecin et le super-utilisateur ; l'entrée
+  // reste pour un autre rôle à qui un groupe accorde ce droit.
   arbitrages: {
     titre: 'Valeurs à arbitrer',
     url: paths.administration.arbitrations.getHref(),
@@ -330,7 +338,6 @@ const MENUS: Record<Role, MenuDuRole> = {
           'analytiques',
           'analytiquesConducteurs',
           'qualite',
-          'arbitrages',
           'signalements',
           'assistant',
           'rapports',
@@ -338,13 +345,14 @@ const MENUS: Record<Role, MenuDuRole> = {
       ],
       ['Réglages', ['sites', 'prestations', 'reglesSaisie', 'parametres']],
     ],
+    horsMenu: ['arbitrages'],
   },
   DATA_ENTRY: {
     groupes: [
       [
         null,
         [
-          'tableauDeBord',
+          'maJournee',
           'patients',
           'examens',
           'conducteurs',
@@ -364,7 +372,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       [
         null,
         [
-          'tableauDeBord',
+          'maJournee',
           'patients',
           'examens',
           'conducteurs',
@@ -458,7 +466,6 @@ const MENUS: Record<Role, MenuDuRole> = {
           'analytiques',
           'analytiquesConducteurs',
           'qualite',
-          'arbitrages',
           'signalements',
           'assistant',
           'rapports',
@@ -479,6 +486,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       // Règles de saisie : provisoire ici, Paramètres ne l'a pas encore.
       ['Réglages', ['sites', 'prestations', 'reglesSaisie', 'parametres']],
     ],
+    horsMenu: ['arbitrages'],
   },
 };
 

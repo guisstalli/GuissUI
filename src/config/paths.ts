@@ -23,6 +23,11 @@ export const paths = {
     getHref: () => '/tableau-de-bord',
   },
 
+  // Accueil du technicien et de l'agent de saisie
+  maJournee: {
+    getHref: () => '/ma-journee',
+  },
+
   // Patients
   patients: {
     list: {
@@ -349,6 +354,7 @@ export const paths = {
 // Active paths for the internal application (pages that exist in the App Router)
 export const activePaths = [
   '/',
+  '/ma-journee',
   '/patients',
   '/exams',
   '/conducteurs',

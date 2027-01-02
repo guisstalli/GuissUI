@@ -126,6 +126,7 @@ describe('AppSidebar', () => {
   test.each([
     ['ADMIN', '/administration'],
     ['DOCTEUR', '/tableau-de-bord'],
+    ['TECHNICIEN', '/ma-journee'],
   ])('%s : le logo mène à son accueil', (role, accueil) => {
     etat.role = role;
     avecDroits();

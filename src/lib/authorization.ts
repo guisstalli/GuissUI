@@ -120,6 +120,10 @@ const TABLEAU_DE_BORD: Accueil = {
   href: paths.dashboard.getHref(),
   retour: 'Retour au tableau de bord',
 };
+const MA_JOURNEE: Accueil = {
+  href: paths.maJournee.getHref(),
+  retour: 'Retour à ma journée',
+};
 const VUE_D_ENSEMBLE: Accueil = {
   href: paths.administration.dashboard.getHref(),
   retour: "Retour à la vue d'ensemble",
@@ -128,14 +132,32 @@ const VUE_D_ENSEMBLE: Accueil = {
 /**
  * Page sur laquelle chaque rôle arrive, et où le ramènent un refus, une page
  * introuvable ou le logo. Seule source : ne pas écrire cette adresse ailleurs.
- *
- * Le technicien et l'agent de saisie iront sur « Ma journée » quand cette page
- * existera ; d'ici là, ils restent sur le tableau de bord.
  */
 export function accueilDuRole(role: string | undefined): Accueil {
-  return role === ROLES.ADMIN || role === ROLES.SUPERUSER
-    ? VUE_D_ENSEMBLE
-    : TABLEAU_DE_BORD;
+  switch (role) {
+    case ROLES.ADMIN:
+    case ROLES.SUPERUSER:
+      return VUE_D_ENSEMBLE;
+    case ROLES.TECHNICIEN:
+    case ROLES.DATA_ENTRY:
+      return MA_JOURNEE;
+    default:
+      return TABLEAU_DE_BORD;
+  }
+}
+
+/**
+ * Le tableau de bord n'est plus l'écran de ce rôle : un ancien lien ou un
+ * favori doit mener à « Ma journée ».
+ */
+export function estAncienAccueil(
+  role: string | undefined,
+  pathname: string,
+): boolean {
+  return (
+    pathname === TABLEAU_DE_BORD.href &&
+    accueilDuRole(role).href === MA_JOURNEE.href
+  );
 }
 
 // =============================================================================
