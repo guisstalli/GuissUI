@@ -7,6 +7,7 @@ import { extractErrorMessage, extractErrorTitle } from '@/types/api';
 import { messageLimite, secondesAvantReprise } from '@/utils/limite-debit';
 
 import { DelaiDepasseError, avecDelai } from './delai';
+import { traiterRefusDAcces } from './refus-acces';
 import { ERREUR_SESSION_REFUSEE } from './session-erreurs';
 import { lireSession } from './session-navigateur';
 
@@ -141,6 +142,9 @@ async function jetonApresRefus(
     lecture.etat === 'presente' ? (lecture.session.accessToken ?? null) : null;
   return jeton !== jetonRefuse ? jeton : null;
 }
+
+/** Relue après chaque refus : voir `refus-acces.ts`. */
+export const ADRESSE_MES_CAPACITES = '/users/me/capabilities/';
 
 const CONNEXION_COUPEE =
   'Votre session est conservée et votre saisie reste à l’écran. Réessayez dans quelques instants.';
@@ -326,16 +330,17 @@ async function executer<T>(url: string, options: RequestOptions): Promise<T> {
     throw new Error('Unauthorized');
   }
 
-  // Handle 403 Forbidden (sauf `silentForbidden` : l'appelant affiche lui-même le message du serveur)
+  // Un refus peut venir de droits retirés entre-temps : on les relit. La
+  // relecture elle-même ne se relit pas.
+  if (
+    response.status === 403 &&
+    typeof window !== 'undefined' &&
+    url !== ADRESSE_MES_CAPACITES
+  ) {
+    void traiterRefusDAcces({ silencieux: silentForbidden });
+  }
+  // `silentForbidden` : l'appelant affiche lui-même le message du serveur.
   if (response.status === 403 && !silentForbidden) {
-    if (typeof window !== 'undefined') {
-      useNotifications.getState().addNotification({
-        type: 'error',
-        title: 'Accès refusé',
-        message:
-          "Vous n'avez pas les permissions nécessaires pour cette action.",
-      });
-    }
     throw new ApiError('Forbidden', 403);
   }
 

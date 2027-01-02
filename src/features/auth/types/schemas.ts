@@ -1,14 +1,20 @@
 import { z } from 'zod';
 
+const adresseEmail = z
+  .string()
+  .trim()
+  .min(1, 'Écrivez votre adresse e-mail.')
+  .email('Adresse incomplète. Exemple : nom@exemple.sn');
+
 export const LoginSchema = z.object({
-  email: z.string().email('Adresse e-mail invalide'),
-  password: z.string().min(1, 'Le mot de passe est requis'),
+  email: adresseEmail,
+  password: z.string().min(1, 'Écrivez votre mot de passe.'),
 });
 
 export type LoginInput = z.infer<typeof LoginSchema>;
 
 export const ForgotPasswordSchema = z.object({
-  email: z.string().email('Adresse e-mail invalide'),
+  email: adresseEmail,
 });
 
 export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
@@ -18,11 +24,14 @@ export const ResetPasswordSchema = z
     token: z.string().min(1, 'Token manquant'),
     password: z
       .string()
-      .min(8, 'Le mot de passe doit contenir au moins 8 caractères'),
-    confirmPassword: z.string().min(1, 'Veuillez confirmer le mot de passe'),
+      .min(1, 'Écrivez le nouveau mot de passe.')
+      .min(8, 'Trop court : il faut 8 caractères au moins.'),
+    confirmPassword: z
+      .string()
+      .min(1, 'Écrivez le mot de passe une seconde fois.'),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: 'Les mots de passe ne correspondent pas',
+    message: 'Les deux mots de passe sont différents.',
     path: ['confirmPassword'],
   });
 

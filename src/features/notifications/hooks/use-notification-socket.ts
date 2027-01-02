@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import { useNotifications as useToastStore } from '@/components/ui/notifications';
 import { DELAIS } from '@/config/delais';
 import { env } from '@/config/env';
+import { CLE_MES_CAPACITES } from '@/lib/capabilities';
 import { avecDelai } from '@/lib/delai';
 import {
   useReportProgressStore,
@@ -213,6 +214,13 @@ export function useNotificationSocket() {
             });
             queryClient.invalidateQueries({ queryKey: ['ai-reports', 'list'] });
           }
+          return;
+        }
+
+        // Message de contrôle, sans contenu : relire les droits suffit, la
+        // veille des droits prévient la personne s'ils ont changé.
+        if ((brut as { type?: string }).type === 'permissions_changed') {
+          queryClient.invalidateQueries({ queryKey: CLE_MES_CAPACITES });
           return;
         }
 

@@ -1,7 +1,7 @@
-import { FileQuestion } from 'lucide-react';
+import { Search } from 'lucide-react';
 
-import { Link } from '@/components/ui/link';
-import { paths } from '@/config/paths';
+import { LienAccueil } from '@/components/ui/can/lien-accueil';
+import { AuthShell } from '@/features/auth/components/auth-shell';
 
 /**
  * Page 404.
@@ -11,32 +11,24 @@ import { paths } from '@/config/paths';
  * rendre. C'est volontaire — répondre 404 à un anonyme révélerait quelles
  * routes existent.
  */
-const NotFoundPage = () => {
-  return (
-    <main className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
-      <div className="mb-5 flex size-14 items-center justify-center rounded-full bg-muted">
-        <FileQuestion
-          className="size-7 text-muted-foreground"
-          aria-hidden="true"
-        />
-      </div>
-      <p className="text-sm font-medium text-muted-foreground">Erreur 404</p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-        Cette page n&apos;existe pas
-      </h1>
-      <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Le lien est peut-être erroné, ou la page a été déplacée. Vérifiez
-        l&apos;adresse ou revenez à l&apos;accueil.
-      </p>
-      <Link
-        href={paths.dashboard.getHref()}
-        replace
-        className="hover:bg-primary/90 mt-6 inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors"
+const NotFoundPage = () => (
+  <AuthShell
+    icone={
+      <span
+        aria-hidden
+        className="mx-auto flex size-14 items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"
       >
-        Retour à l&apos;accueil
-      </Link>
-    </main>
-  );
-};
+        <Search className="size-[26px]" />
+      </span>
+    }
+    title="Cette page n'existe pas"
+    subtitle="Vérifiez l'adresse, ou revenez à l'accueil."
+  >
+    <LienAccueil
+      libelle="Retour à l'accueil"
+      className="h-11 w-full rounded-lg text-sm font-semibold"
+    />
+  </AuthShell>
+);
 
 export default NotFoundPage;

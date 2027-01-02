@@ -13,8 +13,11 @@ import {
   getRoleLabel,
   isAdminAreaPath,
   isPathBlockedForRole,
+  accueilDuRole,
+  droitManquant,
   SAISIE_BLOCKED_PREFIXES,
 } from '../authorization';
+import { libelleDuDroit } from '../libelles-droits';
 
 // =============================================================================
 // Helpers
@@ -58,6 +61,7 @@ describe('isAdminAreaPath', () => {
     '/parametres',
     '/signalements',
     '/notifications',
+    '/profil',
   ])('autorise la racine %s', (chemin) => {
     expect(isAdminAreaPath(chemin)).toBe(true);
   });
@@ -184,12 +188,66 @@ describe('SUPERUSER role permissions', () => {
 // =============================================================================
 
 describe('getRoleLabel', () => {
-  it('returns correct label for DATA_ENTRY', () => {
-    expect(getRoleLabel(ROLES.DATA_ENTRY)).toBe('Saisie de données');
+  it.each([
+    [ROLES.DOCTEUR, 'Médecin'],
+    [ROLES.STAFF, 'Accueil'],
+    [ROLES.TECHNICIEN, 'Technicien'],
+    [ROLES.DATA_ENTRY, 'Agent de saisie'],
+    [ROLES.ADMIN, 'Administrateur'],
+    [ROLES.SUPERUSER, 'Super-utilisateur'],
+  ])('%s se lit « %s »', (role, libelle) => {
+    expect(getRoleLabel(role)).toBe(libelle);
+  });
+});
+
+describe('accueilDuRole', () => {
+  it.each([
+    [ROLES.DOCTEUR, '/tableau-de-bord'],
+    [ROLES.STAFF, '/tableau-de-bord'],
+    // « Ma journée » n'existe pas encore.
+    [ROLES.TECHNICIEN, '/tableau-de-bord'],
+    [ROLES.DATA_ENTRY, '/tableau-de-bord'],
+    [ROLES.ADMIN, '/administration'],
+    [ROLES.SUPERUSER, '/administration'],
+  ])('%s arrive sur %s', (role, chemin) => {
+    expect(accueilDuRole(role).href).toBe(chemin);
   });
 
-  it('returns correct label for SUPERUSER', () => {
-    expect(getRoleLabel(ROLES.SUPERUSER)).toBe('Superutilisateur');
+  it('ne renvoie jamais une personne vers une page fermée à son rôle', () => {
+    for (const role of Object.values(ROLES)) {
+      const { href } = accueilDuRole(role);
+      expect(isPathBlockedForRole(role, href)).toBe(false);
+      if (role === ROLES.ADMIN) expect(isAdminAreaPath(href)).toBe(true);
+    }
+  });
+});
+
+describe('droitManquant', () => {
+  it.each([
+    ['/gestion/rendez-vous', 'Voir les rendez-vous'],
+    ['/gestion/evenements/12/inscriptions', 'Gérer les événements'],
+    ['/facturation', 'Voir la facturation'],
+    ['/configuration/prestations', 'Voir la facturation'],
+    ['/assistant-ia/4', "Poser des questions à l'assistant"],
+    ['/rapports-ia', 'Lire les rapports IA'],
+  ])('%s : « %s » manque à l’agent de saisie', (chemin, libelle) => {
+    expect(libelleDuDroit(droitManquant(ROLES.DATA_ENTRY, chemin))).toBe(
+      libelle,
+    );
+  });
+
+  it('ne manque à personne d’autre', () => {
+    expect(droitManquant(ROLES.STAFF, '/facturation')).toBeUndefined();
+  });
+});
+
+describe('TECHNICIEN : rendez-vous en lecture', () => {
+  const technicien = makeUser(ROLES.TECHNICIEN);
+
+  it('les voit, sans les gérer ni ouvrir les événements', () => {
+    expect(hasPermission(technicien, 'appointments:view')).toBe(true);
+    expect(hasPermission(technicien, 'appointments:edit')).toBe(false);
+    expect(hasPermission(technicien, 'events:view')).toBe(false);
   });
 });
 

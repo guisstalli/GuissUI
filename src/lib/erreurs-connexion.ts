@@ -25,5 +25,5 @@ export function messageErreurConnexion(code: string): string {
   if (code.startsWith('OAuth') || code === 'Callback') {
     return "La connexion n'a pas abouti. Réessayez.";
   }
-  return 'Identifiants incorrects. Veuillez réessayer.';
+  return 'Adresse ou mot de passe incorrect. Vérifiez les deux, puis réessayez. Mot de passe perdu ? Cliquez sur « Mot de passe oublié ? ».';
 }

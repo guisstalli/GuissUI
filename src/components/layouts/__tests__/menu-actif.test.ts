@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { allNavUrls, resolveActiveUrl } from '../sidebar';
+import { allNavUrls, resolveActiveUrl } from '../menu';
 
 /**
  * Une seule entrée de navigation doit s'allumer à la fois.

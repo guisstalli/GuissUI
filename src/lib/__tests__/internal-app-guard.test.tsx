@@ -57,11 +57,11 @@ describe('InternalAppGuard — agent de saisie', () => {
   }
 
   it.each([
-    '/facturation',
-    '/gestion/rendez-vous',
-    '/gestion/evenements',
-    '/assistant-ia',
-  ])('refuse %s à DATA_ENTRY et le renvoie vers /unauthorized', (chemin) => {
+    ['/facturation', 'billing.view'],
+    ['/gestion/rendez-vous', 'appointments.read'],
+    ['/gestion/evenements', 'events.gestion'],
+    ['/assistant-ia', 'ai.chat.access'],
+  ])('refuse %s à DATA_ENTRY et nomme le droit %s', (chemin, droit) => {
     mockReplace.mockClear();
     mockPathname.mockReturnValue(chemin);
     connecte('DATA_ENTRY');
@@ -73,7 +73,49 @@ describe('InternalAppGuard — agent de saisie', () => {
     );
 
     expect(screen.queryByText('Contenu fermé')).not.toBeInTheDocument();
+    expect(mockReplace).toHaveBeenCalledWith(`/unauthorized?droit=${droit}`);
+  });
+
+  it('renvoie un compte sans rôle interne vers la page de refus', () => {
+    mockReplace.mockClear();
+    mockPathname.mockReturnValue('/patients');
+    connecte('AUTRE');
+
+    render(
+      <InternalAppGuard>
+        <p>Contenu fermé</p>
+      </InternalAppGuard>,
+    );
+
     expect(mockReplace).toHaveBeenCalledWith('/unauthorized');
+  });
+
+  it("renvoie l'ADMIN hors de son espace vers sa vue d'ensemble", () => {
+    mockReplace.mockClear();
+    mockPathname.mockReturnValue('/patients');
+    connecte('ADMIN');
+
+    render(
+      <InternalAppGuard>
+        <p>Contenu fermé</p>
+      </InternalAppGuard>,
+    );
+
+    expect(screen.queryByText('Contenu fermé')).not.toBeInTheDocument();
+    expect(mockReplace).toHaveBeenCalledWith('/administration');
+  });
+
+  it("laisse l'ADMIN ouvrir son profil", () => {
+    mockPathname.mockReturnValue('/profil');
+    connecte('ADMIN');
+
+    render(
+      <InternalAppGuard>
+        <p>Mon profil</p>
+      </InternalAppGuard>,
+    );
+
+    expect(screen.getByText('Mon profil')).toBeVisible();
   });
 
   it('laisse DATA_ENTRY sur les patients et sur ses examens', () => {

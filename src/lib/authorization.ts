@@ -1,3 +1,5 @@
+import { paths } from '@/config/paths';
+
 import { AuthUser } from './auth';
 
 // =============================================================================
@@ -38,6 +40,8 @@ export const ADMIN_AREA_PREFIXES = [
   // Chacun lit ses propres notifications. La liste « À appeler » et les envois
   // y demandent en plus la capacité notifications.appels.
   '/notifications',
+  // Chacun gère son propre compte ; c'est aussi là qu'on se déconnecte.
+  '/profil',
 ] as const;
 
 /**
@@ -53,31 +57,48 @@ export function isAdminAreaPath(pathname: string): boolean {
 }
 
 /**
- * Préfixes fermés à l'agent de saisie (DATA_ENTRY).
+ * Préfixes fermés à l'agent de saisie (DATA_ENTRY), avec le droit qui lui
+ * manque pour que la page de refus puisse le nommer.
  *
  * P27 (15/12) : ni rendez-vous ni facturation. P27 ter, décision 36 (16/12) :
- * ni événements ni assistant IA. Le menu les masque déjà par permission ; cette
- * liste ferme AUSSI l'adresse tapée à la main, comme le serveur refuse l'appel.
- * Le middleware et InternalAppGuard lisent la même fonction : ils ne doivent
- * pas diverger.
+ * ni événements ni assistant IA. Le menu les masque déjà ; cette liste ferme
+ * AUSSI l'adresse tapée à la main, comme le serveur refuse l'appel. Le
+ * middleware et InternalAppGuard lisent la même fonction : ils ne doivent pas
+ * diverger.
  */
-export const SAISIE_BLOCKED_PREFIXES = [
-  '/gestion',
-  '/facturation',
-  '/configuration/prestations',
-  '/assistant-ia',
-  '/rapports-ia',
-] as const;
+const SAISIE_BLOCKED: Record<string, string> = {
+  '/gestion/rendez-vous': 'appointments.read',
+  '/gestion/evenements': 'events.gestion',
+  '/gestion': 'events.gestion',
+  '/facturation': 'billing.view',
+  '/configuration/prestations': 'billing.view',
+  '/assistant-ia': 'ai.chat.access',
+  '/rapports-ia': 'ai.reports.view',
+};
 
-/** Ce chemin est-il fermé à ce rôle ? (frontière de segment, comme `isAdminAreaPath`) */
+export const SAISIE_BLOCKED_PREFIXES = Object.keys(SAISIE_BLOCKED);
+
+/**
+ * Le droit qui manque à ce rôle pour ouvrir ce chemin, ou `undefined` si rien
+ * ne le ferme (frontière de segment, comme `isAdminAreaPath`).
+ */
+export function droitManquant(
+  role: string | undefined,
+  pathname: string,
+): string | undefined {
+  if (role !== ROLES.DATA_ENTRY) return undefined;
+  const prefixe = SAISIE_BLOCKED_PREFIXES.find(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+  return prefixe && SAISIE_BLOCKED[prefixe];
+}
+
+/** Ce chemin est-il fermé à ce rôle ? */
 export function isPathBlockedForRole(
   role: string | undefined,
   pathname: string,
 ): boolean {
-  if (role !== ROLES.DATA_ENTRY) return false;
-  return SAISIE_BLOCKED_PREFIXES.some(
-    (prefixe) => pathname === prefixe || pathname.startsWith(`${prefixe}/`),
-  );
+  return droitManquant(role, pathname) !== undefined;
 }
 
 /** Rôles autorisés pour l'application interne (tout sauf ADMIN) */
@@ -88,6 +109,34 @@ export const INTERNAL_APP_ROLES: Role[] = [
   ROLES.DATA_ENTRY,
   ROLES.SUPERUSER,
 ];
+
+// =============================================================================
+// ACCUEIL DU RÔLE
+// =============================================================================
+
+export type Accueil = { href: string; retour: string };
+
+const TABLEAU_DE_BORD: Accueil = {
+  href: paths.dashboard.getHref(),
+  retour: 'Retour au tableau de bord',
+};
+const VUE_D_ENSEMBLE: Accueil = {
+  href: paths.administration.dashboard.getHref(),
+  retour: "Retour à la vue d'ensemble",
+};
+
+/**
+ * Page sur laquelle chaque rôle arrive, et où le ramènent un refus, une page
+ * introuvable ou le logo. Seule source : ne pas écrire cette adresse ailleurs.
+ *
+ * Le technicien et l'agent de saisie iront sur « Ma journée » quand cette page
+ * existera ; d'ici là, ils restent sur le tableau de bord.
+ */
+export function accueilDuRole(role: string | undefined): Accueil {
+  return role === ROLES.ADMIN || role === ROLES.SUPERUSER
+    ? VUE_D_ENSEMBLE
+    : TABLEAU_DE_BORD;
+}
 
 // =============================================================================
 // PERMISSIONS
@@ -140,6 +189,12 @@ export const PERMISSIONS = {
   'appointments:create': 'Créer un rendez-vous',
   'appointments:edit': 'Modifier un rendez-vous',
   'appointments:cancel': 'Annuler un rendez-vous',
+
+  // Événements (miroir de la garde de rôle `events.gestion`)
+  'events:view': 'Voir les événements',
+
+  // Qualité des données (miroir de la garde de rôle `access.dossier`)
+  'quality:view': 'Voir la qualité des données',
 
   // Planning
   'planning:view': 'Voir le planning',
@@ -212,6 +267,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'admin:users',
     'admin:agent-channels',
     'appointments:view',
+    'quality:view',
     'settings:view',
     'settings:manage',
     'sites:view',
@@ -252,6 +308,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'appointments:create',
     'appointments:edit',
     'appointments:cancel',
+    'events:view',
+    'quality:view',
     'planning:view',
     'analytics:view',
     'reports:view',
@@ -306,6 +364,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'appointments:create',
     'appointments:edit',
     'appointments:cancel',
+    'events:view',
     'planning:view',
     'patient-records:view',
     'drivers:view',
@@ -348,6 +407,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'appointments:create',
     'appointments:edit',
     'appointments:cancel',
+    'events:view',
+    'quality:view',
     'planning:view',
     'analytics:view',
     'reports:view',
@@ -384,6 +445,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'attachments:upload',
     'attachments:delete',
     'patient-records:view',
+    'quality:view',
     'drivers:create',
     'drivers:edit',
     'drivers:delete',
@@ -402,6 +464,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'exams:technical:edit',
     'exams:clinical:view',
     'consultations:view',
+    // Lecture seule : `appointments.read` contient le technicien, pas `appointments.gestion`.
+    'appointments:view',
     'patient-records:view',
     'drivers:view',
   ],
@@ -496,15 +560,25 @@ export const isDataEntry = (user: AuthUser | null | undefined): boolean =>
 export const getRoleLabel = (role: Role): string => {
   const labels: Record<Role, string> = {
     ADMIN: 'Administrateur',
-    STAFF: 'Staff',
+    STAFF: 'Accueil',
     DOCTEUR: 'Médecin',
     TECHNICIEN: 'Technicien',
-    DATA_ENTRY: 'Saisie de données',
-    SUPERUSER: 'Superutilisateur',
+    DATA_ENTRY: 'Agent de saisie',
+    SUPERUSER: 'Super-utilisateur',
   };
   return labels[role] || role;
 };
 
 export const getPermissionLabel = (permission: Permission): string => {
   return PERMISSIONS[permission] || permission;
+};
+
+/** À qui s'adresser pour obtenir un droit de plus. */
+export const phraseDemandeDeDroit = (role: string | undefined): string => {
+  if (role === ROLES.SUPERUSER) {
+    return 'Vos droits ne se changent que par un autre super-utilisateur.';
+  }
+  return role === ROLES.ADMIN
+    ? 'Pour un droit de plus, adressez-vous au super-utilisateur.'
+    : 'Pour un droit de plus, adressez-vous à votre administrateur.';
 };

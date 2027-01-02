@@ -93,6 +93,10 @@ export function effacerBrouillon(identite: IdentiteBrouillon): void {
   stockage()?.removeItem(cleBrouillon(identite));
 }
 
+/** Un examen non enregistré attend-il encore dans cet onglet ? */
+export const resteUnBrouillon = (): boolean =>
+  brouillonsActifs() && clesBrouillons().some((cle) => lireCle(cle) !== null);
+
 /** Déconnexion volontaire : rien ne reste sur le poste. */
 export function effacerTousLesBrouillons(): void {
   clesBrouillons().forEach((cle) => stockage()?.removeItem(cle));

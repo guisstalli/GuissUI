@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
 import { Button } from '@/components/ui/button';
 import { Can } from '@/components/ui/can';
@@ -70,7 +71,9 @@ export default function AssistantIaLayout({
   // l'URL saisie directement affichait quand même la coquille du chat, les
   // appels API échouant ensuite en 403.
   return (
-    <Can
+    <PageGardee
+      titre="Assistant IA"
+      droit={CAPABILITY.AI_CHAT_ACCESS}
       permission="ai-reports:generate"
       capability={CAPABILITY.AI_CHAT_ACCESS}
     >
@@ -130,6 +133,6 @@ export default function AssistantIaLayout({
           <DocumentPanel />
         </div>
       </Shell>
-    </Can>
+    </PageGardee>
   );
 }
