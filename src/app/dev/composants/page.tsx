@@ -1,10 +1,13 @@
 'use client';
 
+import { CalendarOff, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 
 import { AppShell as Shell } from '@/app/_shell';
 import { Badge } from '@/components/ui/badge/badge';
-import { Button } from '@/components/ui/button/button';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -12,12 +15,28 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card/card';
+import { CarteGraphique } from '@/components/ui/carte-graphique/carte-graphique';
+import { COULEUR_SERIE } from '@/components/ui/carte-graphique/series';
+import { Checkbox } from '@/components/ui/checkbox/checkbox';
+import { Chiffre } from '@/components/ui/chiffre/chiffre';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
 import { Input } from '@/components/ui/input';
+import { LibelleSection } from '@/components/ui/libelle-section/libelle-section';
+import { LienExplorer } from '@/components/ui/lien-explorer/lien-explorer';
+import { LigneLien, ListeLignes } from '@/components/ui/ligne-lien/ligne-lien';
 import { useNotifications } from '@/components/ui/notifications/notifications-store';
+import { OngletsLiens } from '@/components/ui/onglets-liens/onglets-liens';
+import { PastillePassage } from '@/components/ui/pastille-passage/pastille-passage';
+import { PhraseLecture } from '@/components/ui/phrase-lecture/phrase-lecture';
+import {
+  PuceFiltre,
+  PuceRetirable,
+} from '@/components/ui/puce-filtre/puce-filtre';
 import {
   SavedButton,
   useSavedStatus,
 } from '@/components/ui/saved-button/saved-button';
+import { Segments } from '@/components/ui/segments/segments';
 import {
   Select,
   SelectContent,
@@ -48,6 +67,12 @@ const PALETTE = [
   { nom: 'Information', classe: 'bg-info' },
 ];
 
+const TYPES_EXAMEN = [
+  { cle: 'adulte', libelle: 'Adultes', total: 24 },
+  { cle: 'enfant', libelle: 'Enfants', total: 15 },
+  { cle: 'conducteur', libelle: 'Conducteurs', total: 11 },
+] as const;
+
 const ETAPES = ['Identité', 'Acuité', 'Conclusion'];
 
 function Section({
@@ -62,6 +87,82 @@ function Section({
       <h2 className="text-xl font-semibold">{titre}</h2>
       {children}
     </section>
+  );
+}
+
+function SegmentsDemo() {
+  const [etat, setEtat] = useState<'tous' | 'cours' | 'fini'>('tous');
+  const [reponse, setReponse] = useState<'oui' | 'non' | null>(null);
+  const [site, setSite] = useState(true);
+
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <Segments
+        libelle="Filtrer par état"
+        options={[
+          { valeur: 'tous', libelle: 'Tous', compte: 12 },
+          { valeur: 'cours', libelle: 'En cours', compte: 5 },
+          { valeur: 'fini', libelle: 'Terminés', compte: 7 },
+        ]}
+        valeur={etat}
+        onChange={setEtat}
+      />
+      <Segments
+        libelle="Sous cycloplégie ?"
+        usage="reponse"
+        options={[
+          { valeur: 'oui', libelle: 'Oui' },
+          { valeur: 'non', libelle: 'Non' },
+        ]}
+        valeur={reponse}
+        onChange={setReponse}
+      />
+      <PuceFiltre actif={site} onClick={() => setSite((v) => !v)}>
+        Site du jour
+      </PuceFiltre>
+      <PuceRetirable
+        libelleRetrait="Retirer le filtre Thiès"
+        onRetirer={() => undefined}
+      >
+        Thiès
+      </PuceRetirable>
+    </div>
+  );
+}
+
+function GraphiqueDemo() {
+  return (
+    <CarteGraphique
+      titre="Examens par type"
+      sousTitre="Données inventées"
+      effectif={{ valeur: 50, unite: 'examens' }}
+      lien={<LienExplorer href="/exams">Voir les examens</LienExplorer>}
+      legende={TYPES_EXAMEN.map(({ cle, libelle }) => ({
+        libelle,
+        couleur: COULEUR_SERIE[cle],
+      }))}
+      lecture="Près de la moitié des examens concernent des adultes."
+      tableau={{
+        colonnes: ['Type', 'Examens'],
+        lignes: TYPES_EXAMEN.map(({ libelle, total }) => [libelle, total]),
+      }}
+    >
+      <div className="h-48">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={TYPES_EXAMEN.map(({ cle, libelle, total }) => ({
+              libelle,
+              total,
+              fill: COULEUR_SERIE[cle],
+            }))}
+          >
+            <XAxis dataKey="libelle" fontSize={12} tickLine={false} />
+            <YAxis fontSize={11} width={28} tickLine={false} axisLine={false} />
+            <Bar dataKey="total" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </CarteGraphique>
   );
 }
 
@@ -146,7 +247,12 @@ export default function ComposantsPage() {
   const addNotification = useNotifications((s) => s.addNotification);
 
   return (
-    <Shell title="Contrôle des composants">
+    <Shell
+      title="Contrôle des composants"
+      fil={[{ libelle: 'Tableau de bord', href: '/tableau-de-bord' }]}
+      info="Information à droite du titre"
+      soleil
+    >
       <div className="mx-auto max-w-4xl space-y-8">
         <header className="space-y-1">
           <h1 className="sr-only">Contrôle des composants</h1>
@@ -204,6 +310,10 @@ export default function ComposantsPage() {
               </Select>
             </div>
           </div>
+          <div className="flex items-center gap-2 text-sm">
+            <Checkbox id="dev-case" />
+            <label htmlFor="dev-case">Site inconnu</label>
+          </div>
         </Section>
 
         <Section titre="Cartes">
@@ -230,6 +340,16 @@ export default function ComposantsPage() {
             <Badge variant="destructive">Destructif</Badge>
             <Badge variant="outline">Contour</Badge>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="neutre">Par défaut</Badge>
+            <Badge variant="info">Information</Badge>
+            <Badge variant="succes">Complet</Badge>
+            <Badge variant="alerte">Incomplet</Badge>
+            <Badge variant="danger">Danger</Badge>
+            <Badge variant="adulte">Adulte</Badge>
+            <Badge variant="enfant">Enfant</Badge>
+            <Badge variant="conducteur">Conducteur</Badge>
+          </div>
         </Section>
 
         <Section titre="Onglets">
@@ -249,6 +369,97 @@ export default function ComposantsPage() {
               Contenu de l’historique.
             </TabsContent>
           </Tabs>
+        </Section>
+
+        <Section titre="Onglets soulignés">
+          <Tabs defaultValue="acuite">
+            <TabsList variant="ligne">
+              <TabsTrigger value="acuite">Acuité visuelle</TabsTrigger>
+              <TabsTrigger value="refraction">Réfraction</TabsTrigger>
+            </TabsList>
+            <TabsContent value="acuite" className="pt-3">
+              Onglets d’une même page.
+            </TabsContent>
+            <TabsContent value="refraction" className="pt-3">
+              Second panneau.
+            </TabsContent>
+          </Tabs>
+          <OngletsLiens
+            libelle="Onglets qui changent d’adresse"
+            liens={[
+              { href: '#etape-1', libelle: 'Étape faite', fait: true },
+              { href: '#etape-2', libelle: 'Étape en cours', actif: true },
+            ]}
+          />
+        </Section>
+
+        <Section titre="Segments et puces de filtre">
+          <SegmentsDemo />
+        </Section>
+
+        <Section titre="Chiffres">
+          <LibelleSection>Petit titre de groupe</LibelleSection>
+          <div className="grid gap-4 sm:grid-cols-4">
+            <Chiffre
+              valeur={11}
+              unite="sur 20"
+              libelle="présents"
+              sousTexte="Aujourd’hui, tous les sites"
+            />
+            <Chiffre
+              valeur={4}
+              libelle="à relire"
+              ton="surveiller"
+              href="/a-relire"
+            />
+            <Chiffre valeur={2} libelle="à orienter" ton="anormal" />
+            <Chiffre valeur={undefined} libelle="non chargé" />
+          </div>
+        </Section>
+
+        <Section titre="Lignes cliquables">
+          <ListeLignes aria-label="Exemple de liste">
+            {(
+              [
+                ['P-001', 'courant', 'En cours', 'alerte'],
+                ['P-002', 'attente', 'En attente', 'neutre'],
+                ['P-003', 'fini', 'Terminé', 'succes'],
+              ] as const
+            ).map(([numero, etat, libelle, badge]) => (
+              <li key={numero}>
+                <LigneLien
+                  href="/exams"
+                  chevron
+                  className="grid-cols-[76px_minmax(0,1fr)_auto]"
+                >
+                  <PastillePassage numero={numero} etat={etat} />
+                  <span className="truncate font-semibold">Patient fictif</span>
+                  <Badge variant={badge}>{libelle}</Badge>
+                </LigneLien>
+              </li>
+            ))}
+          </ListeLignes>
+        </Section>
+
+        <Section titre="Messages dans la page">
+          <Bandeau icone={TriangleAlert}>Trois valeurs à relire.</Bandeau>
+          <Bandeau ton="anormal">
+            Chargement des chiffres impossible. Les chiffres ne sont pas des
+            zéros : ils sont indisponibles.
+          </Bandeau>
+          <PhraseLecture>
+            Une phrase de lecture dit ce que montrent les chiffres au-dessus.
+          </PhraseLecture>
+          <EtatVide
+            icone={CalendarOff}
+            action={<Button variant="outline">Voir tous les événements</Button>}
+          >
+            Aucun événement dans cet état.
+          </EtatVide>
+        </Section>
+
+        <Section titre="Graphique">
+          <GraphiqueDemo />
         </Section>
 
         <Section titre="Notifications">
