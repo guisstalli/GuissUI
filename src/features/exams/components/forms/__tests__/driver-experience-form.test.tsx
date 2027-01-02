@@ -13,7 +13,11 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const upsert = vi.fn();
 
 vi.mock('@/features/exams/api/adult/driver-experience', () => ({
-  useDriverExperience: () => ({ data: undefined, isLoading: false }),
+  useDriverExperience: () => ({
+    data: undefined,
+    isLoading: false,
+    refetch: async () => ({ data: undefined, isError: false }),
+  }),
   useUpsertDriverExperience: () => ({ mutateAsync: upsert, isPending: false }),
 }));
 

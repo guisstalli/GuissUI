@@ -83,7 +83,7 @@ const continuer = () =>
     screen.getByRole('button', { name: 'Enregistrer et continuer' }),
   );
 
-test('aller-retour : rouvrir puis enregistrer renvoie les mêmes valeurs', async () => {
+test('rouvrir puis enregistrer sans rien changer n’écrit rien', async () => {
   const fiche = {
     date_visite: '2026-12-20',
     etat_conducteur: 'INACTIF',
@@ -103,7 +103,75 @@ test('aller-retour : rouvrir puis enregistrer renvoie les mêmes valeurs', async
   await screen.findByDisplayValue('Retraite');
   await continuer();
   await waitFor(() => expect(suite.onContinuer).toHaveBeenCalled());
-  expect(envois).toEqual([fiche]);
+  expect(envois).toEqual([]);
+});
+
+const FICHE = {
+  id: 1,
+  visit_number: 3,
+  date_visite: '2026-12-20',
+  etat_conducteur: 'ACTIF',
+  deces_cause: null,
+  inactif_cause: null,
+  km_parcourus: '50 000',
+};
+const ouvrirFiche = async () => {
+  const { queryClient, wrapper } = creerEnveloppe();
+  suite.onContinuer.mockClear();
+  render(<DriverExperienceForm examId={10} suite={suite} />, { wrapper });
+  const km = await screen.findByLabelText('Km parcourus');
+  await waitFor(() => expect(km).toHaveValue('50 000'));
+  await userEvent.clear(km);
+  await userEvent.type(km, '60 000');
+  return { km, queryClient };
+};
+
+test('seul le champ changé part : la date modifiée par un collègue reste la sienne', async () => {
+  const envois = installer(FICHE);
+  await ouvrirFiche();
+  server.use(
+    http.get('*/conducteurs/exams/10/driver-experience/', () =>
+      HttpResponse.json({ ...FICHE, date_visite: '2027-01-02' }),
+    ),
+  );
+  await continuer();
+  await waitFor(() => expect(suite.onContinuer).toHaveBeenCalled());
+  expect(envois).toEqual([{ km_parcourus: '60 000' }]);
+});
+
+test('le même champ changé par un collègue : rien ne part avant d’avoir vu sa valeur', async () => {
+  const envois = installer(FICHE);
+  const { km } = await ouvrirFiche();
+  server.use(
+    http.get('*/conducteurs/exams/10/driver-experience/', () =>
+      HttpResponse.json({ ...FICHE, km_parcourus: '70 000' }),
+    ),
+  );
+  await continuer();
+  expect(
+    await screen.findByText(/Km parcourus : « 70 000 » enregistré ailleurs/),
+  ).toBeVisible();
+  expect(envois).toEqual([]);
+  expect(km).toHaveValue('60 000');
+
+  await continuer();
+  await waitFor(() => expect(envois).toEqual([{ km_parcourus: '60 000' }]));
+});
+
+test('un conflit découvert par un simple rechargement se voit aussi', async () => {
+  installer(FICHE);
+  const { queryClient } = await ouvrirFiche();
+  server.use(
+    http.get('*/conducteurs/exams/10/driver-experience/', () =>
+      HttpResponse.json({ ...FICHE, km_parcourus: '70 000' }),
+    ),
+  );
+  await act(async () => {
+    await queryClient.refetchQueries({ queryKey: ['driver-experience', 10] });
+  });
+  expect(
+    await screen.findByText(/Km parcourus : « 70 000 » enregistré ailleurs/),
+  ).toBeVisible();
 });
 
 test('fiche vierge : date de l’examen proposée, aucun état affirmé', async () => {

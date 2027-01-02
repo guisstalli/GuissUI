@@ -81,6 +81,25 @@ function toFormValues(data: DriverExperience): DriverExperienceFormValues {
   };
 }
 
+const LIBELLES: Record<keyof DriverExperienceFormValues, string> = {
+  km_parcourus: 'Km parcourus',
+  date_visite: 'Date de visite',
+  etat_conducteur: 'État du conducteur',
+  deces_cause: 'Cause du décès',
+  inactif_cause: "Cause d'inactivité",
+};
+
+/** La valeur d'un collègue, telle que l'écran l'aurait montrée. */
+function direValeur(champ: string, valeur: unknown): string {
+  if (!valeur) return 'vidé ailleurs';
+  const texte =
+    champ === 'date_visite'
+      ? dayjs(String(valeur)).format('DD/MM/YYYY')
+      : (ETAT_CONDUCTEUR_OPTIONS.find(({ value }) => value === valeur)?.label ??
+        String(valeur));
+  return `« ${texte} » enregistré ailleurs`;
+}
+
 // =============================================================================
 // COMPONENT
 // =============================================================================
@@ -124,6 +143,8 @@ export function DriverExperienceForm({
   const { mutateAsync: upsert, isPending } = useUpsertDriverExperience();
   const [retour, setRetour] = useState<RetourSaisie | null>(null);
   const [accidentsOuverts, setAccidentsOuverts] = useState(false);
+  /** Champs changés ici ET par quelqu'un d'autre depuis l'ouverture. */
+  const [conflits, setConflits] = useState<string[]>([]);
 
   // Proposée, pas encore enregistrée : elle ne compte pas comme une saisie.
   const vierge = toFormValues({
@@ -147,7 +168,7 @@ export function DriverExperienceForm({
   useEffect(() => {
     if (!existing) return;
     const serveur = toFormValues(existing);
-    const { aMettreAJour } = fusionnerBloc(
+    const { aMettreAJour, enConflit } = fusionnerBloc(
       baseRef.current,
       form.getValues(),
       serveur,
@@ -159,6 +180,14 @@ export function DriverExperienceForm({
       ),
     );
     baseRef.current = serveur;
+    if (enConflit.length > 0) {
+      setConflits(
+        enConflit.map(
+          (champ) =>
+            `${LIBELLES[champ as keyof typeof LIBELLES]} : ${direValeur(champ, (serveur as Valeurs)[champ])}`,
+        ),
+      );
+    }
   }, [existing, form, setValue]);
 
   useEffect(
@@ -181,19 +210,45 @@ export function DriverExperienceForm({
         return;
       }
       try {
-        await upsert({
-          examId,
-          // L'API refuse un état `null` : sans réponse, on ne l'envoie pas.
-          data: {
-            ...values,
-            etat_conducteur: values.etat_conducteur ?? undefined,
-          },
-        });
+        // L'API n'a pas de version pour cette fiche : on la relit avant
+        // d'écrire, et seuls les champs changés ici partent.
+        const avant = baseRef.current;
+        const relue = await refetch();
+        if (relue.isError) throw relue.error;
+        const fiche = relue.data ?? null;
+        const serveur = fiche && toFormValues(fiche);
+        if (
+          serveur &&
+          fusionnerBloc(avant, values, serveur).enConflit.length > 0
+        ) {
+          setRetour({
+            ton: 'erreur',
+            texte:
+              "Modifiée ailleurs entre-temps : rien n'a été enregistré. Vérifiez, puis enregistrez de nouveau.",
+          });
+          return;
+        }
+        const changes = new Set(
+          serveur
+            ? champsModifies(avant, values).filter((champ) =>
+                champsModifies(serveur, values).includes(champ),
+              )
+            : Object.keys(values),
+        );
+        // L'API refuse un état `null` : sans réponse, on ne l'envoie pas.
+        if (!values.etat_conducteur) changes.delete('etat_conducteur');
+        if (changes.size > 0) {
+          const data = Object.fromEntries(
+            Object.entries(values).filter(([champ]) => changes.has(champ)),
+          );
+          await upsert({ examId, data });
+          baseRef.current = { ...baseRef.current, ...data };
+        }
       } catch {
         setRetour({ ton: 'erreur', texte: "Rien n'a été enregistré." });
         return;
       }
-      baseRef.current = { ...values };
+      setConflits([]);
       const bilan: RetourSaisie = { ton: 'succes', texte: 'Enregistré' };
       setRetour(bilan);
       suite.onContinuer(bilan);
@@ -234,6 +289,12 @@ export function DriverExperienceForm({
     <FormProvider {...form}>
       <div className="space-y-4 p-4 sm:p-6">
         {permis}
+
+        {conflits.length > 0 && (
+          <Bandeau>
+            {conflits.join(' · ')}. Votre saisie remplacera cette valeur.
+          </Bandeau>
+        )}
 
         <fieldset disabled={lectureSeule} className="min-w-0 space-y-3">
           <LibelleSection>Habitudes de conduite</LibelleSection>
