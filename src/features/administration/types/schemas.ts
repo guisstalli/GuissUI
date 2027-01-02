@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { Role } from '@/lib/authorization';
 
 // =============================================================================
 // TABLEAU DE BORD ADMINISTRATEUR — GET /analytics/admin-dashboard/?days=
@@ -205,14 +205,14 @@ export type PermissionGroup = {
 };
 
 // =============================================================================
-// FORMULAIRE DE GROUPE (react-hook-form + zod)
+// COMPTES — GET /users/
 // =============================================================================
 
-export const PermissionGroupFormSchema = z.object({
-  name: z.string().min(1, 'Le nom est requis').max(150, 'Nom trop long'),
-  description: z.string().max(500, 'Description trop longue').optional(),
-});
-
-export type PermissionGroupFormValues = z.infer<
-  typeof PermissionGroupFormSchema
->;
+/** Ce que les droits et les journaux lisent d'un compte. */
+export type Compte = {
+  id: number;
+  email: string;
+  role: Role;
+  is_active: boolean;
+  user_profile: { first_name: string; last_name: string } | null;
+};

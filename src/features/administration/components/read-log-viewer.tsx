@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table/table';
 
+import { useComptes } from '../api/get-comptes';
 import {
   READ_OBJECT_LABELS,
   READ_OBJECT_TYPES,
@@ -26,7 +27,6 @@ import {
   useReadLog,
   type ReadLogEntry,
 } from '../api/get-read-log';
-import { useUserOptions } from '../api/get-users';
 
 const ITEMS_PER_PAGE = 25;
 
@@ -60,7 +60,7 @@ export function ReadLogViewer() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  const { data: utilisateurs } = useUserOptions();
+  const { data: utilisateurs } = useComptes();
 
   // Le serveur n'accepte l'identifiant d'objet qu'avec un type : on ne
   // l'envoie pas seul, plutôt que de laisser croire qu'il filtre.
