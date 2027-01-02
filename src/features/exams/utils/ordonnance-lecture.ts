@@ -25,6 +25,11 @@ export const ecrireCorrection = (
   return morceaux.length > 0 ? morceaux.join(' · ') : null;
 };
 
+/** Ancien `NA` : l'API n'y écrit aucun œil, l'écran n'en invente pas. */
+const sansOeil = (
+  ligne: NonNullable<PrescriptionData['medicaments']>[number] | undefined,
+): boolean => (ligne?.oeil ?? ligne?.oeil_concerne) === 'NA';
+
 /** Le contenu d'une ordonnance enregistrée, une phrase par ligne. */
 export function lignesOrdonnance(ordonnance: OrdonnanceListItem): string[] {
   const donnees = (ordonnance.prescription_data ?? {}) as PrescriptionData;
@@ -37,11 +42,11 @@ export function lignesOrdonnance(ordonnance: OrdonnanceListItem): string[] {
   const rdv = donnees.prochain_rdv || ordonnance.prochain_rdv;
   return [
     ...(correction ? [`Correction optique : ${correction}`] : []),
-    ...normalizeMedicaments(donnees.medicaments).map((m) =>
+    ...normalizeMedicaments(donnees.medicaments).map((m, i) =>
       [
         `${[m.nom_prescrit, m.dosage].filter(Boolean).join(' ')} : ${m.posologie}`,
         m.duree_jours && `${m.duree_jours} jours`,
-        m.oeil !== 'NA' && OEIL_LABELS[m.oeil],
+        !sansOeil(donnees.medicaments?.[i]) && OEIL_LABELS[m.oeil],
         m.quantite,
         m.instructions,
       ]

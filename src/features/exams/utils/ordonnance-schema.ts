@@ -12,23 +12,21 @@ export const MODE_TO_TYPE: Record<OrdonnanceMode, TypeOrdonnance> = {
 // TYPE ET HELPERS — ŒIL CONCERNÉ
 // =============================================================================
 
-/** `NA` : traitement général, sans œil. L'API l'enregistre sans latéralité. */
-export type OeilConcerne = 'OD' | 'OG' | 'ODG' | 'NA';
+/** `OU` et `NA` sont d'anciennes valeurs : lues, jamais réécrites. */
+export type OeilConcerne = 'OD' | 'OG' | 'ODG';
 
 export const OEIL_LABELS: Record<OeilConcerne, string> = {
   OD: 'Œil droit',
   OG: 'Œil gauche',
   ODG: 'Les deux yeux',
-  NA: 'Aucun (traitement général)',
 };
 
 /**
- * Œil d'une ligne déjà enregistrée, lu comme l'API : l'ancien `OU` et l'absence
- * de valeur y valent « les deux yeux », `NA` y vaut « aucun ».
+ * Œil proposé au formulaire pour une ligne déjà enregistrée. Tout ce qui n'est
+ * ni OD ni OG, dont les anciens `OU` et `NA`, y devient « les deux yeux ».
  */
 export function normalizeOeil(raw: string | null | undefined): OeilConcerne {
-  if (raw === 'OD' || raw === 'OG' || raw === 'NA') return raw;
-  return 'ODG';
+  return raw === 'OD' || raw === 'OG' ? raw : 'ODG';
 }
 
 // =============================================================================
@@ -56,10 +54,7 @@ export const MedicamentSchema = z.object({
   nom_prescrit: z.string().min(1, 'Nom requis'),
   forme_galenique: FormeGalenique.default('AUTRE'),
   dosage: z.string().optional().default(''),
-  // Jamais choisi d'avance : le formulaire part vide et le refuse vide.
-  oeil: z.enum(['OD', 'OG', 'ODG', 'NA'], {
-    errorMap: () => ({ message: 'Œil concerné requis' }),
-  }),
+  oeil: z.enum(['OD', 'OG', 'ODG']).default('ODG'),
   posologie: z.string().min(1, 'Posologie requise'),
   duree_jours: z.coerce.number().int().positive().nullable().optional(),
   quantite: z.string().optional().default(''),
@@ -154,12 +149,12 @@ export interface PrescriptionData {
     forme_galenique?: string;
     dosage?: string;
     /**
-     * Peut porter l'ancienne valeur `OU` : lire avec
+     * Peut porter une ancienne valeur (`OU`, `NA`) : lire avec
      * `normalizeOeil(oeil ?? oeil_concerne)`.
      */
-    oeil?: OeilConcerne | 'OU';
+    oeil?: OeilConcerne | 'OU' | 'NA';
     /** Ancien nom de champ — toléré pour rétro-compat avec les données en cache. */
-    oeil_concerne?: OeilConcerne | 'OU';
+    oeil_concerne?: OeilConcerne | 'OU' | 'NA';
     posologie?: string;
     duree_jours?: number | null;
     duree?: string; // ancien format — toléré
@@ -219,7 +214,7 @@ export function buildPrescriptionData(
 
 /**
  * Construit la liste de médicaments à partir de initialData en normalisant
- * l'ancienne valeur d'œil OU en ODG.
+ * les anciennes valeurs d'œil (OU, NA) en ODG.
  */
 export function normalizeMedicaments(
   medicaments: PrescriptionData['medicaments'],

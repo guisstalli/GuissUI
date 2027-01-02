@@ -33,18 +33,17 @@ const FORMES: [LigneMedicament['forme_galenique'], string][] = [
   ['AUTRE', 'Autre'],
 ];
 
-/** L'œil part vide : il se choisit, il ne se devine pas. */
-const LIGNE_VIDE = {
+const LIGNE_VIDE: LigneMedicament = {
   medicament_id: null,
   nom_prescrit: '',
   forme_galenique: 'AUTRE',
   dosage: '',
-  oeil: '',
+  oeil: 'ODG',
   posologie: '',
   duree_jours: null,
   quantite: '',
   instructions: '',
-} as unknown as LigneMedicament;
+};
 
 interface OrdonnanceMedicamentsSectionProps {
   form: UseFormReturn<OrdonnanceFormValues>;
@@ -176,23 +175,18 @@ function Ligne({
             })}
           />
         </Champ>
-        <Champ
-          libelle="Œil"
-          id={`${id}-oeil`}
-          obligatoire
-          erreur={erreurs?.oeil?.message}
-        >
+        <Champ libelle="Œil" id={`${id}-oeil`}>
           <Controller
             control={form.control}
             name={`${nom}.oeil`}
             render={({ field }) => (
               <Select
-                value={field.value ?? ''}
+                value={field.value ?? 'ODG'}
                 // Radix rend une chaîne vide quand la ligne se recharge.
                 onValueChange={(v) => v && field.onChange(v)}
               >
                 <SelectTrigger id={`${id}-oeil`}>
-                  <SelectValue placeholder="Choisir…" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {(Object.keys(OEIL_LABELS) as OeilConcerne[]).map((code) => (

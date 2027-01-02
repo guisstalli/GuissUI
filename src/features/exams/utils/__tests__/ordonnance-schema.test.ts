@@ -25,9 +25,8 @@ describe('œil concerné', () => {
     },
   );
 
-  it.each([undefined, ''])('refuse un œil non choisi (%j)', (oeil) => {
-    const resultat = MedicamentSchema.safeParse({ ...LIGNE, oeil });
-    expect(resultat.error?.issues[0].message).toBe('Œil concerné requis');
+  it('sans œil, « les deux yeux »', () => {
+    expect(MedicamentSchema.parse(LIGNE).oeil).toBe('ODG');
   });
 
   it.each([
@@ -35,11 +34,11 @@ describe('œil concerné', () => {
     ['OG', 'OG'],
     ['ODG', 'ODG'],
     ['OU', 'ODG'],
-    ['NA', 'NA'],
+    ['NA', 'ODG'],
     [undefined, 'ODG'],
     [null, 'ODG'],
     ['INCONNU', 'ODG'],
-  ])('relit %s comme %s, à la manière de l’API', (lu, attendu) => {
+  ])('relit %s comme %s', (lu, attendu) => {
     expect(normalizeOeil(lu)).toBe(attendu);
   });
 });

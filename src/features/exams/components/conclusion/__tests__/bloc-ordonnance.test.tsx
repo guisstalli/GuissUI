@@ -201,33 +201,35 @@ describe('ordonnance dans la conclusion', () => {
     });
   });
 
-  test('médicament : l’œil se choisit, rien n’est posé d’avance', async () => {
+  test('médicament : « Les deux yeux » au départ, trois choix, nom et posologie exigés', async () => {
     const { envois, terminer } = ouvrir();
     await userEvent.click(await bouton('Ajouter une ordonnance'));
     await userEvent.click(await bouton('Ajouter des médicaments'));
     await userEvent.click(await bouton('Ajouter un médicament'));
-    const oeil = screen.getByRole('combobox', { name: /^Œil/ });
-    expect(oeil).toHaveTextContent('Choisir…');
     await userEvent.type(
       screen.getByLabelText('Nom du médicament'),
       'Vitamine A',
+    );
+
+    expect(await terminer()).toBe(false);
+    expect(envois).toEqual([]);
+    expect(await screen.findByText('Posologie requise')).toBeInTheDocument();
+    expect(useNotifications.getState().notifications.at(-1)?.title).toBe(
+      'Ordonnance à compléter',
     );
     await userEvent.type(
       screen.getByLabelText(/^Posologie/),
       '1 comprimé par jour',
     );
 
-    expect(await terminer()).toBe(false);
-    expect(envois).toEqual([]);
-    expect(await screen.findByText('Œil concerné requis')).toBeInTheDocument();
-    expect(useNotifications.getState().notifications.at(-1)?.title).toBe(
-      'Ordonnance à compléter',
-    );
-
+    const oeil = screen.getByRole('combobox', { name: /^Œil/ });
+    expect(oeil).toHaveTextContent('Les deux yeux');
     await userEvent.click(oeil);
-    await userEvent.click(
-      await screen.findByRole('option', { name: 'Aucun (traitement général)' }),
-    );
+    expect(
+      (await screen.findAllByRole('option')).map((o) => o.textContent),
+    ).toEqual(['Œil droit', 'Œil gauche', 'Les deux yeux']);
+    await userEvent.keyboard('{Escape}');
+
     expect(await terminer()).toBe(true);
     expect(envois).toEqual([
       {
@@ -236,7 +238,7 @@ describe('ordonnance dans la conclusion', () => {
           medicaments: [
             expect.objectContaining({
               nom_prescrit: 'Vitamine A',
-              oeil: 'NA',
+              oeil: 'ODG',
               posologie: '1 comprimé par jour',
               duree_jours: null,
             }),
