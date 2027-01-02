@@ -62,7 +62,7 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 const DROITS: Record<string, string[]> = {
-  DOCTEUR: ['ai.chat.access', 'analytics.read', 'ai.reports.view'],
+  DOCTEUR: ['ai.chat.access', 'analytics.view', 'ai.reports.view'],
   STAFF: ['ai.chat.access'],
   TECHNICIEN: [],
 };

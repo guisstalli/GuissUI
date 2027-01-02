@@ -15,7 +15,6 @@ import { ADRESSE_MES_CAPACITES, api } from '@/lib/api-client';
 /** Codes de capacités connus utilisés pour le gating des pages/menus. */
 export const CAPABILITY = {
   AI_CHAT_ACCESS: 'ai.chat.access',
-  ANALYTICS_READ: 'analytics.read',
   ANALYTICS_ADMIN: 'analytics.admin',
   // Trancher entre deux mesures cliniques concurrentes. Volontairement plus
   // étroit qu'analytics.admin : ni l'agent de saisie — dont l'identifiant
