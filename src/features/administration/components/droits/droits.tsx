@@ -62,7 +62,7 @@ export function Droits({ changerRole }: DroitsProps) {
     'Vos changements de droits ne sont pas enregistrés. Ils seront perdus.',
   );
 
-  if (requetes.some(({ isError }) => isError)) {
+  if (requetes.some(({ isLoadingError }) => isLoadingError)) {
     return (
       <Bandeau
         ton="anormal"
@@ -70,7 +70,9 @@ export function Droits({ changerRole }: DroitsProps) {
           <Button
             variant="outline"
             onClick={() =>
-              requetes.forEach(({ isError, refetch }) => isError && refetch())
+              requetes.forEach(
+                ({ isLoadingError, refetch }) => isLoadingError && refetch(),
+              )
             }
           >
             Réessayer
