@@ -18,26 +18,29 @@ test("page profil affiche le rôle de l'utilisateur", async ({ page }) => {
   await page.goto('/profil');
   await page.waitForLoadState('networkidle');
   await expect(
-    page.getByText(/staff|admin|docteur|médecin|technicien/i).first(),
+    page.getByText(/accueil|administrateur|médecin|technicien/i).first(),
   ).toBeVisible({ timeout: 8000 });
 });
 
-test('modifier informations personnelles', async ({ page }) => {
+test('page profil montre les droits, sans identité à modifier', async ({
+  page,
+}) => {
   await page.goto('/profil');
-  await page.waitForLoadState('networkidle');
-  const editBtn = page
-    .getByRole('button', { name: /modifier|éditer|edit/i })
-    .or(page.getByRole('link', { name: /modifier|éditer/i }));
-  if (await editBtn.first().isVisible()) {
-    await editBtn.first().click();
-    const prenomInput = page.getByLabel(/prénom|prenom/i);
-    if (await prenomInput.isVisible()) {
-      await prenomInput.clear();
-      await prenomInput.fill('TestPrénom');
-      await page
-        .getByRole('button', { name: /enregistrer|sauvegarder|modifier/i })
-        .click();
-      await page.waitForLoadState('networkidle');
-    }
-  }
+  await expect(page.getByRole('region', { name: 'Mes droits' })).toContainText(
+    'Réglages',
+    { timeout: 8000 },
+  );
+  await expect(page.getByLabel(/prénom/i)).toHaveCount(0);
+});
+
+test('fermer toutes ses sessions demande une confirmation', async ({
+  page,
+}) => {
+  await page.goto('/profil');
+  await page
+    .getByRole('button', { name: 'Déconnecter tous mes appareils' })
+    .click({ timeout: 8000 });
+  await expect(page.getByText('Fermer toutes vos sessions ?')).toBeVisible();
+  await page.getByRole('button', { name: 'Non' }).click();
+  await expect(page).toHaveURL(/profil/);
 });
