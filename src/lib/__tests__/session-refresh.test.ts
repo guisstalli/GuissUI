@@ -185,4 +185,28 @@ describe('connexion', () => {
     appel.mockResolvedValueOnce(reponse(401));
     await expect(connecter()).resolves.toBeNull();
   });
+
+  it("prend le prénom et le nom de la personne, sinon l'adresse e-mail", async () => {
+    vi.stubEnv('NEXTAUTH_URL', 'http://localhost:3000');
+    vi.stubEnv('NEXTAUTH_SECRET', 'test');
+    const entree = {
+      user: { id: 1, email: 'a@exemple.sn', role: 'STAFF' },
+      access: 'acces',
+      refresh: 'suite',
+    };
+    appel.mockResolvedValueOnce(reponse(200, entree)).mockResolvedValueOnce(
+      reponse(200, {
+        profile: { first_name: 'Awa', last_name: 'Essai' },
+      }),
+    );
+    await expect(connecter()).resolves.toMatchObject({ name: 'Awa Essai' });
+    expect(appel.mock.lastCall?.[1]?.headers).toMatchObject({
+      Authorization: 'Bearer acces',
+    });
+
+    appel
+      .mockResolvedValueOnce(reponse(200, entree))
+      .mockResolvedValueOnce(reponse(500));
+    await expect(connecter()).resolves.toMatchObject({ name: 'a@exemple.sn' });
+  });
 });

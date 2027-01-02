@@ -82,8 +82,11 @@ export function ChildExamComplementaryPanel({
     ),
     perimetry: (
       <>
-        <PerimetryForm namePrefix="perimetry" />
-        <ExamensAdditionelsSection namePrefix="perimetry" />
+        <PerimetryForm namePrefix="perimetry" lectureSeule={lecture} />
+        <ExamensAdditionelsSection
+          namePrefix="perimetry"
+          lectureSeule={lecture}
+        />
       </>
     ),
     attachments: (
@@ -115,9 +118,10 @@ export function ChildExamComplementaryPanel({
         </TabsList>
         {ONGLETS.map(([id]) => (
           <TabsContent key={id} value={id} className="pt-3">
-            {/* Un fichier se télécharge aussi en lecture seule. */}
+            {/* Ces deux onglets se bloquent eux-mêmes : en lecture, un fichier
+                se télécharge et une carte s'ouvre encore. */}
             <fieldset
-              disabled={lecture && id !== 'attachments'}
+              disabled={lecture && id !== 'attachments' && id !== 'perimetry'}
               className="min-w-0"
             >
               {contenus[id]}

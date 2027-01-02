@@ -2,6 +2,7 @@
 
 import { Loader2, Plus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { useWatch } from 'react-hook-form';
 
 import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,16 @@ import type {
   OrdonnanceEnCours,
   VoletOrdonnance,
 } from '../../hooks/use-ordonnance-en-cours';
-import type { OrdonnanceMode } from '../../utils/ordonnance-schema';
+import {
+  correctionDiffere,
+  ecrireValeurCorrection,
+  LIBELLES_CORRECTION,
+} from '../../utils/correction-ordonnance';
+import { ecrireCorrection } from '../../utils/ordonnance-lecture';
+import type {
+  OrdonnanceMode,
+  PrescriptionData,
+} from '../../utils/ordonnance-schema';
 import { OrdonnanceCorrectionSection } from '../ordonnance-correction-section';
 import { OrdonnanceMedicamentsSection } from '../ordonnance-medicaments-section';
 
@@ -90,13 +100,94 @@ function Partie({
   );
 }
 
+/** Dit ce que la réfraction a changé depuis l'ouverture, et fait choisir. */
+function RefractionChangee({
+  ordonnance: { optique, suivi, enregistrees },
+}: {
+  ordonnance: OrdonnanceEnCours;
+}) {
+  const { alerte } = suivi;
+  const champs = alerte?.type === 'ecarts' ? alerte.champs : [];
+  const saisies = useWatch({ control: optique.form.control, name: champs });
+  if (!alerte) return null;
+  const garder = (
+    <Button type="button" variant="outline" size="sm" onClick={suivi.garder}>
+      Garder ma saisie
+    </Button>
+  );
+
+  if (alerte.type === 'retiree') {
+    return (
+      <Bandeau action={garder}>
+        La réfraction ne prescrit plus de correction.{' '}
+        {enregistrees.optique
+          ? 'Annulez la modification, ou gardez ces valeurs.'
+          : 'Retirez l’ordonnance, ou gardez ces valeurs.'}
+      </Bandeau>
+    );
+  }
+  if (alerte.type === 'mise-a-jour') {
+    return (
+      <Bandeau>
+        La réfraction a changé : valeurs mises à jour. Vérifiez chacune
+        d&apos;elles.
+      </Bandeau>
+    );
+  }
+  return (
+    <Bandeau
+      action={
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" onClick={suivi.reprendre}>
+            Reprendre la réfraction
+          </Button>
+          {garder}
+        </div>
+      }
+    >
+      <p>
+        La réfraction a changé, et vous aviez modifié ces valeurs. Choisissez
+        avant de terminer.
+      </p>
+      <ul>
+        {champs.map((champ, i) => (
+          <li key={champ}>
+            {LIBELLES_CORRECTION[champ]} :{' '}
+            {ecrireValeurCorrection(champ, saisies[i])} ici,{' '}
+            {ecrireValeurCorrection(champ, alerte.refraction[champ])} en
+            réfraction
+          </li>
+        ))}
+      </ul>
+    </Bandeau>
+  );
+}
+
+/** L'ordonnance déjà enregistrée ne suit pas la réfraction : on le dit. */
+function EcartEnregistre({ ordonnance }: { ordonnance: OrdonnanceEnCours }) {
+  const { enregistrees, prescrite } = ordonnance;
+  const ecrite = (
+    enregistrees.optique?.prescription_data as PrescriptionData | null
+  )?.correction_optique;
+  if (!ecrite || !prescrite || !correctionDiffere(ecrite, prescrite)) {
+    return null;
+  }
+  return (
+    <Bandeau className="w-full">
+      L&apos;ordonnance enregistrée diffère de la correction prescrite en
+      réfraction : {ecrireCorrection(prescrite)}. Modifiez-la si elle doit
+      suivre.
+    </Bandeau>
+  );
+}
+
 /** Ordonnance du médecin dans la conclusion ; elle part avec « Terminer l'examen ». */
 export function BlocOrdonnance({
   ordonnance,
 }: {
   ordonnance: OrdonnanceEnCours;
 }) {
-  const { liste, enregistrees, medicaments, optique } = ordonnance;
+  const { liste, enregistrees, medicaments, optique, suivi } = ordonnance;
   const [ajout, setAjout] = useState(false);
 
   // Sans la liste, écrire pourrait remplacer une ordonnance qu'on ne voit pas.
@@ -143,19 +234,25 @@ export function BlocOrdonnance({
 
   return (
     <div className="flex flex-wrap gap-3">
+      <EcartEnregistre ordonnance={ordonnance} />
       <Partie volet={optique} ordonnance={ordonnance}>
-        {ordonnance.repriseEchouee ? (
+        {suivi.alerte && <RefractionChangee ordonnance={ordonnance} />}
+        {ordonnance.repriseEchouee && !suivi.alerte ? (
           <Bandeau>
             La correction n&apos;a pas pu être reprise de la réfraction.
             Saisissez-la ici.
           </Bandeau>
-        ) : !enregistrees.optique && ordonnance.repriseMesuree ? (
+        ) : !enregistrees.optique &&
+          !suivi.prescrite &&
+          suivi.alerte?.type !== 'retiree' ? (
           <Bandeau>
             Aucune correction n&apos;est prescrite en réfraction : les valeurs
             ci-dessous sont celles mesurées. Vérifiez chacune d&apos;elles.
           </Bandeau>
         ) : (
-          !enregistrees.optique && (
+          !enregistrees.optique &&
+          !suivi.alerte &&
+          ordonnance.prescrite && (
             <p className="text-[13px] text-muted-foreground">
               Reprise de la correction prescrite en réfraction. Vérifiez chaque
               valeur.

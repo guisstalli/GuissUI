@@ -67,6 +67,26 @@ function clientIpDepuisEnTetes(
   return headers['x-real-ip'] ?? null;
 }
 
+/**
+ * Prénom et nom, que la réponse de connexion ne porte pas. Un échec ne bloque
+ * pas la connexion : l'adresse e-mail sert alors de nom.
+ */
+async function lireNom(accessToken: string): Promise<string> {
+  const moi = await avecDelai(REGLAGES_SESSION.DELAI_MS, async (signal) => {
+    const response = await fetch(`${API_URL_INTERNE}/users/me/`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        ...enTetesProxyInterne(),
+      },
+      signal,
+    });
+    return response.ok ? await response.json() : null;
+  }).catch(() => null);
+  return [moi?.profile?.first_name, moi?.profile?.last_name]
+    .filter(Boolean)
+    .join(' ');
+}
+
 const fournisseurMotDePasse = () =>
   CredentialsProvider({
     name: 'credentials',
@@ -127,9 +147,7 @@ const fournisseurMotDePasse = () =>
       return {
         id: String(data.user.id),
         email: data.user.email,
-        name:
-          `${data.user.profile?.first_name ?? ''} ${data.user.profile?.last_name ?? ''}`.trim() ||
-          data.user.email,
+        name: (await lireNom(data.access)) || data.user.email,
         role: data.user.role,
         accessToken: data.access,
         refreshToken: data.refresh,

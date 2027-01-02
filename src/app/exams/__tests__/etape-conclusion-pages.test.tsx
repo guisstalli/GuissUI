@@ -17,14 +17,15 @@ import ChildExamPage from '../child/[id]/page';
 
 const contexte = vi.hoisted(() => ({
   role: 'DOCTEUR',
-  recherche: '',
+  // Le même objet d'un rendu à l'autre, comme Next : sinon l'étape se remet.
+  recherche: new URLSearchParams(),
   push: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '10' }),
   useRouter: () => ({ push: contexte.push, replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/exams/adult/10',
-  useSearchParams: () => new URLSearchParams(contexte.recherche),
+  useSearchParams: () => contexte.recherche,
 }));
 vi.mock('@/lib/auth', () => ({
   useUser: () => ({
@@ -56,7 +57,7 @@ function ouvrir(
   { role = 'DOCTEUR', section = 'conclusion', examen = {} } = {},
 ) {
   contexte.role = role;
-  contexte.recherche = `section=${section}`;
+  contexte.recherche = new URLSearchParams(`section=${section}`);
   const base = type === 'adultes' ? EXAMEN_ADULTE : EXAMEN_ENFANT;
   const serveur = installerServeur({
     type,
@@ -106,6 +107,70 @@ describe.each(['adultes', 'enfants'] as const)('examen des %s', (type) => {
       'complete',
     ]);
     expect(contexte.push).not.toHaveBeenCalled();
+  });
+
+  test('une prescription corrigée après l’ouverture des lunettes part corrigée', async () => {
+    const refraction = {
+      correction_prescrite: true,
+      od_s_avec_correction_prescrite: '-1.500',
+      od_c_avec_correction_prescrite: '0.000',
+    };
+    ouvrir(type, {
+      examen: {
+        is_completed: false,
+        ...(type === 'adultes'
+          ? {
+              technical_examen: {
+                ...EXAMEN_ADULTE.technical_examen,
+                refraction,
+              },
+            }
+          : { refraction }),
+      },
+    });
+    const ordonnances: unknown[] = [];
+    server.use(
+      http.post(
+        `${env.API_URL}/depistage/examens/${type}/:id/ordonnance/`,
+        async ({ request }) => {
+          ordonnances.push(await request.json());
+          return new HttpResponse('%PDF', {
+            headers: { 'Content-Type': 'application/pdf' },
+          });
+        },
+      ),
+    );
+    const etape = async (nom: RegExp) =>
+      userEvent.click(
+        within(
+          await screen.findByRole('navigation', { name: /étapes/i }),
+        ).getByRole('button', { name: nom }),
+      );
+    await userEvent.click(await bouton('Ajouter une ordonnance'));
+    await userEvent.click(await bouton('Ajouter la correction prescrite'));
+    expect(await screen.findByLabelText('Sphère, œil droit')).toHaveValue(-1.5);
+
+    await etape(/Technique/);
+    await userEvent.click(await screen.findByRole('tab', { name: /^Réfr/ }));
+    const sphere = await screen.findByRole('textbox', {
+      name: 'Œil droit (OD), sphère prescrite',
+    });
+    await userEvent.clear(sphere);
+    await userEvent.type(sphere, '-3');
+    await userEvent.click(await bouton('Enregistrer et continuer'));
+    await screen.findByRole('tab', { name: /^Tension/, selected: true });
+
+    await etape(/Conclusion/);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Sphère, œil droit')).toHaveValue(-3),
+    );
+    await userEvent.click(await bouton("Terminer l'examen"));
+    await waitFor(() => expect(ordonnances).toHaveLength(1));
+    expect(ordonnances[0]).toMatchObject({
+      prescription_data: {
+        correction_optique: { od: { sphere: -3, cylindre: 0 } },
+      },
+    });
   });
 
   test('un examen terminé se rouvre depuis la conclusion', async () => {

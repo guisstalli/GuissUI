@@ -5,6 +5,7 @@ import type {
 
 import { refletDe } from './mesures-du-jour';
 import {
+  entameExamenAdulte,
   ongletsComplementairesEnfant,
   ongletsTechniquesEnfant,
   statutExamenAdulte,
@@ -60,8 +61,13 @@ const TITRES: Record<IdEtape, string> = {
   conclusion: 'Conclusion',
 };
 
-const avancementDe = (faits: boolean[]): Avancement =>
-  faits.every(Boolean) ? 'fait' : faits.some(Boolean) ? 'partiel' : 'vide';
+/** `commence` : une valeur annexe est enregistrée, sans rien d'attendu. */
+const avancementDe = (attendus: boolean[], commence: boolean): Avancement =>
+  attendus.every(Boolean)
+    ? 'fait'
+    : commence || attendus.some(Boolean)
+      ? 'partiel'
+      : 'vide';
 
 const TECHNIQUES = [
   ['acuity', 'acuite'],
@@ -86,6 +92,7 @@ export function avancementAdulte(
     examen,
     nombreFichiers,
   );
+  const entame = entameExamenAdulte(examen);
   const motifs = examen.mesures_non_faites ?? {};
   const conducteur = examen.patient.has_driver ?? false;
   const clinique = [
@@ -96,11 +103,9 @@ export function avancementAdulte(
   return {
     technical: avancementDe(
       TECHNIQUES.map(([cle, code]) => technical[cle] || !!motifs[code]),
+      entame.technical,
     ),
-    clinical:
-      avancementDe(clinique) === 'vide' && Object.values(clinical).some(Boolean)
-        ? 'partiel'
-        : avancementDe(clinique),
+    clinical: avancementDe(clinique, entame.clinical || clinical.attachments),
     conclusion: conclusion ? 'fait' : 'vide',
     experience:
       conduite?.date_visite ||
@@ -119,23 +124,19 @@ export function avancementEnfant(
   const entame = statutExamenEnfant(examen);
   const motifs = examen.mesures_non_faites ?? {};
   const technique = ongletsTechniquesEnfant(examen);
-  const de = (attendus: boolean[], commence: boolean): Avancement =>
-    avancementDe(attendus) === 'vide' && commence
-      ? 'partiel'
-      : avancementDe(attendus);
   return {
-    technical: de(
+    technical: avancementDe(
       [
         technique.acuity || !!motifs.acuite,
         technique.refraction || !!motifs.refraction,
       ],
       entame.technical,
     ),
-    clinical: de(
+    clinical: avancementDe(
       [refletDe('enfant', examen) !== null || !!motifs.reflet],
       entame.clinical,
     ),
-    complementary: de(
+    complementary: avancementDe(
       [
         ongletsComplementairesEnfant(examen).biomicroscopy ||
           biomicroscopieMotivee(motifs),

@@ -92,14 +92,9 @@ test('rouvrir puis enregistrer sans rien changer n’écrit rien', async () => {
     km_parcourus: '50 000',
   };
   const envois = installer({ id: 1, visit_number: 3, ...fiche });
-  render(
-    <DriverExperienceForm
-      examId={10}
-      dateExamen="2027-01-02T10:00:00Z"
-      suite={suite}
-    />,
-    { wrapper: creerEnveloppe().wrapper },
-  );
+  render(<DriverExperienceForm examId={10} suite={suite} />, {
+    wrapper: creerEnveloppe().wrapper,
+  });
   await screen.findByDisplayValue('Retraite');
   await continuer();
   await waitFor(() => expect(suite.onContinuer).toHaveBeenCalled());
@@ -174,28 +169,22 @@ test('un conflit découvert par un simple rechargement se voit aussi', async () 
   ).toBeVisible();
 });
 
-test('fiche vierge : date de l’examen proposée, aucun état affirmé', async () => {
+test('fiche vierge : rien d’affirmé, date comprise, et rien ne part sans saisie', async () => {
+  // Pour l'API, une date seule vaut « conduite faite ».
   const envois = installer(null);
-  render(
-    <DriverExperienceForm
-      examId={10}
-      dateExamen="2027-01-02T10:00:00Z"
-      suite={suite}
-    />,
-    { wrapper: creerEnveloppe().wrapper },
-  );
-  expect(await screen.findByLabelText('Date de visite')).toHaveValue(
-    '2027-01-02',
-  );
-  // Proposée n'est pas saisie : quitter ne perd rien.
+  suite.onContinuer.mockClear();
+  render(<DriverExperienceForm examId={10} suite={suite} />, {
+    wrapper: creerEnveloppe().wrapper,
+  });
+  expect(await screen.findByLabelText('Date de visite')).toHaveValue('');
   expect(useGardeNavigationStore.getState().resteUneSaisie()).toBe(false);
   await continuer();
-  await waitFor(() => expect(envois).toHaveLength(1));
-  expect(envois[0]).toMatchObject({
-    date_visite: '2027-01-02',
-    km_parcourus: null,
-  });
-  expect(envois[0]).not.toHaveProperty('etat_conducteur');
+  await waitFor(() => expect(suite.onContinuer).toHaveBeenCalled());
+  expect(envois).toEqual([]);
+
+  await userEvent.type(screen.getByLabelText('Km parcourus'), '50 000');
+  await continuer();
+  await waitFor(() => expect(envois).toEqual([{ km_parcourus: '50 000' }]));
 });
 
 test('une fiche qui ne se charge pas ne montre pas un formulaire vide', async () => {
@@ -216,6 +205,7 @@ test('une fiche qui ne se charge pas ne montre pas un formulaire vide', async ()
 
 test('des accidents en cours de modification retiennent sur l’étape', async () => {
   const envois = installer(null);
+  suite.onContinuer.mockClear();
   render(
     <DriverExperienceForm
       examId={10}
@@ -238,6 +228,8 @@ test('des accidents en cours de modification retiennent sur l’étape', async (
   expect(envois).toHaveLength(0);
 
   await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+  await userEvent.type(screen.getByLabelText('Km parcourus'), '50 000');
+  expect(suite.onContinuer).not.toHaveBeenCalled();
   await continuer();
   await waitFor(() => expect(envois).toHaveLength(1));
 });

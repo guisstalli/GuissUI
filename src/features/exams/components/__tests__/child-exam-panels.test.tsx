@@ -25,7 +25,28 @@ vi.mock('../forms/plaintes-form', () => ({ PlaintesForm: () => null }));
 
 function Cadre({ children }: { children: React.ReactNode }) {
   const form = useForm({
-    defaultValues: { visionBinoculaire: {}, clinicalCheck: {} },
+    defaultValues: {
+      visionBinoculaire: {},
+      clinicalCheck: {},
+      perimetry: {
+        pbo: [],
+        score_esternmen: 4,
+        examens_additionnels: [
+          {
+            titre: 'OCT maculaire',
+            type_valeur: 'text',
+            value: 'Fovéa normale',
+            options: [],
+          },
+          {
+            titre: 'Vision des couleurs',
+            type_valeur: 'text',
+            value: 'Ishihara réussi',
+            options: [],
+          },
+        ],
+      },
+    },
   });
   return (
     <QueryWrapper>
@@ -172,4 +193,27 @@ test('pièces jointes : rien à enregistrer, on passe à la conclusion', async (
   await userEvent.click(bouton('Étape suivante'));
   expect(onContinuer).toHaveBeenCalled();
   expect(handleSaveComplementary).not.toHaveBeenCalled();
+});
+
+test('examen terminé : champ visuel, OCT et autre examen se lisent sans se changer', async () => {
+  render(
+    <ChildExamComplementaryPanel
+      complementarySubsection="perimetry"
+      setComplementarySubsection={vi.fn()}
+      faits={undefined}
+      lecture
+      isSaving={false}
+      handleSaveComplementary={vi.fn(async () => true)}
+      ouvrirClinique={vi.fn()}
+      onContinuer={vi.fn()}
+    />,
+    { wrapper: Cadre },
+  );
+  const cartes = screen.getAllByRole('button', { name: /Renseigné/ });
+  expect(cartes).toHaveLength(3);
+  for (const carte of cartes) await userEvent.click(carte);
+
+  for (const valeur of ['4', 'Fovéa normale', 'Ishihara réussi']) {
+    expect(screen.getByDisplayValue(valeur)).toBeDisabled();
+  }
 });

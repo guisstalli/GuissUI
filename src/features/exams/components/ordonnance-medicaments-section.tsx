@@ -19,6 +19,7 @@ import {
   type LigneMedicament,
   nombreOuVide,
   OEIL_LABELS,
+  oeilAChoisir,
   type OeilConcerne,
   type OrdonnanceFormValues,
 } from '@/features/exams/utils/ordonnance-schema';
@@ -33,18 +34,17 @@ const FORMES: [LigneMedicament['forme_galenique'], string][] = [
   ['AUTRE', 'Autre'],
 ];
 
-/** L'œil part vide : il se choisit, il ne se devine pas. */
-const LIGNE_VIDE = {
+const LIGNE_VIDE: LigneMedicament = {
   medicament_id: null,
   nom_prescrit: '',
   forme_galenique: 'AUTRE',
   dosage: '',
-  oeil: '',
+  oeil: null,
   posologie: '',
   duree_jours: null,
   quantite: '',
   instructions: '',
-} as unknown as LigneMedicament;
+};
 
 interface OrdonnanceMedicamentsSectionProps {
   form: UseFormReturn<OrdonnanceFormValues>;
@@ -100,6 +100,7 @@ function Ligne({
   const id = useId();
   const nom = `medicaments.${index}` as const;
   const erreurs = form.formState.errors.medicaments?.[index];
+  const aChoisir = oeilAChoisir(form.watch(`${nom}.forme_galenique`));
   const poser = (champ: keyof LigneMedicament, valeur: unknown) =>
     form.setValue(`${nom}.${champ}`, valeur as never, {
       shouldDirty: true,
@@ -179,7 +180,7 @@ function Ligne({
         <Champ
           libelle="Œil"
           id={`${id}-oeil`}
-          obligatoire
+          obligatoire={aChoisir}
           erreur={erreurs?.oeil?.message}
         >
           <Controller
@@ -187,12 +188,12 @@ function Ligne({
             name={`${nom}.oeil`}
             render={({ field }) => (
               <Select
-                value={field.value ?? ''}
+                value={field.value ?? (aChoisir ? '' : 'ODG')}
                 // Radix rend une chaîne vide quand la ligne se recharge.
                 onValueChange={(v) => v && field.onChange(v)}
               >
                 <SelectTrigger id={`${id}-oeil`}>
-                  <SelectValue placeholder="Choisir…" />
+                  <SelectValue placeholder="Choisir l'œil" />
                 </SelectTrigger>
                 <SelectContent>
                   {(Object.keys(OEIL_LABELS) as OeilConcerne[]).map((code) => (

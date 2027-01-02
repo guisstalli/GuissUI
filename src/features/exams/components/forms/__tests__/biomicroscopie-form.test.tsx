@@ -75,21 +75,46 @@ describe('Biomicroscopie : état de l’œil', () => {
     expect(await valider(form as never, ANT)).toEqual([]);
   });
 
-  it('une lésion ouvre neuf structures facultatives, avec un avis si rien n’est dit', async () => {
+  it('une lésion ouvre neuf structures facultatives, sans rien réclamer', async () => {
     const { lire, form } = monterAnterieur();
     await etat('Présence de lésion');
 
     expect(lire(`${ANT}.segment`)).toBe('PRESENCE_LESION');
     expect(screen.getAllByRole('combobox')).toHaveLength(9);
-    expect(
-      screen.getByText('Aucune lésion précisée : vérifiez.'),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/vérifiez/)).not.toBeInTheDocument();
     expect(await valider(form as never, ANT)).toEqual([]);
+  });
 
-    await choisir('Iris', 'Rubéose');
+  it('un état choisi par erreur se retire, à la souris comme au clavier', async () => {
+    // Pour l'API, un état suffit à dire l'œil examiné.
+    const { lire } = monterAnterieur();
+    await etat('Normal');
+    await etat('Normal');
+    expect(lire(`${ANT}.segment`)).toBeNull();
+    expect(screen.getByText('À choisir')).toBeInTheDocument();
     expect(
-      screen.queryByText('Aucune lésion précisée : vérifiez.'),
-    ).not.toBeInTheDocument();
+      mapBiomicroscopyAnteriorFormToApi(lire(ANT) as never).segment,
+    ).toBeNull();
+
+    await etat('Remaniement total');
+    await userEvent.keyboard(' ');
+    expect(lire(`${ANT}.segment`)).toBeNull();
+    screen
+      .getAllByRole('radio')
+      .forEach((radio) => expect(radio).not.toBeChecked());
+  });
+
+  it('retirer l’état garde les structures et le C/D déjà saisis', async () => {
+    const { lire } = monterPosterieur({
+      segment: 'PRESENCE_LESION',
+      macula: 'DMLA',
+      cd: 0.3,
+    });
+    await etat('Présence de lésion');
+    expect(lire(`${POST}.segment`)).toBeNull();
+    expect(lire(`${POST}.macula`)).toBe('DMLA');
+    expect(lire(`${POST}.cd`)).toBe(0.3);
+    expect(screen.getByText('Structures')).toBeInTheDocument();
   });
 
   it('garde les structures en remaniement total, les vide à « Normal »', async () => {
@@ -191,6 +216,47 @@ describe('Biomicroscopie : segment postérieur', () => {
     await userEvent.type(cd(), '0,2');
     expect(explication()).not.toBeInTheDocument();
     expect(lire(`${POST}.papille_explication`)).toBeNull();
+  });
+
+  // L'API arrondit au dixième (un demi monte) AVANT d'appliquer ses règles.
+  it('juge le C/D arrondi comme l’API et dit ce qui sera enregistré', async () => {
+    const { lire, form } = monterPosterieur({ papille: 'NORMALE' });
+    await userEvent.type(cd(), '0,35');
+
+    expect(
+      screen.getByText('Sera enregistré 0,4 (au dixième).'),
+    ).toBeInTheDocument();
+    expect(explication()).toBeInTheDocument();
+    expect(await valider(form as never, POST)).toEqual(['papille_explication']);
+    expect(lire(`${POST}.cd`)).toBe(0.35);
+
+    await userEvent.clear(cd());
+    await userEvent.type(cd(), '0,34');
+    expect(
+      screen.getByText('Sera enregistré 0,3 (au dixième).'),
+    ).toBeInTheDocument();
+    expect(explication()).not.toBeInTheDocument();
+    expect(await valider(form as never, POST)).toEqual([]);
+
+    await userEvent.clear(cd());
+    await userEvent.type(cd(), '0,3');
+    expect(screen.queryByText(/Sera enregistré/)).not.toBeInTheDocument();
+  });
+
+  it('un C/D qui deviendrait 0 est refusé ici, pas par l’API', async () => {
+    const { form } = monterPosterieur();
+    await userEvent.type(cd(), '0,04');
+    expect(await valider(form as never, POST)).toEqual(['cd']);
+    expect(
+      screen.getByText(/Arrondi au dixième, ce C\/D serait enregistré 0/),
+    ).toBeInTheDocument();
+  });
+
+  it('compare les deux yeux sur les valeurs arrondies', () => {
+    monterPosterieur({ cd: 0.45 }, { cd: 0.34 });
+    expect(
+      screen.getByText('Écart de C/D entre les deux yeux : vérifiez.'),
+    ).toBeInTheDocument();
   });
 
   it('fait vérifier un écart de C/D de 0,2 entre les yeux, une seule fois', () => {

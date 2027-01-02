@@ -86,8 +86,8 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 6. Un examen terminé est en lecture seule. Il faut le rouvrir pour le modifier. Seuls les antécédents, qui sont à la fiche du patient, se corrigent encore.
 7. Une mesure exigée mais absente n'empêche pas de terminer : la conclusion demande un motif, dans la page.
 8. L'API refuse de terminer un examen dont la conclusion n'est pas validée par un médecin.
-9. « Terminer l'examen » enregistre d'abord la conclusion écrite, puis l'ordonnance, puis termine. Un échec arrête tout.
-10. Les mesures du jour et les lignes rouges de la conclusion lisent ce qui est **enregistré**. Les seuils du glaucome et du champ visuel viennent des rappels de l'API : ils ne sont pas recopiés dans l'écran.
+9. « Terminer l'examen » enregistre d'abord la conclusion écrite, puis l'ordonnance, puis termine. Un échec arrête tout. Avant d'envoyer des lunettes, `use-suivi-refraction` relit la réfraction enregistrée : ce qui n'a pas été retouché la suit, le reste attend un choix.
+10. Les mesures du jour et les lignes rouges de la conclusion lisent ce qui est **enregistré**. L'accueil et le technicien ne voient pas les lignes rouges. Les seuils du glaucome et du champ visuel viennent des rappels de l'API : ils ne sont pas recopiés dans l'écran.
 
 #### Champs qui dépendent d'un autre
 
@@ -102,17 +102,17 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 | Plaintes | symptôme « Autres » | une précision |
 | Acuité | valeur 0 | le stade de basse vision |
 | Acuité | porte déjà des lunettes | au moins une acuité avec lunettes |
-| Acuité | correction prescrite | les trois acuités avec cette correction |
+| Acuité | une acuité avec la nouvelle correction | les trois : œil droit, œil gauche, les deux yeux |
 | Réfraction | sphère ou cylindre mesuré | l'autre aussi ; l'axe si le cylindre n'est pas nul |
-| Réfraction | correction prescrite | sphère, cylindre, axe et acuités |
+| Réfraction | correction prescrite | un œil au moins : sphère et cylindre, l'axe si le cylindre n'est pas nul. Si les deux yeux sont prescrits, les trois acuités aussi |
 | Vision binoculaire | Hirschberg autre qu'orthotropie | le détail |
 | Vision binoculaire | reflet pupillaire autre que rouge | la latéralité et une précision |
 | Vision binoculaire | test de l'écran autre qu'orthotropie | la direction, de loin comme de près |
 | Examen clinique enfant | fond d'œil anormal | une précision |
-| Ordonnance | un médicament | le nom, la posologie et l'œil, ou « Aucun (traitement général) » |
+| Ordonnance | un médicament | le nom et la posologie ; l'œil aussi pour un collyre ou une pommade |
 | Segment antérieur | transparence anormale | le type et la quantité |
 | Segments antérieur et postérieur | valeur « Autre » | une précision |
-| Segment postérieur | papille normale et C/D de 0,4 ou plus | une explication |
+| Segment postérieur | papille normale et C/D de 0,4 ou plus, une fois arrondi au dixième | une explication |
 | Antécédents | antécédent, pathologie ou addiction déclaré | au moins un élément |
 | Antécédents | antécédent familial ou addiction « Autre » | une précision |
 | Antécédents | usage d'un écran | le nombre d'heures par jour |
@@ -124,6 +124,8 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 - Rien n'est coché d'avance (plaintes, segments) : un examen non fait reste vide, jamais « Normal ».
 - La rétinoscopie est une mesure par examen, sans et avec cycloplégie : l'API ne distingue pas l'œil.
 - Les bornes de la rétinoscopie et de la sphère prescrite viennent de l'API (`utils/retinoscopie-bornes.ts`).
+- L'acuité se choisit sur l'échelle ou se tape : tout nombre de 0 à 10, au millième, comme dans l'API.
+- Une étape n'est « Faite » qu'avec les mesures que l'API attend à la fin (`utils/statut-sections.ts`) : un Parinaud ou une distance pupillaire seuls la laissent « En cours ».
 - L'acuité avec la nouvelle correction se lit une fois, à la réfraction, et s'enregistre dans les deux blocs de l'API (acuité et réfraction).
 - Les avis orange (lunettes moins bonnes, myopie et 10/10, écart entre les yeux, tension, cornée fine, Esterman) n'empêchent jamais d'enregistrer. Leurs seuils sont dans `utils/avis-*.ts` et dans les formulaires.
 - L'expérience de conduite peut ne pas exister encore : l'API répond `null`, pas une erreur.

@@ -38,18 +38,3 @@ export function lignesSecurite(
       : []),
   ];
 }
-
-/** Ce qu'un compte sans accès à la conclusion doit savoir, sans aucune valeur. */
-export function drapeauxReserves(
-  type: TypeExamen,
-  examen: ExamenDetailApi,
-): string[] {
-  const reflet = refletDe(type, examen);
-  if (reflet === 'leucocorie') {
-    return ['Leucocorie : drapeau rouge, signalé au médecin.'];
-  }
-  if (reflet === 'anormal') {
-    return ['Reflet pupillaire anormal : drapeau rouge, signalé au médecin.'];
-  }
-  return [];
-}
