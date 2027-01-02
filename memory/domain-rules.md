@@ -26,8 +26,15 @@ const queryParams = { ..., is_driver: false as const };
 ## Biomicroscopie — champs PRESENCE_LESION optionnels
 
 - `BiomicroscopyAnteriorSchema` et `BiomicroscopyPosteriorSchema` : tous les champs détaillés en `optional().nullable()`
-- `RequiredIndicator = () => null` dans les deux formulaires (anterior et posterior)
-- Label : "Champs **optionnels** en cas de présence de lésion" (pas "obligatoires")
+- Aucun astérisque sur les structures (`forms/biomicroscopie-oeil.tsx`) ; une lésion sans structure donne un simple avis
+- « Normal » vide les structures au clic, jamais à l'ouverture d'un dossier
+
+## Saisie d'examen — rouvrir ne change rien
+
+- Une valeur non mesurée reste `null` ; aucune réponse n'est choisie d'avance
+- Vider un champ dépendant se fait dans le `onChange` de la question, jamais dans un `useEffect` : un effet modifie un dossier ancien dès son ouverture
+- Une mesure n'est jamais recopiée dans une prescription
+- Chaque écran a son test d'aller-retour (`rouvrir puis enregistrer sans rien changer`)
 
 ## Toast z-index — au-dessus des dialogs
 

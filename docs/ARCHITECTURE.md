@@ -312,6 +312,9 @@ Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` l
 | `PhraseLecture` | `phrase-lecture/phrase-lecture` | Phrase qui explique les chiffres ou le graphique |
 | `EtatVide` | `etat-vide/etat-vide` | Liste vide et suite possible. Jamais pour une erreur |
 | `Segments` | `segments/segments` | Choix court : `usage="filtre"`, ou `usage="reponse"` pour une question. `valeur={null}` : rien n'est choisi |
+| `QuestionOuiNon` | `segments/question-oui-non` | Question d'un formulaire clinique : Oui, Non, et « Non renseigné » si besoin. Aucune réponse d'avance |
+| `ChampNombre` | `champ-nombre/champ-nombre` | Mesure tapée avec virgule ou point, effaçable ; vide vaut `null`, jamais 0 |
+| `PiedEcran` | `pied-ecran/pied-ecran` | Bas d'un écran de saisie : « Enregistrer et continuer » et le retour de l'envoi |
 | `TabsList` | `tabs/tabs` | Onglets d'une page : cadre gris, ou soulignés avec `variant="ligne"` |
 | `OngletsLiens`, `PastilleFait` | `onglets-liens/onglets-liens` | Onglets soulignés qui changent d'adresse ; pastille « fait » |
 | `PuceFiltre`, `PuceRetirable` | `puce-filtre/puce-filtre` | Filtre à bascule ; filtre choisi, avec sa croix |
