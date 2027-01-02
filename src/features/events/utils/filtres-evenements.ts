@@ -1,25 +1,27 @@
 import type { EventStaff } from '../types/schemas';
 
 export const FILTRES = [
-  { valeur: 'a_venir', libelle: 'À venir' },
+  { valeur: 'tous', libelle: 'Tous' },
+  { valeur: 'planifies', libelle: 'Planifiés' },
   { valeur: 'en_cours', libelle: 'En cours' },
   { valeur: 'passes', libelle: 'Passés' },
-  { valeur: 'brouillons', libelle: 'Brouillons' },
-  { valeur: 'annules', libelle: 'Annulés' },
 ] as const;
 
 export type Filtre = (typeof FILTRES)[number]['valeur'];
 
-/** Anciennes adresses (`?statut=planifie`), encore présentes dans des favoris. */
+/** Anciennes adresses, encore présentes dans des favoris. */
 const ANCIENS: Record<string, Filtre> = {
-  planifie: 'a_venir',
+  planifie: 'planifies',
+  a_venir: 'planifies',
+  brouillons: 'planifies',
   termine: 'passes',
-  annule: 'annules',
+  annule: 'passes',
+  annules: 'passes',
 };
 
 export function lireFiltre(valeur: string | null | undefined): Filtre {
   const connu = FILTRES.find((f) => f.valeur === valeur);
-  return connu?.valeur ?? ANCIENS[valeur ?? ''] ?? 'a_venir';
+  return connu?.valeur ?? ANCIENS[valeur ?? ''] ?? 'tous';
 }
 
 /** Date du jour « AAAA-MM-JJ », à l'heure du poste. */
@@ -28,47 +30,38 @@ export function aujourdhui(maintenant = new Date()): string {
   return `${maintenant.getFullYear()}-${deux(maintenant.getMonth() + 1)}-${deux(maintenant.getDate())}`;
 }
 
-/** Chaque événement appartient à une seule liste. */
-export function filtreDe(event: EventStaff, jour = aujourdhui()): Filtre {
-  if (event.statut === 'annule') return 'annules';
-  if (event.statut === 'termine') return 'passes';
-  if (event.statut === 'en_cours') return 'en_cours';
-  if (event.publication === 'brouillon') return 'brouillons';
-  return (event.date_fin ?? event.date_event) < jour ? 'passes' : 'a_venir';
+/** Un brouillon est planifié ; un événement annulé est passé. */
+function filtreDe({ statut }: EventStaff): Exclude<Filtre, 'tous'> {
+  if (statut === 'en_cours') return 'en_cours';
+  return statut === 'planifie' ? 'planifies' : 'passes';
 }
 
-const simplifier = (texte: string) =>
-  texte
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-export function correspond(event: EventStaff, recherche: string): boolean {
-  const mots = simplifier(recherche).split(/\s+/).filter(Boolean);
-  const texte = simplifier(
-    [event.titre, event.lieu, event.ville, event.site_nom].join(' '),
-  );
-  return mots.every((mot) => texte.includes(mot));
-}
-
-/** Range les événements par liste : le plus proche d'abord, sauf les passés. */
-export function repartir(
-  events: EventStaff[],
-  recherche: string,
-  jour = aujourdhui(),
-): Record<Filtre, EventStaff[]> {
-  const trouves = events.filter((e) => correspond(e, recherche));
+/**
+ * Range les événements par liste : en cours, puis le prochain planifié
+ * d'abord, puis le dernier passé d'abord.
+ */
+export function repartir(events: EventStaff[]): Record<Filtre, EventStaff[]> {
   const liste = (filtre: Filtre) => {
-    const sens = filtre === 'passes' || filtre === 'annules' ? -1 : 1;
-    return trouves
-      .filter((e) => filtreDe(e, jour) === filtre)
+    const sens = filtre === 'passes' ? -1 : 1;
+    return events
+      .filter((e) => filtreDe(e) === filtre)
       .sort((a, b) => sens * a.date_event.localeCompare(b.date_event));
   };
-  return {
-    a_venir: liste('a_venir'),
+  const listes = {
+    planifies: liste('planifies'),
     en_cours: liste('en_cours'),
     passes: liste('passes'),
-    brouillons: liste('brouillons'),
-    annules: liste('annules'),
   };
+  return {
+    tous: [...listes.en_cours, ...listes.planifies, ...listes.passes],
+    ...listes,
+  };
+}
+
+/** « 1 en cours aujourd'hui · 3 planifiés ». */
+export function resumer(listes: Record<Filtre, EventStaff[]>): string {
+  const planifies = listes.planifies.length;
+  return `${listes.en_cours.length} en cours aujourd'hui · ${planifies} ${
+    planifies > 1 ? 'planifiés' : 'planifié'
+  }`;
 }

@@ -1,269 +1,142 @@
 'use client';
 
-import {
-  CheckCircle,
-  ExternalLink,
-  FileText,
-  MoreHorizontal,
-  Pencil,
-  Play,
-  RotateCcw,
-  Trash2,
-  Undo2,
-  Users,
-  XCircle,
-} from 'lucide-react';
+import { Check, MoreHorizontal, Pencil, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { ConfirmationDialog } from '@/components/ui/dialog/confirmation-dialog/confirmation-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown/dropdown';
-import { useNotifications } from '@/components/ui/notifications';
 import { paths } from '@/config/paths';
 import {
-  useCloseEvent,
-  useReopenEvent,
-  useRestoreEvent,
-  useStartEvent,
-} from '@/features/events/api/event-actions';
-import { AnnulerEvenementDialog } from '@/features/events/components/annuler-evenement-dialog';
-import { CampaignDossierDialog } from '@/features/events/components/campaign-dossier-dialog';
-import { DemarrerBrouillonDialog } from '@/features/events/components/demarrer-brouillon-dialog';
-import { SupprimerEvenementDialog } from '@/features/events/components/supprimer-evenement-dialog';
+  type GesteEvenement,
+  GesteEvenementDialog,
+} from '@/features/events/components/geste-evenement-dialog';
 import type { EventStaff } from '@/features/events/types/schemas';
-import {
-  CAPABILITY,
-  hasCapability,
-  useMyCapabilities,
-} from '@/lib/capabilities';
+import { aujourdhui } from '@/features/events/utils/filtres-evenements';
+import { nombreInscrits } from '@/features/events/utils/libelles';
+import { CAPABILITY, useHasCapability } from '@/lib/capabilities';
 
-/**
- * Actions d'un événement.
- *
- * Les deux gestes du quotidien — pointer les inscrits et faire avancer le
- * statut — étaient enfouis dans le menu « … », donc invisibles : depuis la
- * liste, rien ne montrait qu'on pouvait faire un check-in. Ils passent en
- * boutons explicites ; le menu ne garde que le secondaire et le destructif.
- *
- * Sorti de `page.tsx` pour être testable : un fichier de page Next.js ne peut
- * pas exporter autre chose que ce que le routeur attend.
- */
+const LIBELLES: Record<GesteEvenement, string> = {
+  supprimer: 'Supprimer',
+  annuler: "Annuler l'événement",
+  cloturer: 'Clôturer',
+  retablir: "Rétablir l'événement",
+  rouvrir: 'Rouvrir',
+};
+const DEFINITIFS: GesteEvenement[] = ['supprimer', 'annuler'];
+
+/** Gestes que le serveur accepte dans l'état de l'événement. */
+function gestesPossibles(
+  event: EventStaff,
+  peutRetablir: boolean,
+): GesteEvenement[] {
+  switch (event.statut) {
+    case 'planifie':
+      // Sans limite de places, la liste ne sait pas s'il y a des inscrits : la
+      // fenêtre le lit, et bloque la suppression s'il y en a.
+      return nombreInscrits(event) ? ['annuler'] : ['supprimer', 'annuler'];
+    case 'en_cours':
+      return ['cloturer', 'annuler'];
+    case 'termine':
+      // Le dernier jour passé, les absents le sont vraiment.
+      return peutRetablir &&
+        (event.date_fin ?? event.date_event) >= aujourdhui()
+        ? ['rouvrir']
+        : [];
+    default:
+      return peutRetablir ? ['retablir'] : [];
+  }
+}
+
+/** Un geste principal par ligne ; le reste dans le menu. */
 export function EventActions({ event }: { event: EventStaff }) {
-  const { addNotification } = useNotifications();
-  const [dossierOuvert, setDossierOuvert] = useState(false);
-  const { mutate: start, isPending: starting } = useStartEvent(event.id);
-  const { mutate: close, isPending: closing } = useCloseEvent(event.id);
-  // Fenêtres pilotées par état : ouvertes depuis un élément du menu, elles ne
-  // peuvent pas vivre DANS le menu, qui se referme.
-  const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
-  const [confirmerSuppression, setConfirmerSuppression] = useState(false);
-  const [confirmerDemarrage, setConfirmerDemarrage] = useState(false);
-  const { mutate: restore, isPending: restoring } = useRestoreEvent(event.id, {
-    onSuccess: () =>
-      addNotification({
-        type: 'success',
-        title: 'Événement rétabli',
-        message:
-          "L'événement est de nouveau planifié. Les inscrits sont prévenus qu'il est maintenu.",
-      }),
-    onError: () =>
-      addNotification({
-        type: 'error',
-        title: 'Rétablissement impossible',
-        message: "L'événement n'a pas pu être rétabli. Il reste annulé.",
-      }),
-  });
-
-  const { mutate: reopen, isPending: reopening } = useReopenEvent(event.id, {
-    onSuccess: ({ inscriptions_remises }) =>
-      addNotification({
-        type: 'success',
-        title: 'Événement rouvert',
-        message: `${inscriptions_remises} inscription(s) marquée(s) absente(s) sont de nouveau inscrites.`,
-      }),
-  });
-
-  // Même capacité que le serveur (`CanRestoreEvent`, `CanReopenEvent`) : l'écran et l'API ne
-  // peuvent pas diverger. `config.manage` reproduit l'accès administrateur.
-  const { data: capacites } = useMyCapabilities();
-  const peutRetablir = hasCapability(capacites, CAPABILITY.CONFIG_MANAGE);
-
-  const isClosed = event.statut === 'annule' || event.statut === 'termine';
-  const estPlanifie = event.statut === 'planifie';
-  // Sans lien avec le statut : un événement commencé peut être absent du site.
-  const estBrouillon = event.publication === 'brouillon';
+  const [geste, setGeste] = useState<GesteEvenement | null>(null);
+  // Même capacité que le serveur (`EventRestoreApi`, `EventReopenApi`).
+  const peutRetablir = useHasCapability(CAPABILITY.CONFIG_MANAGE);
+  const gestes = gestesPossibles(event, peutRetablir);
+  const modifiable = event.statut === 'planifie';
+  const brouillon = modifiable && event.publication === 'brouillon';
+  const inscrits = paths.events.staff.inscriptions.getHref(event.id);
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {/* Le check-in se fait sur l'écran Inscriptions : on y mène directement. */}
-      <Button variant="outline" size="sm" asChild>
-        <Link href={paths.events.staff.inscriptions.getHref(event.id)}>
-          <Users className="mr-1.5 size-4" />
-          Inscrits
-        </Link>
-      </Button>
-
-      {/* Modifiable tant que le dépistage n'a pas commencé : ensuite, la date
-          et le site décrivent ce qui s'est réellement passé. */}
-      {estPlanifie && (
-        <Button
-          variant={estBrouillon ? 'default' : 'outline'}
-          size="sm"
-          asChild
-        >
-          <Link href={paths.events.staff.edit.getHref(event.id)}>
-            <Pencil className="mr-1.5 size-4" />
-            {estBrouillon ? 'Continuer' : 'Modifier'}
+    <div className="flex items-center justify-end gap-2">
+      {brouillon ? (
+        <Button variant="outline" asChild>
+          <Link
+            href={paths.events.staff.edit.getHref(event.id)}
+            aria-label={`Continuer le brouillon ${event.titre}`}
+          >
+            <Pencil aria-hidden="true" />
+            Continuer
           </Link>
         </Button>
-      )}
-
-      {/* Un brouillon se démarre aussi, mais depuis le menu : l'action
-          attendue est de le finir. */}
-      {estPlanifie && !estBrouillon && (
-        <Button
-          size="sm"
-          onClick={() => start()}
-          disabled={starting}
-          className="bg-emerald-700 hover:bg-emerald-800"
-        >
-          <Play className="mr-1.5 size-4" />
-          Démarrer
+      ) : event.statut === 'en_cours' ? (
+        <Button asChild>
+          <Link href={inscrits} aria-label={`Pointer : ${event.titre}`}>
+            <Check aria-hidden="true" />
+            Pointer
+          </Link>
         </Button>
-      )}
-      {/* Confirmation : la clôture marque absents tous les inscrits non
-          pointés. Le 16/09/2026, un clic la veille de l'événement en a
-          marqué 29 à tort. */}
-      {event.statut === 'en_cours' && (
-        <ConfirmationDialog
-          icon="danger"
-          title="Clôturer l'événement ?"
-          body="Les inscrits qui n'ont pas été pointés seront marqués absents."
-          cancelButtonText="Annuler"
-          isDone={!closing}
-          triggerButton={
-            <Button size="sm" variant="secondary" disabled={closing}>
-              <CheckCircle className="mr-1.5 size-4" />
-              Clôturer
-            </Button>
-          }
-          confirmButton={
-            <Button
-              variant="destructive"
-              onClick={() => close()}
-              disabled={closing}
-            >
-              Clôturer l&apos;événement
-            </Button>
-          }
-        />
-      )}
-
-      {/* modal={false} : la fenêtre de confirmation s'ouvre depuis ce menu.
-          Menu modal + fenêtre modale se disputent le focus et laissent le
-          `pointer-events: none` de Radix bloqué sur la page. */}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-8">
-            <MoreHorizontal className="size-4" />
-            <span className="sr-only">Autres actions</span>
+      ) : (
+        event.statut !== 'annule' && (
+          <Button variant="outline" asChild>
+            <Link href={inscrits} aria-label={`Inscrits : ${event.titre}`}>
+              <Users aria-hidden="true" />
+              Inscrits
+            </Link>
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          {estBrouillon && estPlanifie && (
-            <DropdownMenuItem onSelect={() => setConfirmerDemarrage(true)}>
-              <Play className="mr-2 size-4" />
-              Démarrer
-            </DropdownMenuItem>
-          )}
-          {!estBrouillon && (
-            <DropdownMenuItem asChild>
-              <Link href={`/public/evenements/${event.slug}`} target="_blank">
-                <ExternalLink className="mr-2 size-4" />
-                Page publique
-              </Link>
-            </DropdownMenuItem>
-          )}
-          {/* Sans ce dossier, le rapport d'activité de la campagne reste
-              générique : la justification, les objectifs, la méthodologie et
-              l'équipe ne se déduisent d'aucun examen. */}
-          <DropdownMenuItem onSelect={() => setDossierOuvert(true)}>
-            <FileText className="mr-2 size-4" />
-            Dossier de campagne
-          </DropdownMenuItem>
-          {!isClosed && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => setConfirmerAnnulation(true)}
-                className="text-red-600"
-              >
-                <XCircle className="mr-2 size-4" />
-                Annuler l&apos;événement
-              </DropdownMenuItem>
-            </>
-          )}
-          {/* L'annulation était irréversible : le 14/09/2026, un événement
-              annulé par erreur a dû être corrigé en base de production. */}
-          {event.statut === 'annule' && peutRetablir && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => restore()} disabled={restoring}>
-                <RotateCcw className="mr-2 size-4" />
-                Rétablir l&apos;événement
-              </DropdownMenuItem>
-            </>
-          )}
-          {event.statut === 'termine' && peutRetablir && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => reopen()} disabled={reopening}>
-                <Undo2 className="mr-2 size-4" />
-                Rouvrir l&apos;événement
-              </DropdownMenuItem>
-            </>
-          )}
-          {estPlanifie && (
-            <DropdownMenuItem
-              onClick={() => setConfirmerSuppression(true)}
-              className="text-red-600"
+        )
+      )}
+
+      {/* modal={false} : la question s'ouvre depuis ce menu. Menu modal et
+          fenêtre modale se disputent le focus et laissent le
+          `pointer-events: none` de Radix bloqué sur la page. */}
+      {(modifiable || gestes.length > 0) && (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Autres actions pour ${event.titre}`}
             >
-              <Trash2 className="mr-2 size-4" />
-              Supprimer
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <CampaignDossierDialog
-        event={event}
-        ouvert={dossierOuvert}
-        onOuvertChange={setDossierOuvert}
-      />
-
-      {confirmerDemarrage && (
-        <DemarrerBrouillonDialog
-          event={event}
-          onFermer={() => setConfirmerDemarrage(false)}
-        />
+              <MoreHorizontal aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            {modifiable && (
+              <DropdownMenuItem asChild>
+                <Link href={paths.events.staff.edit.getHref(event.id)}>
+                  Modifier
+                </Link>
+              </DropdownMenuItem>
+            )}
+            {gestes.map((g) => (
+              <DropdownMenuItem
+                key={g}
+                onSelect={() => setGeste(g)}
+                className={
+                  DEFINITIFS.includes(g)
+                    ? 'text-danger focus:text-danger'
+                    : undefined
+                }
+              >
+                {LIBELLES[g]}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
-      {confirmerAnnulation && (
-        <AnnulerEvenementDialog
+
+      {geste && (
+        <GesteEvenementDialog
+          geste={geste}
           event={event}
-          onFermer={() => setConfirmerAnnulation(false)}
-        />
-      )}
-      {confirmerSuppression && (
-        <SupprimerEvenementDialog
-          event={event}
-          onFermer={() => setConfirmerSuppression(false)}
+          onFermer={() => setGeste(null)}
         />
       )}
     </div>
