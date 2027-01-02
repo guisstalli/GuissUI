@@ -6,7 +6,7 @@ import {
   REPORT_STATUS,
   REPORT_STATUS_LABELS,
   type ReportStatus,
-} from '../types';
+} from '../../types';
 
 const VARIANTES: Record<ReportStatus, ComponentProps<typeof Badge>['variant']> =
   {
@@ -20,7 +20,7 @@ const VARIANTES: Record<ReportStatus, ComponentProps<typeof Badge>['variant']> =
   };
 
 /** État d'un rapport. Un état inconnu, ajouté par l'API, s'affiche tel quel. */
-export function ReportStatusBadge({ status }: { status: string }) {
+export function EtatRapport({ status }: { status: string }) {
   const connu = status as ReportStatus;
   return (
     <Badge variant={VARIANTES[connu] ?? 'neutre'}>

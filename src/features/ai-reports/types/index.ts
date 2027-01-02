@@ -190,13 +190,6 @@ export const conversationDetailSchema = z.object({
   messages: z.array(conversationMessageSchema),
 });
 
-export const capabilitySchema = z.object({
-  key: z.string(),
-  display_name: z.string(),
-  risk_tier: z.string(),
-  healthy: z.boolean(),
-});
-
 export type ReportListItem = z.infer<typeof reportListItemSchema>;
 export type ReportDetail = z.infer<typeof reportDetailSchema>;
 export type SourceDisplay = z.infer<typeof sourceDisplaySchema>;
@@ -206,7 +199,6 @@ export type ReportArtifact = z.infer<typeof reportArtifactSchema>;
 export type ConversationListItem = z.infer<typeof conversationListItemSchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
 export type ConversationDetail = z.infer<typeof conversationDetailSchema>;
-export type Capability = z.infer<typeof capabilitySchema>;
 
 /** Réponse du POST generate (202 Accepted — génération asynchrone Celery) */
 export type GenerateReportResponse = {
@@ -217,100 +209,33 @@ export type GenerateReportResponse = {
 // Schémas Zod — formulaires
 // =============================================================================
 
-export const generateReportFormSchema = z
+/** Valeur du type « Autre demande », qui n'a pas de recette côté serveur. */
+export const AUTRE_DEMANDE = 'autre';
+
+export const genererRapportSchema = z
   .object({
-    report_type: z.string().optional(),
-    prompt: z.string().max(5000, 'Maximum 5000 caractères').optional(),
-    upload: z.instanceof(File).optional(),
+    type: z.string().min(1, 'Choisissez le type de rapport.'),
+    site: z.string(),
+    periode: z.enum(['jour', 'semaine', 'mois']),
+    consignes: z.string().trim().max(4000, 'Maximum 4000 caractères'),
   })
-  .refine(
-    (data) =>
-      (data.report_type?.trim() ?? '') !== '' ||
-      (data.prompt?.trim() ?? '') !== '',
-    {
-      message: 'Fournir un type de rapport et/ou une description libre',
-      path: ['prompt'],
-    },
-  );
-export type GenerateReportFormValues = z.infer<typeof generateReportFormSchema>;
-
-export const rejectReportFormSchema = z.object({
-  reason: z
-    .string()
-    .min(10, 'Le motif doit faire au moins 10 caractères')
-    .max(2000, 'Maximum 2000 caractères'),
-});
-export type RejectReportFormValues = z.infer<typeof rejectReportFormSchema>;
-
-export const DELIVER_CHANNELS = ['email', 'whatsapp'] as const;
-export type DeliverChannel = (typeof DELIVER_CHANNELS)[number];
-
-export const DELIVER_CHANNEL_LABELS: Record<DeliverChannel, string> = {
-  email: 'Email (PDF en pièce jointe)',
-  whatsapp: 'WhatsApp (lien de téléchargement)',
-};
-
-/** Découpe une saisie libre (virgules, points-virgules, retours ligne) en liste. */
-export const splitRecipients = (raw?: string): string[] =>
-  (raw ?? '')
-    .split(/[\n,;]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_PATTERN = /^\+?[0-9][0-9\s.-]{6,20}$/;
-
-export const deliverReportFormSchema = z
-  .object({
-    channels: z
-      .array(z.enum(DELIVER_CHANNELS))
-      .min(1, 'Sélectionner au moins un canal de diffusion'),
-    /** Adresses séparées par virgule / point-virgule / retour ligne */
-    emails: z.string().optional(),
-    /** Numéros au format international, séparés par virgule / retour ligne */
-    phones: z.string().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.channels.includes('email')) {
-      const emails = splitRecipients(data.emails);
-      if (emails.length === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['emails'],
-          message: 'Au moins une adresse email est requise pour ce canal',
-        });
-      } else {
-        const invalid = emails.find((e) => !EMAIL_PATTERN.test(e));
-        if (invalid) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['emails'],
-            message: `Adresse invalide : « ${invalid} »`,
-          });
-        }
-      }
+  .superRefine(({ type, site, consignes }, ctx) => {
+    if (type === 'single_site' && !site) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['site'],
+        message: 'Choisissez le site.',
+      });
     }
-    if (data.channels.includes('whatsapp')) {
-      const phones = splitRecipients(data.phones);
-      if (phones.length === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['phones'],
-          message: 'Au moins un numéro WhatsApp est requis pour ce canal',
-        });
-      } else {
-        const invalid = phones.find((p) => !PHONE_PATTERN.test(p));
-        if (invalid) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['phones'],
-            message: `Numéro invalide : « ${invalid} » (format international attendu, ex. +221771234567)`,
-          });
-        }
-      }
+    if (type === AUTRE_DEMANDE && !consignes) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['consignes'],
+        message: 'Écrivez ce que le rapport doit contenir.',
+      });
     }
   });
-export type DeliverReportFormValues = z.infer<typeof deliverReportFormSchema>;
+export type GenererRapportValues = z.infer<typeof genererRapportSchema>;
 
 // =============================================================================
 // Chat — modèle de VUE du fil (dérivé du cache TanStack + bulles en vol)

@@ -9,7 +9,7 @@ import { paths } from '@/config/paths';
 import { useReportPolling } from '../../hooks/use-report-polling';
 import type { ReportArtifact } from '../../types';
 import { titreDuRapport } from '../../utils/titre-rapport';
-import { ReportStatusBadge } from '../report-status-badge';
+import { EtatRapport } from '../rapports/etat-rapport';
 
 function Ligne({ rapport }: { rapport: ReportArtifact }) {
   const { data } = useReportPolling(rapport.report_id);
@@ -23,7 +23,7 @@ function Ligne({ rapport }: { rapport: ReportArtifact }) {
       <span className="font-semibold">
         {titreDuRapport(data?.report_type ?? rapport.report_type)}
       </span>
-      <ReportStatusBadge status={data?.status ?? rapport.status} />
+      <EtatRapport status={data?.status ?? rapport.status} />
     </LigneLien>
   );
 }

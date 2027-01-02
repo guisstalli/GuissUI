@@ -224,7 +224,7 @@ export const PERMISSIONS = {
   // Analytics
   'analytics:view': 'Voir les analytics',
 
-  // IA — assistant analytique + rapports (miroir de AI_REPORT_ROLES backend)
+  // IA — assistant analytique + rapports. Rapports : médecin et super-utilisateur (P16)
   'ai-reports:view': 'Voir les rapports IA',
   'ai-reports:generate': 'Poser une question IA et générer des rapports',
   'ai-reports:approve': 'Approuver ou rejeter un rapport IA',
@@ -356,10 +356,6 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'drivers:restore',
     'drivers:view-deleted',
     'drivers:bulk-import',
-    'ai-reports:view',
-    'ai-reports:generate',
-    'ai-reports:approve',
-    'ai-reports:deliver',
   ],
 
   // STAFF : accueil (patients, RDV, facturation, événements) — pas d'écriture d'examens ni de gestion comptes
@@ -393,9 +389,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'billing:view',
     'sites:view',
     'settings:view',
-    // IA : STAFF peut consulter/générer, mais pas approuver ni diffuser
-    // (AI_REPORT_ROLES backend : approve/deliver = ADMIN/SUPERUSER/DOCTEUR)
-    'ai-reports:view',
+    // L'assistant seulement : les rapports sont au médecin (P16).
     'ai-reports:generate',
   ],
 

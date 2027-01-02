@@ -6,42 +6,17 @@ import { api } from '@/lib/api-client';
 import type { GenerateReportResponse } from '../types';
 
 type GenerateReportInput = {
+  /** Absent pour une demande libre, décrite par `prompt`. */
   report_type?: string;
   prompt?: string;
-  filters?: Record<string, unknown>;
-  /** Document de référence : définit le FORMAT (structure), jamais les données */
-  upload?: File;
+  filters: { date_start: string; date_end: string; site_id?: number[] };
 };
 
-/**
- * Demande de génération — 202 Accepted : le backend rend {report_id} et
- * génère en asynchrone (Celery). L'appelant ouvre le détail et polle.
- *
- * Multipart uniquement si un fichier est joint ; `filters` doit alors être
- * sérialisé en chaîne JSON (le serializer backend re-parse la chaîne).
- */
+/** Demande de rapport : le serveur répond 202 et le rédige ensuite. */
 export const generateReport = (
   input: GenerateReportInput,
-): Promise<GenerateReportResponse> => {
-  if (input.upload) {
-    const formData = new FormData();
-    if (input.report_type) formData.append('report_type', input.report_type);
-    if (input.prompt) formData.append('prompt', input.prompt);
-    formData.append('filters', JSON.stringify(input.filters ?? {}));
-    formData.append('upload', input.upload);
-    return api.upload('/ai-reports/generate/', formData);
-  }
-
-  return api.post(
-    '/ai-reports/generate/',
-    {
-      report_type: input.report_type || undefined,
-      prompt: input.prompt || undefined,
-      filters: input.filters ?? {},
-    },
-    { delaiMs: DELAIS.IA_MS },
-  );
-};
+): Promise<GenerateReportResponse> =>
+  api.post('/ai-reports/generate/', input, { delaiMs: DELAIS.IA_MS });
 
 export const useGenerateReport = ({
   mutationConfig,
