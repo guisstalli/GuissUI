@@ -46,13 +46,11 @@ test('bouton Nouvel événement ouvre le formulaire de création', async ({
 });
 
 test('clic événement navigue vers détail', async ({ page }) => {
-  await page.goto('/gestion/evenements');
+  await page.goto('/gestion/evenements?statut=en_cours');
   await page.waitForLoadState('networkidle');
-  // La route `/evenements` n'existe pas : les vraies sont
-  // `/gestion/evenements` et `/public/evenements`. Le test partait donc d'une
-  // page morte, y trouvait un lien quelconque, et attendait une URL qui ne
-  // pouvait jamais venir. Depuis la liste, un événement mène à ses
-  // inscriptions (voir src/app/gestion/evenements/page.tsx).
+  // Un événement mène à ses inscriptions. On part de la liste « En cours » :
+  // « À venir », la liste ouverte par défaut, est vide dans les données de test,
+  // dont le seul événement planifié porte une date fixe, aujourd'hui passée.
   const firstLink = page.locator('a[href$="/inscriptions"]').first();
   await expect(firstLink).toBeVisible({ timeout: 8000 });
   await firstLink.click();
