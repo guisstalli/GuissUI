@@ -12,6 +12,7 @@ import { rendrePage } from '@/testing/rendre-page';
 import { screen, waitFor, within } from '@/testing/test-utils';
 import { aujourdhui } from '@/utils/dates-fr';
 
+import nextConfig from '../../../../next.config.mjs';
 import FacturationPage from '../page';
 
 vi.mock('next/navigation', () => import('@/testing/navigation-de-test'));
@@ -301,6 +302,14 @@ describe('Facturation : la liste', () => {
     );
     expect(listes).toHaveLength(0);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  test('l’ancienne fiche d’une facture mène à la liste', async () => {
+    expect(await nextConfig.redirects()).toContainEqual({
+      source: '/facturation/:id(\\d+)',
+      destination: '/facturation',
+      permanent: false,
+    });
   });
 
   test('liste vide, puis liste en panne', async () => {
