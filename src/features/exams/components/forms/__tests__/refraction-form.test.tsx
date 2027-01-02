@@ -157,6 +157,16 @@ describe('RefractionForm : acuité avec la nouvelle correction', () => {
     expect(lire('refraction.od_visual_acuity_avec_correction')).toBe(9);
   });
 
+  it('une valeur entre deux lignes se tape aussi, aux deux endroits', async () => {
+    const { lire } = monter({ correction: true });
+    const carte = screen
+      .getAllByRole('textbox', { name: 'Au clavier, ligne lue' })
+      .at(-3)!;
+    await userEvent.type(carte, '7,5');
+    expect(lire('visualAcuity.avac_od_prescrite')).toBe(7.5);
+    expect(lire('refraction.od_visual_acuity_avec_correction')).toBe(7.5);
+  });
+
   it('une acuité lue demande les trois, comme l’API ; la retirer n’en demande plus', async () => {
     const { form, lire } = monter({
       correction: true,

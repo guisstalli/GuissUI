@@ -6,6 +6,7 @@ import { monterFormulaire } from '../../../utils/__tests__/formulaire-examen';
 import { mapVisualAcuityApiToForm } from '../../../utils/api-to-form-mappers';
 import { mapVisualAcuityFormToApi } from '../../../utils/form-to-api-mappers';
 import { afficherErreurs } from '../../../utils/valider-section';
+import { lireAcuite } from '../echelle-monoyer';
 import { VisualAcuityForm } from '../visual-acuity-form';
 
 const ouvrir = (valeurs: Record<string, unknown> = {}) =>
@@ -52,12 +53,60 @@ describe('échelle de Monoyer', () => {
 
   it('une frappe non reconnue ne s’affiche pas et se dit', async () => {
     const { lire } = ouvrir();
-    await userEvent.type(clavier(), '0,5');
+    await userEvent.type(clavier(), '11');
     expect(screen.getByText(/Valeur non reconnue/)).toBeVisible();
-    expect(clavier()).toHaveValue('0,');
+    expect(clavier()).toHaveValue('1');
+    expect(lire('visualAcuity.avsc_od')).toBe(1);
+
+    await userEvent.clear(clavier());
+    await userEvent.type(clavier(), '0,');
     await userEvent.tab();
     expect(clavier()).toHaveValue('0');
     expect(lire('visualAcuity.avsc_od')).toBe(0);
+  });
+
+  // L'ancien champ prenait tout nombre de 0 à 10, au millième.
+  it.each([
+    ['0,5', 0.5],
+    ['0.63', 0.63],
+    ['2,5', 2.5],
+    ['7,125', 7.125],
+    [',8', 0.8],
+  ])('« %s » se tape entre deux lignes et se relit', async (texte, valeur) => {
+    const { lire } = ouvrir();
+    await userEvent.type(clavier(), texte);
+    expect(screen.queryByText(/Valeur non reconnue/)).not.toBeInTheDocument();
+    expect(lire('visualAcuity.avsc_od')).toBe(valeur);
+    expect(clavier()).toHaveValue(texte);
+
+    const ecrite = String(valeur).replace('.', ',');
+    await userEvent.tab();
+    expect(clavier()).toHaveValue(ecrite);
+    expect(screen.getByText(ecrite)).toBeVisible();
+    within(echelle(SANS_OD))
+      .getAllByRole('radio')
+      .forEach((r) => expect(r).not.toBeChecked());
+  });
+
+  it('aucune valeur de l’ancien champ n’est perdue, même frappe après frappe', () => {
+    for (let milliemes = 0; milliemes <= 10_000; milliemes += 1) {
+      const valeur = milliemes / 1000;
+      for (const texte of [
+        String(valeur),
+        String(valeur).replace('.', ','),
+        valeur.toFixed(3),
+      ]) {
+        expect([texte, lireAcuite(texte)]).toEqual([texte, valeur]);
+      }
+      const ecrit = valeur.toFixed(3);
+      for (let i = 1; i < ecrit.length; i += 1) {
+        expect(lireAcuite(ecrit.slice(0, i))).not.toBeUndefined();
+      }
+    }
+    for (const refuse of ['11', '10,001', '-1', 'a', '1,2345', '1,2,3']) {
+      expect([refuse, lireAcuite(refuse)]).toEqual([refuse, undefined]);
+    }
+    expect(lireAcuite('')).toBeNull();
   });
 
   it('une ancienne valeur hors de l’échelle reste affichée et gardée', () => {
