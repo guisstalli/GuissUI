@@ -195,4 +195,12 @@ export const avecConclusion = (
 
 export const rendreConclusion = (
   props: Partial<Props> & { examen: ExamenDetailApi },
-) => render(<Cadre {...props} />);
+) => {
+  const view = render(<Cadre {...props} />);
+  return {
+    ...view,
+    /** L'examen relu du serveur, sans quitter la page. */
+    relire: (examen: ExamenDetailApi) =>
+      view.rerender(<Cadre {...props} examen={examen} />),
+  };
+};

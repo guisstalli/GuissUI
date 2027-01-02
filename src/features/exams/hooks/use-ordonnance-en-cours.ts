@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 
 import { useNotifications } from '@/components/ui/notifications';
@@ -11,6 +11,8 @@ import {
   useMyCapabilities,
 } from '@/lib/capabilities';
 
+import { getAdultExamQueryOptions } from '../api/adult/get-adult-exams';
+import { getChildExamQueryOptions } from '../api/child/get-child-exams';
 import {
   getOrdonnancePrefillQueryOptions,
   type OrdonnancePrefill,
@@ -21,8 +23,11 @@ import {
   useExamOrdonnances,
 } from '../api/ordonnances';
 import type { TypeExamen } from '../api/valider-conclusion';
-import type { RefractionApi } from '../types/api-schemas';
-import { mapRefractionApiToForm } from '../utils/api-to-form-mappers';
+import {
+  type Correction,
+  correctionPrescrite,
+  valeursCorrection,
+} from '../utils/correction-ordonnance';
 import { type ExamenDetailApi, techniqueDe } from '../utils/mesures-du-jour';
 import {
   buildPrescriptionData,
@@ -34,7 +39,7 @@ import {
   type PrescriptionData,
 } from '../utils/ordonnance-schema';
 
-type Correction = NonNullable<PrescriptionData['correction_optique']>;
+import { useSuiviRefraction } from './use-suivi-refraction';
 
 const oeil = (valeurs?: {
   sphere?: number | null;
@@ -64,47 +69,6 @@ function valeursFormulaire(
     notes_generales: donnees.notes_generales ?? '',
     prochain_rdv: donnees.prochain_rdv ?? '',
   };
-}
-
-/**
- * Correction prescrite à la réfraction, et elle seule : l'API comble chaque
- * valeur absente par la mesure, ce qui écrirait un verre que personne n'a prescrit.
- */
-function depuisPrescription(
-  refraction: RefractionApi | null | undefined,
-): PrescriptionData | null {
-  const r = mapRefractionApiToForm(refraction);
-  if (!r) return null;
-  const correction = {
-    od: {
-      sphere: r.od_sphere_avec_correction,
-      cylindre: r.od_cylinder_avec_correction,
-      axe: r.od_axis_avec_correction,
-    },
-    og: {
-      sphere: r.og_sphere_avec_correction,
-      cylindre: r.og_cylinder_avec_correction,
-      axe: r.og_axis_avec_correction,
-    },
-  };
-  const prescrite = [
-    correction.od.sphere,
-    correction.od.cylindre,
-    correction.og.sphere,
-    correction.og.cylindre,
-    r.addition_od,
-    r.addition_og,
-  ].some((valeur) => typeof valeur === 'number');
-  return prescrite
-    ? {
-        correction_optique: {
-          ...correction,
-          addition_od: r.addition_od,
-          addition_og: r.addition_og,
-          dp: r.dp,
-        },
-      }
-    : null;
 }
 
 /** Sans prescription : la réfraction mesurée, dite telle à l'écran. */
@@ -205,7 +169,11 @@ export function useOrdonnanceEnCours({
   const optique = useVolet('optique');
   const [repriseEnCours, setRepriseEnCours] = useState(false);
   const [repriseEchouee, setRepriseEchouee] = useState(false);
-  const [repriseMesuree, setRepriseMesuree] = useState(false);
+
+  const refraction = examen && techniqueDe(type, examen)?.refraction;
+  const suivi = useSuiviRefraction(optique.form);
+  const { suivre } = suivi;
+  useEffect(() => void suivre(refraction), [refraction, suivre]);
 
   const enregistrees = {
     medicamenteuse: findOrdonnance(liste.data, 'MEDICAMENTEUSE'),
@@ -216,6 +184,7 @@ export function useOrdonnanceEnCours({
     const volet = mode === 'optique' ? optique : medicaments;
     const enregistree = enregistrees[mode];
     if (enregistree) {
+      if (mode === 'optique') suivi.commencer(refraction);
       volet.ouvrir(
         (enregistree.prescription_data as PrescriptionData | null) ?? undefined,
         'serveur',
@@ -227,12 +196,10 @@ export function useOrdonnanceEnCours({
       return;
     }
     setRepriseEchouee(false);
-    const prescrite = depuisPrescription(
-      examen && techniqueDe(type, examen)?.refraction,
-    );
-    setRepriseMesuree(!prescrite);
+    const prescrite = correctionPrescrite(refraction);
     if (prescrite) {
-      volet.ouvrir(prescrite, 'nouvelle');
+      suivi.commencer(refraction);
+      volet.ouvrir({ correction_optique: prescrite }, 'nouvelle');
       return;
     }
     setRepriseEnCours(true);
@@ -240,9 +207,15 @@ export function useOrdonnanceEnCours({
       const prefill = await queryClient.fetchQuery(
         getOrdonnancePrefillQueryOptions(type, examId),
       );
-      volet.ouvrir(depuisMesure(prefill), 'nouvelle');
+      const mesuree = depuisMesure(prefill);
+      suivi.commencer(
+        refraction,
+        valeursCorrection(mesuree.correction_optique),
+      );
+      volet.ouvrir(mesuree, 'nouvelle');
     } catch {
       setRepriseEchouee(true);
+      suivi.commencer(refraction, valeursCorrection(null));
       volet.ouvrir(undefined, 'nouvelle');
     } finally {
       setRepriseEnCours(false);
@@ -283,9 +256,48 @@ export function useOrdonnanceEnCours({
     return true;
   };
 
-  /** Rend faux si une ordonnance est incomplète ou refusée. */
+  /**
+   * Avant d'envoyer des lunettes, relit la réfraction enregistrée : la page peut
+   * avoir un temps de retard sur elle. Rend faux s'il reste à voir ou à choisir.
+   */
+  const lunettesAJour = async (): Promise<boolean> => {
+    if (!optique.aEnregistrer()) return true;
+    let relu: ExamenDetailApi;
+    try {
+      relu = await (type === 'adulte'
+        ? queryClient.fetchQuery({
+            ...getAdultExamQueryOptions(examId),
+            staleTime: 0,
+          })
+        : queryClient.fetchQuery({
+            ...getChildExamQueryOptions(examId),
+            staleTime: 0,
+          }));
+    } catch {
+      addNotification({
+        type: 'error',
+        title: 'Ordonnance non envoyée',
+        message:
+          "La réfraction n'a pas pu être relue avant l'envoi. Votre saisie est conservée : réessayez.",
+      });
+      return false;
+    }
+    const nouveau = suivre(techniqueDe(type, relu)?.refraction);
+    if (!nouveau && !suivi.choixAttendu()) return true;
+    addNotification({
+      type: 'warning',
+      title: 'Réfraction modifiée',
+      message:
+        "L'ordonnance n'est pas partie. Vérifiez les lunettes, puis terminez de nouveau.",
+    });
+    return false;
+  };
+
+  /** Rend faux si une ordonnance est incomplète, à revoir ou refusée. */
   const enregistrer = async (): Promise<boolean> =>
-    (await enregistrerVolet(medicaments)) && (await enregistrerVolet(optique));
+    (await lunettesAJour()) &&
+    (await enregistrerVolet(medicaments)) &&
+    (await enregistrerVolet(optique));
 
   useGardeNavigation(
     () => medicaments.aEnregistrer() || optique.aEnregistrer(),
@@ -298,7 +310,9 @@ export function useOrdonnanceEnCours({
     optique,
     repriseEnCours,
     repriseEchouee,
-    repriseMesuree,
+    suivi,
+    /** Correction prescrite à la réfraction enregistrée ; `null` sans elle. */
+    prescrite: correctionPrescrite(refraction),
     ouvrir,
     enregistrer,
   };

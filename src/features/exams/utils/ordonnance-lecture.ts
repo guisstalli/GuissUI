@@ -7,7 +7,8 @@ import {
   type PrescriptionData,
 } from './ordonnance-schema';
 
-const lireCorrection = (
+/** « OD −1,25 · OG −2,00 · DP 62 mm » ; `null` si rien n'est écrit. */
+export const ecrireCorrection = (
   correction: NonNullable<PrescriptionData['correction_optique']>,
 ): string | null => {
   const morceaux = (['od', 'og'] as const).flatMap((oeil) => {
@@ -30,7 +31,7 @@ export function lignesOrdonnance(ordonnance: OrdonnanceListItem): string[] {
   const optique = ordonnance.type_ordonnance === 'OPTIQUE';
   const correction =
     optique && donnees.correction_optique
-      ? lireCorrection(donnees.correction_optique)
+      ? ecrireCorrection(donnees.correction_optique)
       : null;
   const notes = donnees.notes_generales || ordonnance.notes_generales;
   const rdv = donnees.prochain_rdv || ordonnance.prochain_rdv;
