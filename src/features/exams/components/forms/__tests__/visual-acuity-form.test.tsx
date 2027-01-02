@@ -1,7 +1,10 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { VisualAcuityApiSchema } from '../../../types/api-schemas';
 import { monterFormulaire } from '../../../utils/__tests__/formulaire-examen';
+import { mapVisualAcuityApiToForm } from '../../../utils/api-to-form-mappers';
+import { mapVisualAcuityFormToApi } from '../../../utils/form-to-api-mappers';
 import { afficherErreurs } from '../../../utils/valider-section';
 import { VisualAcuityForm } from '../visual-acuity-form';
 
@@ -179,4 +182,51 @@ describe('Parinaud', () => {
 it('ne demande plus la correction prescrite : elle est à la réfraction', () => {
   ouvrir();
   expect(screen.queryByText(/prescrite/i)).not.toBeInTheDocument();
+});
+
+describe('VisualAcuityForm : rouvrir puis enregistrer sans rien changer', () => {
+  const nombres = {
+    parinaud_od: '2.5',
+    parinaud_og: null,
+    parinaud_odg: '12.0',
+    avsc_od: '0.000',
+    avsc_og: '0.050',
+    avsc_odg: '7.500',
+    avac_od: '0.500',
+    avac_og: null,
+    avac_odg: '10.000',
+    avac_od_prescrite: '8.000',
+    avac_og_prescrite: '9.000',
+    avac_odg_prescrite: '10.000',
+  };
+
+  it.each([true, false, null])('porte des lunettes = %s', (porte_lunettes) => {
+    const autres = {
+      porte_lunettes,
+      correction: true,
+      avsc_od_stade: 'vblm',
+      avsc_og_stade: null,
+      avac_od_stade: null,
+      avac_og_stade: null,
+    };
+    const { form } = monterFormulaire(
+      <VisualAcuityForm namePrefix="visualAcuity" />,
+      {
+        visualAcuity: mapVisualAcuityApiToForm(
+          VisualAcuityApiSchema.parse({ id: 1, ...nombres, ...autres }),
+        ),
+      },
+    );
+    const envoi = mapVisualAcuityFormToApi(
+      form.getValues('visualAcuity') as never,
+    ) as Record<string, unknown>;
+
+    expect(envoi).toMatchObject(autres);
+    for (const [cle, valeur] of Object.entries(nombres)) {
+      expect([cle, envoi[cle] === null ? null : Number(envoi[cle])]).toEqual([
+        cle,
+        valeur === null ? null : Number(valeur),
+      ]);
+    }
+  });
 });

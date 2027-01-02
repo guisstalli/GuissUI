@@ -317,7 +317,7 @@ export function useChildExamPage() {
         cyclo_axe: null,
         dp: null,
         cycloplegie: null,
-        correction: false,
+        correction: null,
         od_sphere_avec_correction: null,
         od_cylinder_avec_correction: null,
         od_axis_avec_correction: null,
