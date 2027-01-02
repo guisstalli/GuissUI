@@ -252,6 +252,8 @@ export const paths = {
   aRelire: {
     getHref: (motif?: string) =>
       motif ? `/a-relire?motif=${encodeURIComponent(motif)}` : '/a-relire',
+    /** Troisième carte de l'écran : tous les motifs. */
+    examens: { getHref: () => '/a-relire#examens' },
   },
   signalements: {
     getHref: () => '/signalements',
