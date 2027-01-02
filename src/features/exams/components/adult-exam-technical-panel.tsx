@@ -42,20 +42,14 @@ export function AdultExamTechnicalPanel({
         value={technicalSubsection}
         onValueChange={(v) => setTechnicalSubsection(v as TechnicalSubsection)}
       >
-        <TabsList className="w-full justify-start rounded-none border-b bg-transparent p-0">
-          <TabsTrigger
-            value="acuity"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"
-          >
+        <TabsList variant="ligne" className="px-6">
+          <TabsTrigger value="acuity">
             Acuité Visuelle
             {sectionStatus.technical.acuity && (
               <Check className="ml-1 size-3 text-primary" />
             )}
           </TabsTrigger>
-          <TabsTrigger
-            value="refraction"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"
-          >
+          <TabsTrigger value="refraction">
             Réfraction
             {sectionStatus.technical.refraction && (
               <Check className="ml-1 size-3 text-primary" />
@@ -65,10 +59,7 @@ export function AdultExamTechnicalPanel({
               correction de tension (CTO) dépend de l'épaisseur cornéenne. Les
               séparer obligeait à passer de l'un à l'autre pour un même geste.
               La pastille n'apparaît que si les DEUX sont renseignées. */}
-          <TabsTrigger
-            value="tension"
-            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary"
-          >
+          <TabsTrigger value="tension">
             Tension Oculaire - Pachymétrie
             {sectionStatus.technical.tension &&
               sectionStatus.technical.pachymetry && (

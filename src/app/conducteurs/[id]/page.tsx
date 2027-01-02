@@ -376,25 +376,10 @@ export default function DriverDetailPage() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="w-full justify-start border-b border-border bg-transparent p-0">
-          <TabsTrigger
-            value="identite"
-            className="rounded-none border-b-2 border-transparent px-4 pb-3 pt-2 data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            État civil & contact
-          </TabsTrigger>
-          <TabsTrigger
-            value="antecedents"
-            className="rounded-none border-b-2 border-transparent px-4 pb-3 pt-2 data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            Antécédents médicaux
-          </TabsTrigger>
-          <TabsTrigger
-            value="examens"
-            className="rounded-none border-b-2 border-transparent px-4 pb-3 pt-2 data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            Examens réalisés
-          </TabsTrigger>
+        <TabsList variant="ligne">
+          <TabsTrigger value="identite">État civil & contact</TabsTrigger>
+          <TabsTrigger value="antecedents">Antécédents médicaux</TabsTrigger>
+          <TabsTrigger value="examens">Examens réalisés</TabsTrigger>
         </TabsList>
 
         {/* Tab: État civil & contact */}
