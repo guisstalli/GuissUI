@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { OrdonnanceListItem } from '../../api/ordonnances';
 import { lignesOrdonnance, prescripteur } from '../ordonnance-lecture';
 import {
+  buildPrescriptionData,
   MedicamentSchema,
   nombreOuVide,
   normalizeOeil,
+  OrdonnanceFormSchema,
 } from '../ordonnance-schema';
 
 const LIGNE = {
@@ -25,8 +27,26 @@ describe('œil concerné', () => {
     },
   );
 
-  it('sans œil, « les deux yeux »', () => {
-    expect(MedicamentSchema.parse(LIGNE).oeil).toBe('ODG');
+  it.each(['COLLYRE', 'POMMADE'])(
+    "%s : l'œil se choisit, rien n'est rempli d'avance",
+    (forme_galenique) => {
+      const lu = MedicamentSchema.safeParse({ ...LIGNE, forme_galenique });
+      expect(lu.error?.issues).toEqual([
+        expect.objectContaining({ path: ['oeil'] }),
+      ]);
+    },
+  );
+
+  it('sans œil, un comprimé part pour « les deux yeux »', () => {
+    const ligne = MedicamentSchema.parse({
+      ...LIGNE,
+      forme_galenique: 'COMPRIMES',
+    });
+    const { medicaments } = buildPrescriptionData(
+      OrdonnanceFormSchema.parse({ medicaments: [ligne] }),
+      'medicamenteuse',
+    );
+    expect(medicaments?.[0].oeil).toBe('ODG');
   });
 
   it.each([

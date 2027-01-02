@@ -236,7 +236,7 @@ export function buildPrescriptionData(
  */
 export function normalizeMedicaments(
   medicaments: PrescriptionData['medicaments'],
-): LigneMedicament[] {
+): (LigneMedicament & { oeil: OeilConcerne })[] {
   if (!medicaments) return [];
   return medicaments.map((m) => ({
     medicament_id: m.medicament_id ?? null,

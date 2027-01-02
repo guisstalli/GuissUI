@@ -109,7 +109,7 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 | Vision binoculaire | reflet pupillaire autre que rouge | la latéralité et une précision |
 | Vision binoculaire | test de l'écran autre qu'orthotropie | la direction, de loin comme de près |
 | Examen clinique enfant | fond d'œil anormal | une précision |
-| Ordonnance | un médicament | le nom et la posologie ; l'œil part sur « Les deux yeux » |
+| Ordonnance | un médicament | le nom et la posologie ; l'œil aussi pour un collyre ou une pommade |
 | Segment antérieur | transparence anormale | le type et la quantité |
 | Segments antérieur et postérieur | valeur « Autre » | une précision |
 | Segment postérieur | papille normale et C/D de 0,4 ou plus, une fois arrondi au dixième | une explication |

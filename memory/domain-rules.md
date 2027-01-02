@@ -73,7 +73,7 @@ Le reflet pupillaire se saisit une fois. Les deux champs de l'API se remplissent
 
 ## Ordonnance — œil
 
-« Les deux yeux » par défaut, trois choix (OD, OG, ODG) : rien ne change sans décision médicale. Les anciens `OU` et `NA` deviennent ODG dans le formulaire ; en lecture, `NA` n'affiche aucun œil.
+Trois choix (OD, OG, ODG). Collyre ou pommade : l'œil se choisit, rien n'est rempli d'avance. Autre forme : « les deux yeux » par défaut. Les anciens `OU` et `NA` deviennent ODG dans le formulaire ; en lecture, `NA` n'affiche aucun œil.
 
 ## Liste des examens — fusion de deux listes
 
