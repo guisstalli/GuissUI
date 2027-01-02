@@ -95,6 +95,14 @@ describe('RefractionForm : la question de la correction', () => {
     expect(lire('visualAcuity.avsc_od')).toBe(4);
   });
 
+  it('« Non » ne répond pas à la place de l’acuité, où rien n’était prescrit', async () => {
+    const { lire } = monter({ correction: null }, { correction: null });
+    await repondre('Non');
+
+    expect(lire('refraction.correction')).toBe(false);
+    expect(lire('visualAcuity.correction')).toBeNull();
+  });
+
   it('montre la prescription d’un dossier ancien sans réponse, sans la vider', () => {
     const { lire } = monter({ ...PRESCRIPTION, correction: null });
 
@@ -119,6 +127,20 @@ describe('RefractionForm : acuité avec la nouvelle correction', () => {
 
     expect(lire('visualAcuity.avac_od_prescrite')).toBe(9);
     expect(lire('refraction.od_visual_acuity_avec_correction')).toBe(9);
+  });
+
+  it('une ligne choisie sur un dossier ancien sans réponse n’est pas perdue', async () => {
+    // L'API vide cette acuité tant que sa réponse n'est pas « oui ».
+    const { lire } = monter(
+      { ...PRESCRIPTION, correction: null },
+      { correction: null },
+    );
+    await userEvent.click(
+      within(echelle('Œil droit (OD)')).getByRole('radio', { name: '9/10' }),
+    );
+
+    expect(lire('visualAcuity.avac_od_prescrite')).toBe(9);
+    expect(lire('visualAcuity.correction')).toBe(true);
   });
 
   it('signale une ancienne valeur différente et n’y touche pas', () => {

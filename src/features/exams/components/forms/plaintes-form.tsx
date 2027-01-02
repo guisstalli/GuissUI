@@ -143,12 +143,16 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
   const poser = (champ: string, valeur: unknown) =>
     form.setValue(prefix + champ, valeur);
 
-  const poserPrecise = (symptome: SymptomePrecise, presente: boolean) => {
+  /** `null` : question non posée. Seul « Aucune » répond « non ». */
+  const poserPrecise = (
+    symptome: SymptomePrecise,
+    presente: boolean | null,
+  ) => {
     const { cle, champs } = PRECISIONS[symptome];
     poser(cle, presente);
     // PRE-2 : le degré n'est exigé que pour un ptosis saisi ici.
     if (symptome === 'PTOSIS') poser('ptosis_modifie', true);
-    if (presente) return;
+    if (presente === true) return;
     champs.forEach(({ champ }) => poser(`${cle}_${champ}`, null));
   };
 
@@ -158,17 +162,19 @@ export function PlaintesForm({ namePrefix = '' }: PlaintesFormProps) {
     if (coche && symptome === 'AUCUN') {
       // « Aucune » et une plainte s'excluent, dans les deux sens.
       poser('eye_symptom', ['AUCUN']);
-      PRECISES.filter((s) => plaintes.includes(s)).forEach((s) =>
-        poserPrecise(s, false),
-      );
+      PRECISES.forEach((s) => poserPrecise(s, false));
       poser('autre', null);
       return;
+    }
+    // « Aucune » retirée, ses quatre « non » partent avec elle.
+    if (liste.includes('AUCUN')) {
+      PRECISES.forEach((s) => poserPrecise(s, null));
     }
     poser(
       'eye_symptom',
       coche ? [...autres.filter((s) => s !== 'AUCUN'), symptome] : autres,
     );
-    if (estPrecise(symptome)) poserPrecise(symptome, coche);
+    if (estPrecise(symptome)) poserPrecise(symptome, coche ? true : null);
     if (symptome === 'AUTRES' && !coche) poser('autre', null);
   };
 

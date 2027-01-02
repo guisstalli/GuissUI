@@ -189,7 +189,11 @@ export function RefractionForm({
   );
 
   const repondre = (oui: boolean | null) => {
-    form.setValue(`${prefixAcuite}correction`, oui === true);
+    // Sans prescription, l'acuité n'a pas de réponse à porter : on ne fait que
+    // retirer celle qu'un « Oui » y avait mise.
+    if (oui === true || acuite.correction === true) {
+      form.setValue(`${prefixAcuite}correction`, oui);
+    }
     if (oui === true) return;
     PRESCRIPTION.forEach((champ) => form.setValue(prefix + champ, null));
     ACUITES_PRESCRITES.forEach((champ) =>
@@ -202,8 +206,8 @@ export function RefractionForm({
     const copie = `${prefix}${oeil}_visual_acuity_avec_correction`;
     form.setValue(copie, valeur);
     form.clearErrors(copie);
-    // L'API n'accepte cette acuité qu'avec une correction.
-    if (valeurs.correction === true) {
+    // L'API vide cette acuité tant qu'aucune correction n'est dite prescrite.
+    if (valeurs.correction === true || valeur !== null) {
       form.setValue(`${prefixAcuite}correction`, true);
     }
   };

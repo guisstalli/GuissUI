@@ -376,7 +376,7 @@ export const VisualAcuitySchema = z
     parinaud_od: parinaudSchema,
     parinaud_og: parinaudSchema,
     parinaud_odg: parinaudSchema,
-    correction: z.boolean().default(false).optional(),
+    correction: z.boolean().optional().nullable(),
     /** Porte ses lunettes actuelles : oui / non / non renseigné (null), sans défaut. */
     porte_lunettes: z.boolean().optional().nullable(),
     avsc_od: z.coerce.number().min(0).max(10).optional().nullable(),
@@ -869,14 +869,14 @@ export const PlaintesSchema = z
     /** Rien de coché = pas demandé. « Aucun » est une réponse, à cocher. */
     eye_symptom: z.array(EyeSymptomEnum),
     autre: z.string().optional().nullable(),
-    diplopie: z.boolean().default(false),
+    diplopie: z.boolean().optional().nullable(),
     diplopie_type: DiplopieTypeEnum.optional().nullable(),
-    strabisme: z.boolean().default(false),
+    strabisme: z.boolean().optional().nullable(),
     strabisme_type: StrabismeTypeEnum.optional().nullable(),
     strabisme_eye: EyeEnum.optional().nullable(),
-    nystagmus: z.boolean().default(false),
+    nystagmus: z.boolean().optional().nullable(),
     nystagmus_eye: EyeEnum.optional().nullable(),
-    ptosis: z.boolean().default(false),
+    ptosis: z.boolean().optional().nullable(),
     ptosis_eye: EyeEnum.optional().nullable(),
     ptosis_type: PtosisTypeEnum.optional().nullable(),
     /**

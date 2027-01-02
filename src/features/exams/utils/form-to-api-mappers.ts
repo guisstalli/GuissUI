@@ -48,7 +48,8 @@ export const mapVisualAcuityFormToApi = (data: VisualAcuity) => {
     parinaud_od: toFixedDecimalString(data.parinaud_od, 1),
     parinaud_og: toFixedDecimalString(data.parinaud_og, 1),
     parinaud_odg: toFixedDecimalString(data.parinaud_odg, 1),
-    correction: data.correction ?? false,
+    // Une question jamais posée ne s'enregistre pas « non ».
+    correction: data.correction ?? null,
     porte_lunettes: data.porte_lunettes ?? null,
     avsc_od: toFixedDecimalString(data.avsc_od),
     avsc_og: toFixedDecimalString(data.avsc_og),
@@ -177,14 +178,14 @@ export const mapPlaintesFormToApi = (data: Plaintes) => {
   return {
     eye_symptom: data.eye_symptom,
     autre: data.autre,
-    diplopie: data.diplopie,
+    diplopie: data.diplopie ?? null,
     diplopie_type: data.diplopie_type,
-    strabisme: data.strabisme,
+    strabisme: data.strabisme ?? null,
     strabisme_type: data.strabisme_type,
     strabisme_eye: data.strabisme_eye,
-    nystagmus: data.nystagmus,
+    nystagmus: data.nystagmus ?? null,
     nystagmus_eye: data.nystagmus_eye,
-    ptosis: data.ptosis,
+    ptosis: data.ptosis ?? null,
     ptosis_eye: data.ptosis_eye,
     // Le type n'a de sens qu'avec un ptosis : l'API le vide aussi, on ne l'envoie pas orphelin.
     ptosis_type: data.ptosis ? (data.ptosis_type ?? null) : null,

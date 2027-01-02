@@ -12,14 +12,14 @@ import { PlaintesForm } from '../plaintes-form';
 const VIDE = {
   eye_symptom: [] as string[],
   autre: null,
-  diplopie: false,
+  diplopie: null,
   diplopie_type: null,
-  strabisme: false,
+  strabisme: null,
   strabisme_type: null,
   strabisme_eye: null,
-  nystagmus: false,
+  nystagmus: null,
   nystagmus_eye: null,
-  ptosis: false,
+  ptosis: null,
   ptosis_eye: null,
   ptosis_type: null,
 };
@@ -89,6 +89,21 @@ describe('PlaintesForm : la liste', () => {
     expect(screen.getByText('Aucune plainte')).toBeInTheDocument();
   });
 
+  it('« Aucune » répond non aux quatre plaintes suivies à part, la décocher retire ces réponses', async () => {
+    const { lire } = monter();
+    const reponses = () =>
+      ['diplopie', 'strabisme', 'nystagmus', 'ptosis'].map(lire);
+    expect(reponses()).toEqual([null, null, null, null]);
+    await cocher('Aucune');
+    expect(reponses()).toEqual([false, false, false, false]);
+    await cocher('Aucune');
+    expect(reponses()).toEqual([null, null, null, null]);
+
+    await cocher('Aucune');
+    await cocher('Diplopie');
+    expect(reponses()).toEqual([true, null, null, null]);
+  });
+
   it('une plainte retire « Aucune » ; la décocher ne la rétablit pas', async () => {
     const { lire } = monter({ eye_symptom: ['AUCUN'] });
     await cocher('Rougeur');
@@ -143,7 +158,8 @@ describe('PlaintesForm : les précisions', () => {
 
       await cocher(libelle);
       expect(lire('eye_symptom')).toEqual([]);
-      expect(lire(cle)).toBe(false);
+      // Décochée, la plainte n'est plus renseignée : ce n'est pas un « non ».
+      expect(lire(cle)).toBeNull();
       expect(
         screen.queryByRole('group', { name: libelle }),
       ).not.toBeInTheDocument();
@@ -187,7 +203,7 @@ describe('PlaintesForm : dossiers anciens', () => {
     await cocher('Rougeur');
 
     expect(lire('eye_symptom')).toEqual(['STRABISME', 'ROUGEUR']);
-    expect(lire('strabisme')).toBe(false);
+    expect(lire('strabisme')).toBeNull();
     expect(lire('nystagmus')).toBe(true);
     expect(await valider()).toEqual([]);
   });
@@ -205,6 +221,7 @@ describe('PlaintesForm : dossiers anciens', () => {
     { ...VIDE },
     { ...VIDE, ...caseSeule, ...reponseSeule },
     { ...VIDE, eye_symptom: ['AUCUN'], autre: 'ancien texte' },
+    { ...VIDE, diplopie: false, strabisme: false },
     // Ptosis d'avant le type : il se rouvre et s'enregistre sans qu'on l'invente.
     { ...VIDE, eye_symptom: ['PTOSIS'], ptosis: true, ptosis_eye: 'og' },
   ])('rouvrir puis enregistrer sans rien changer renvoie %o', async (api) => {

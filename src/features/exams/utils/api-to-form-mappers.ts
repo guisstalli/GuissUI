@@ -91,7 +91,7 @@ export const mapVisualAcuityApiToForm = (
     parinaud_og: toNumber(data.parinaud_og),
     // Dossier ancien : seul l'ancien champ unique existe, il se lit comme « deux yeux ».
     parinaud_odg: toNumber(data.parinaud_odg ?? data.parinaud),
-    correction: data.correction ?? false,
+    correction: data.correction ?? null,
     porte_lunettes: data.porte_lunettes ?? null,
     avsc_od: toNumber(data.avsc_od),
     avsc_og: toNumber(data.avsc_og),
@@ -225,14 +225,14 @@ export const mapPlaintesApiToForm = (
   return {
     eye_symptom: (data.eye_symptom || []) as EyeSymptom[],
     autre: data.autre ?? null,
-    diplopie: data.diplopie ?? false,
+    diplopie: data.diplopie ?? null,
     diplopie_type: data.diplopie_type as DiplopieType | null,
-    strabisme: data.strabisme ?? false,
+    strabisme: data.strabisme ?? null,
     strabisme_type: data.strabisme_type as StrabismeType | null,
     strabisme_eye: data.strabisme_eye as Eye | null,
-    nystagmus: data.nystagmus ?? false,
+    nystagmus: data.nystagmus ?? null,
     nystagmus_eye: data.nystagmus_eye as Eye | null,
-    ptosis: data.ptosis ?? false,
+    ptosis: data.ptosis ?? null,
     ptosis_eye: data.ptosis_eye as Eye | null,
     // Un type inconnu (ancienne liste) se lit comme « pas de type » : il est facultatif.
     ptosis_type: (PTOSIS_TYPES.find((t) => t === data.ptosis_type) ??

@@ -5,6 +5,7 @@ import {
   mapRefractionApiToForm,
   mapVisualAcuityApiToForm,
 } from '../api-to-form-mappers';
+import { mapVisualAcuityFormToApi } from '../form-to-api-mappers';
 
 describe('mapVisualAcuityApiToForm — Parinaud et stades', () => {
   it('lit le Parinaud par œil', () => {
@@ -40,6 +41,17 @@ describe('mapVisualAcuityApiToForm — Parinaud et stades', () => {
   it('un stade inconnu est ignoré (null) plutôt que de casser le formulaire', () => {
     const form = mapVisualAcuityApiToForm({ avsc_od_stade: 'inconnu' });
     expect(form?.avsc_od_stade).toBeNull();
+  });
+});
+
+describe('réponse « correction » de l’acuité', () => {
+  it.each([null, false, true])('%s revient telle quelle', (correction) => {
+    const form = mapVisualAcuityApiToForm({ avsc_od: '0.8', correction });
+    expect(mapVisualAcuityFormToApi(form!).correction).toBe(correction);
+  });
+
+  it('sans réponse, ce n’est pas « non »', () => {
+    expect(mapVisualAcuityFormToApi({ avsc_od: 0.8 }).correction).toBeNull();
   });
 });
 
