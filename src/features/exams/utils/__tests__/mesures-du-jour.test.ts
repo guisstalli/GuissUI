@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { drapeauxReserves, lignesSecurite } from '../lignes-securite';
 import {
   ecrireVerre,
   type ExamenDetailApi,
@@ -24,7 +25,7 @@ describe('mesures du jour', () => {
       tuiles.map(({ nom, valeur, mention }) => [nom, valeur, mention]),
     ).toEqual([
       ['Acuité sans correction', 'OD — · OG —', 'À compléter'],
-      ['Acuité avec correction', 'Pas de correction prescrite', undefined],
+      ['Acuité avec correction', 'Non renseignée', undefined],
       ['Tension (mmHg)', 'OD — · OG —', 'À compléter'],
       ['Rapport C/D', 'OD — · OG —', undefined],
       ['Réfraction', 'Non saisie', 'À compléter'],
@@ -58,6 +59,34 @@ describe('mesures du jour', () => {
       'OD 8/10 · OG 9/10',
     );
     expect(tuile('Acuité avec correction', options)).toBeUndefined();
+  });
+
+  test('« pas de correction » ne se dit que si on y a répondu', () => {
+    const acuite = (correction_prescrite: boolean | null) =>
+      tuile('Acuité avec correction', {
+        type: 'adulte',
+        conducteur: false,
+        examen: adulte({ refraction: { correction_prescrite } }),
+      })?.valeur;
+    expect(acuite(false)).toBe('Pas de correction prescrite');
+    expect(acuite(null)).toBe('Non renseignée');
+    expect(acuite(true)).toBe('OD — · OG —');
+  });
+
+  test('deux copies différentes : celle que l’écran de saisie montre', () => {
+    expect(
+      tuile('Acuité avec correction', {
+        type: 'adulte',
+        conducteur: false,
+        examen: adulte({
+          visual_acuity: { avac_od_prescrite: '6', avac_og_prescrite: '7' },
+          refraction: {
+            avod_avec_correction_prescrite: '8',
+            avog_avec_correction_prescrite: '9',
+          },
+        }),
+      })?.valeur,
+    ).toBe('OD 6/10 · OG 7/10');
   });
 
   test('un seul œil mesuré reste à compléter', () => {
@@ -117,5 +146,21 @@ describe('mesures du jour', () => {
       valeur: 'Rouge (normal)',
     });
     expect(reflet({ reflet_pupillaire: 'leucocorie' })?.ton).toBe('danger');
+  });
+
+  test('enfant : un ancien reflet « anormal » reste signalé, même à un compte sans la conclusion', () => {
+    const ancien = examen({
+      vision_binoculaire: null,
+      reflet_pupillaire: 'anormal',
+    });
+    expect(
+      tuile('Reflet pupillaire', {
+        type: 'enfant',
+        conducteur: false,
+        examen: ancien,
+      }),
+    ).toMatchObject({ valeur: 'Anormal', ton: 'alerte' });
+    expect(lignesSecurite('enfant', ancien)).toHaveLength(1);
+    expect(drapeauxReserves('enfant', ancien)).toHaveLength(1);
   });
 });

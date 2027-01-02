@@ -90,7 +90,7 @@ it('médecin : les étapes de l’enfant, sans conduite', async () => {
   expect(await noms()).toEqual([
     'AntécédentsEn cours',
     'TechniqueFaite',
-    'CliniqueFaite',
+    'CliniqueEn cours',
     'ComplémentsFaite',
     'ConclusionFaite',
   ]);
@@ -105,7 +105,7 @@ it('technicien : il saisit aussi la clinique de l’enfant, et la conclusion res
   ouvrir({ role: 'TECHNICIEN', url: 'section=clinical' });
   expect(await noms()).toEqual([
     'TechniqueFaite',
-    'CliniqueFaite',
+    'CliniqueEn cours',
     'ComplémentsLecture seule',
     'ConclusionRéservée',
   ]);

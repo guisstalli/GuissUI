@@ -1,7 +1,14 @@
-import { EXAMEN_ADULTE } from '../../hooks/__tests__/serveur-examen';
-import type { ExamenAdultDetailApi } from '../../types/api-schemas';
+import {
+  EXAMEN_ADULTE,
+  EXAMEN_ENFANT,
+} from '../../hooks/__tests__/serveur-examen';
+import type {
+  ExamenAdultDetailApi,
+  ExamenChildDetailApi,
+} from '../../types/api-schemas';
 import {
   avancementAdulte,
+  avancementEnfant,
   type DroitsSaisie,
   etapeOuverte,
   etapesExamen,
@@ -97,6 +104,73 @@ describe('avancement', () => {
         mesures_non_faites: { tension: 'Refus' },
       }).technical,
     ).toBe('fait');
+  });
+});
+
+describe('avancement chez l’enfant', () => {
+  const lireEnfant = (donnees: object) =>
+    avancementEnfant({
+      ...EXAMEN_ENFANT,
+      ...donnees,
+    } as unknown as ExamenChildDetailApi);
+
+  it('une étape entamée n’est pas « faite »', () => {
+    expect(lireEnfant({ refraction: null }).technical).toBe('partiel');
+    expect(
+      lireEnfant({ visual_acuity: null, refraction: null }).technical,
+    ).toBe('partiel');
+    // Un fond d'œil ne remplace pas le reflet, que le protocole exige.
+    expect(lireEnfant({}).clinical).toBe('partiel');
+    expect(
+      lireEnfant({
+        clinical_examen: { id: 1, plaintes: { eye_symptom: ['ROUGEUR'] } },
+      }).complementary,
+    ).toBe('partiel');
+  });
+
+  it('faite quand le protocole est rempli, ou couvert par un motif', () => {
+    expect(
+      lireEnfant({ vision_binoculaire: { reflet_pupillaire: 'rouge' } }),
+    ).toMatchObject({
+      technical: 'fait',
+      clinical: 'fait',
+      complementary: 'fait',
+    });
+    expect(
+      lireEnfant({
+        refraction: null,
+        clinical_examen: null,
+        mesures_non_faites: {
+          refraction: 'Refus',
+          reflet: 'Refus',
+          biomicroscopie: 'Non examinable',
+        },
+      }),
+    ).toMatchObject({
+      technical: 'fait',
+      clinical: 'fait',
+      complementary: 'fait',
+    });
+  });
+
+  it('rien de saisi : rien d’entamé', () => {
+    expect(
+      lireEnfant({
+        visual_acuity: null,
+        refraction: null,
+        ocular_tension: null,
+        pachymetry: null,
+        vision_binoculaire: null,
+        reflet_pupillaire: null,
+        fo: null,
+        clinical_examen: null,
+      }),
+    ).toEqual({
+      technical: 'vide',
+      clinical: 'vide',
+      complementary: 'vide',
+      conclusion: 'vide',
+    });
   });
 });
 

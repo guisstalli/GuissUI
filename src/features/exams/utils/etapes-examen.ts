@@ -3,7 +3,13 @@ import type {
   ExamenChildDetailApi,
 } from '../types/api-schemas';
 
-import { statutExamenAdulte, statutExamenEnfant } from './statut-sections';
+import { refletDe } from './mesures-du-jour';
+import {
+  ongletsComplementairesEnfant,
+  ongletsTechniquesEnfant,
+  statutExamenAdulte,
+  statutExamenEnfant,
+} from './statut-sections';
 
 export type IdEtape =
   | 'antecedents'
@@ -63,6 +69,11 @@ const TECHNIQUES = [
   ['tension', 'tension'],
 ] as const;
 
+/** Un motif pour chaque œil, ou l'ancien motif commun aux deux. */
+const biomicroscopieMotivee = (motifs: Record<string, string>): boolean =>
+  !!motifs.biomicroscopie ||
+  (!!motifs.biomicroscopie_od && !!motifs.biomicroscopie_og);
+
 /**
  * Une étape n'est « faite » que si TOUT ce que le protocole attend est
  * enregistré, ou couvert par un motif consigné.
@@ -77,10 +88,8 @@ export function avancementAdulte(
   );
   const motifs = examen.mesures_non_faites ?? {};
   const conducteur = examen.patient.has_driver ?? false;
-  const oeil = (cote: 'od' | 'og') =>
-    !!motifs[`biomicroscopie_${cote}`] || !!motifs.biomicroscopie;
   const clinique = [
-    clinical.biomicroscopy || (oeil('od') && oeil('og')),
+    clinical.biomicroscopy || biomicroscopieMotivee(motifs),
     ...(conducteur ? [clinical.perimetry || !!motifs.champ_visuel] : []),
   ];
   const conduite = examen.driver_experience;
@@ -103,17 +112,37 @@ export function avancementAdulte(
   };
 }
 
+/** Protocole de l'enfant : acuité, réfraction, reflet et biomicroscopie. */
 export function avancementEnfant(
   examen: ExamenChildDetailApi,
 ): AvancementEtapes {
-  const { technical, clinical, complementary, conclusion } =
-    statutExamenEnfant(examen);
-  const enUnBloc = (fait: boolean): Avancement => (fait ? 'fait' : 'vide');
+  const entame = statutExamenEnfant(examen);
+  const motifs = examen.mesures_non_faites ?? {};
+  const technique = ongletsTechniquesEnfant(examen);
+  const de = (attendus: boolean[], commence: boolean): Avancement =>
+    avancementDe(attendus) === 'vide' && commence
+      ? 'partiel'
+      : avancementDe(attendus);
   return {
-    technical: enUnBloc(technical),
-    clinical: enUnBloc(clinical),
-    complementary: enUnBloc(complementary),
-    conclusion: enUnBloc(conclusion),
+    technical: de(
+      [
+        technique.acuity || !!motifs.acuite,
+        technique.refraction || !!motifs.refraction,
+      ],
+      entame.technical,
+    ),
+    clinical: de(
+      [refletDe('enfant', examen) !== null || !!motifs.reflet],
+      entame.clinical,
+    ),
+    complementary: de(
+      [
+        ongletsComplementairesEnfant(examen).biomicroscopy ||
+          biomicroscopieMotivee(motifs),
+      ],
+      entame.complementary,
+    ),
+    conclusion: entame.conclusion ? 'fait' : 'vide',
   };
 }
 

@@ -103,10 +103,10 @@ function tuileAcuiteCorrigee(
 ): TuileMesure {
   const nom = 'Acuité avec correction';
   const od = ecrireAcuite(
-    refraction?.avod_avec_correction_prescrite ?? acuite?.avac_od_prescrite,
+    acuite?.avac_od_prescrite ?? refraction?.avod_avec_correction_prescrite,
   );
   const og = ecrireAcuite(
-    refraction?.avog_avec_correction_prescrite ?? acuite?.avac_og_prescrite,
+    acuite?.avac_og_prescrite ?? refraction?.avog_avec_correction_prescrite,
   );
   if (od !== null || og !== null) return { nom, valeur: parOeil(od, og) };
 
@@ -120,9 +120,12 @@ function tuileAcuiteCorrigee(
   }
   return {
     nom,
-    valeur: refraction?.correction_prescrite
-      ? parOeil(null, null)
-      : 'Pas de correction prescrite',
+    valeur:
+      refraction?.correction_prescrite === true
+        ? parOeil(null, null)
+        : refraction?.correction_prescrite === false
+          ? 'Pas de correction prescrite'
+          : 'Non renseignée',
   };
 }
 
@@ -132,11 +135,19 @@ export const techniqueDe = (type: TypeExamen, examen: ExamenDetailApi) =>
     ? (examen as ExamenAdultDetailApi).technical_examen
     : (examen as ExamenChildDetailApi);
 
-/** Reflet choisi en vision binoculaire ; le champ du même nom sur l'examen ne prouve rien. */
-export const refletDe = (type: TypeExamen, examen: ExamenDetailApi) =>
-  type === 'enfant'
-    ? (examen as ExamenChildDetailApi).vision_binoculaire
-    : undefined;
+/**
+ * Reflet de l'enfant, choisi en vision binoculaire. L'ancien champ de l'examen
+ * valait « normal » par défaut : il ne compte, comme pour l'API, qu'anormal.
+ */
+export function refletDe(
+  type: TypeExamen,
+  examen: ExamenDetailApi,
+): string | null {
+  if (type !== 'enfant') return null;
+  const { vision_binoculaire: vision, reflet_pupillaire: ancien } =
+    examen as ExamenChildDetailApi;
+  return vision?.reflet_pupillaire || (ancien === 'anormal' ? ancien : null);
+}
 
 const cdDe = (examen: ExamenDetailApi, oeil: 'od' | 'og') =>
   examen.clinical_examen?.[oeil]?.bp_sg_posterieur?.cd;
@@ -221,7 +232,7 @@ export function mesuresDuJour({
   }
 
   if (type === 'enfant') {
-    const reflet = refletDe(type, examen)?.reflet_pupillaire;
+    const reflet = refletDe(type, examen);
     tuiles.push({
       nom: 'Reflet pupillaire',
       valeur: reflet ? (NOMS_REFLET[reflet] ?? reflet) : '—',

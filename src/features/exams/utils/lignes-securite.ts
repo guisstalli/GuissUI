@@ -20,7 +20,7 @@ export function lignesSecurite(
   examen: ExamenDetailApi,
   rappels: readonly Rappel[] = [],
 ): string[] {
-  const reflet = refletDe(type, examen)?.reflet_pupillaire;
+  const reflet = refletDe(type, examen);
   const emis = (code: string) => rappels.some((rappel) => rappel.code === code);
   const esterman = examen.clinical_examen?.perimetry?.score_esternmen;
   return [
@@ -44,7 +44,7 @@ export function drapeauxReserves(
   type: TypeExamen,
   examen: ExamenDetailApi,
 ): string[] {
-  const reflet = refletDe(type, examen)?.reflet_pupillaire;
+  const reflet = refletDe(type, examen);
   if (reflet === 'leucocorie') {
     return ['Leucocorie : drapeau rouge, signalé au médecin.'];
   }
