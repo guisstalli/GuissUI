@@ -81,8 +81,6 @@ export type Arbitrage = z.infer<typeof arbitrageSchema>;
 
 export type DecisionArbitrage = 'conservee' | 'remplacee' | 'ignoree';
 
-export type StatutArbitrage = Arbitrage['statut'];
-
 /**
  * Une exécution de nettoyage — manuelle ou planifiée.
  *
