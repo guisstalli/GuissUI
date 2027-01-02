@@ -58,7 +58,10 @@ export function UserRowActions({ user }: UserRowActionsProps) {
     });
 
   return (
-    <DropdownMenu>
+    // modal={false} : les dialogues de confirmation s'ouvrent depuis ce menu.
+    // Deux couches modales Radix imbriquées se disputent le focus en boucle et
+    // bloquent la page (pointer-events: none).
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="size-8">
           <MoreHorizontal className="size-4" aria-hidden="true" />
