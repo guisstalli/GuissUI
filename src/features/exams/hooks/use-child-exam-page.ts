@@ -92,7 +92,7 @@ export function useChildExamPage() {
   const [activeSectionRaw, setActiveSection] = usePersistentTabState({
     paramKey: 'section',
     storageKey: `${examScope}.section`,
-    defaultValue: 'technical',
+    defaultValue: 'antecedents',
     allowed: SECTIONS_ALLOWED,
   });
   const activeSection = activeSectionRaw as Section;

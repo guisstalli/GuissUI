@@ -51,7 +51,6 @@ function ChildExamPageInner() {
     numericExamId,
     patient,
     saisie,
-    sectionStatus,
     setActiveSection,
     setClinicalSubsection,
     setComplementarySubsection,
@@ -98,6 +97,7 @@ function ChildExamPageInner() {
       <ChildExamContent
         examId={examId}
         numericExamId={numericExamId}
+        examen={examData}
         patient={patient}
         form={form}
         saisie={saisie}
@@ -111,7 +111,6 @@ function ChildExamPageInner() {
         setComplementarySubsection={setComplementarySubsection}
         showSaveDialog={showSaveDialog}
         setShowSaveDialog={setShowSaveDialog}
-        sectionStatus={sectionStatus}
         handleSaveTechnical={handleSaveTechnical}
         handleSaveClinical={handleSaveClinical}
         handleSaveComplementary={handleSaveComplementary}
@@ -119,7 +118,6 @@ function ChildExamPageInner() {
         isSaving={isSaving}
         clinicalExamId={clinicalExamId}
         dicteeNonRelue={examData?.dictee_non_relue}
-        conclusion={examData?.clinical_examen?.conclusion}
         simplifiedClinicalExam={simplifiedClinicalExam}
         onToggleSimplifiedClinicalExam={handleToggleSimplifiedClinicalExam}
         isComplete={isComplete}

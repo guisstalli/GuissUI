@@ -164,11 +164,73 @@ describe('B. blocs modifiés et version', () => {
     expect(messages()).not.toMatch(/modifié/i);
   });
 
-  it('sans modification, ne contacte pas le serveur et le dit', async () => {
+  it('sans modification, ne contacte pas le serveur et laisse continuer', async () => {
     const page = await ouvrir();
-    await page.enregistrer('technical');
+    let suite = false;
+    await act(async () => {
+      suite = await page.result.current.handleSaveSection('technical');
+    });
+    expect(suite).toBe(true);
     expect(page.serveur.envois).toHaveLength(0);
-    expect(messages()).toContain('Aucune modification');
+    expect(messages()).toBe('');
+  });
+
+  it("une erreur sur l'écran ouvert bloque, se lit en bas de l'écran et s'efface une fois corrigée", async () => {
+    const page = await ouvrir();
+    page.taper('ocularTension.od', 0);
+    let suite = true;
+    await act(async () => {
+      suite = await page.result.current.handleSaveSection('technical', [
+        'ocularTension',
+        'pachymetry',
+      ]);
+    });
+    expect(suite).toBe(false);
+    expect(page.serveur.envois).toHaveLength(0);
+    expect(page.result.current.retour?.texte).toBe(
+      'Corrigez ou complétez ce qui est en rouge.',
+    );
+
+    page.taper('ocularTension.od', 16);
+    await waitFor(() => expect(page.result.current.retour).toBeNull());
+  });
+
+  it("une erreur d'un autre écran n'empêche pas d'enregistrer celui-ci, et elle est nommée", async () => {
+    const page = await ouvrir();
+    page.taper('pachymetry.od', 900);
+    page.taper('visualAcuity.avsc_od', 7);
+    let suite = false;
+    await act(async () => {
+      suite = await page.result.current.handleSaveSection('technical', [
+        'visualAcuity',
+      ]);
+    });
+    expect(suite).toBe(true);
+    expect(Object.keys(page.serveur.envois[0].corps)).toEqual([
+      'visual_acuity',
+    ]);
+    expect(page.result.current.retour?.texte).toBe(
+      'Reste à corriger : Pachymétrie.',
+    );
+    expect(page.lire('pachymetry.od')).toBe(900);
+  });
+
+  it("un examen ancien s'enregistre sans être jugé sur ses anciennes valeurs", async () => {
+    const page = await ouvrir({
+      examen: {
+        ...EXAMEN_ADULTE,
+        technical_examen: {
+          ...EXAMEN_ADULTE.technical_examen,
+          ocular_tension: { od: '0', og: '15' },
+        },
+      },
+    });
+    page.taper('ocularTension.og', 17);
+    await page.enregistrer('technical');
+    // Le zéro ancien n'est pas jugé, et il repart tel quel.
+    expect(page.serveur.envois[0].corps).toEqual({
+      ocular_tension: { od: 0, og: 17 },
+    });
   });
 
   it("envoie toujours la conclusion quand on l'enregistre explicitement (validation du médecin)", async () => {

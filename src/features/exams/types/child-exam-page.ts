@@ -1,6 +1,9 @@
-import { ClipboardList, Eye, FileText, Stethoscope } from 'lucide-react';
-
-export type Section = 'technical' | 'clinical' | 'complementary' | 'conclusion';
+export type Section =
+  | 'antecedents'
+  | 'technical'
+  | 'clinical'
+  | 'complementary'
+  | 'conclusion';
 export type TechnicalSubsection = 'acuity' | 'refraction' | 'tension';
 export type ClinicalSubsection = 'visionBinoculaire' | 'clinicalCheck';
 export type ComplementarySubsection =
@@ -16,18 +19,8 @@ export interface SectionStatus {
   conclusion: boolean;
 }
 
-export const sections = [
-  { id: 'technical' as const, title: 'Technique', icon: Eye },
-  { id: 'clinical' as const, title: 'Clinique', icon: Stethoscope },
-  {
-    id: 'complementary' as const,
-    title: 'Complémentaires',
-    icon: ClipboardList,
-  },
-  { id: 'conclusion' as const, title: 'Conclusion', icon: FileText },
-];
-
 export const SECTIONS_ALLOWED = [
+  'antecedents',
   'technical',
   'clinical',
   'complementary',

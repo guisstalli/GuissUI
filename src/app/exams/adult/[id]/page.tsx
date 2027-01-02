@@ -36,7 +36,6 @@ function AdultExamPageInner() {
   const router = useRouter();
   const {
     activeSection,
-    clinicalCompleted,
     clinicalExamId,
     clinicalSubsection,
     examData,
@@ -57,18 +56,17 @@ function AdultExamPageInner() {
     mesuresManquantes,
     numericExamId,
     patient,
+    retour,
     saisie,
     sectionStatus,
     setActiveSection,
     setClinicalSubsection,
     setMesuresManquantes,
+    setRetour,
     setShowSaveDialog,
     setTechnicalSubsection,
     showSaveDialog,
-    technicalCompleted,
     technicalSubsection,
-    totalClinical,
-    totalTechnical,
   } = useAdultExamPage();
 
   if (isLoadingExam && !isNewExam) {
@@ -113,6 +111,7 @@ function AdultExamPageInner() {
         examId={examId}
         numericExamId={numericExamId}
         isNewExam={isNewExam}
+        examen={examData}
         patient={patient}
         form={form}
         saisie={saisie}
@@ -126,12 +125,10 @@ function AdultExamPageInner() {
         setShowSaveDialog={setShowSaveDialog}
         sectionStatus={sectionStatus}
         handleSaveSection={handleSaveSection}
+        retour={retour}
+        setRetour={setRetour}
         handleFinalizeExam={handleFinalizeExam}
         handleUncompleteExam={handleUncompleteExam}
-        technicalCompleted={technicalCompleted}
-        clinicalCompleted={clinicalCompleted}
-        totalTechnical={totalTechnical}
-        totalClinical={totalClinical}
         isComplete={isComplete}
         isSaving={isSaving}
         isCompleting={isCompleting}
@@ -139,7 +136,6 @@ function AdultExamPageInner() {
         // Attachments
         clinicalExamId={clinicalExamId}
         dicteeNonRelue={examData?.dictee_non_relue}
-        conclusion={examData?.clinical_examen?.conclusion}
         onUploaded={handleAttachmentUploaded}
       />
       <ConflitsSaisieDialog

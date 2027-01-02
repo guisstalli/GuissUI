@@ -44,20 +44,18 @@ export const adultExamSchema = z.object({
 export type AdultExamFormValues = z.infer<typeof adultExamSchema>;
 
 export type Section =
+  | 'antecedents'
+  | 'experience'
   | 'technical'
   | 'clinical'
-  | 'analytics'
-  | 'conclusion'
-  | 'experience';
+  | 'conclusion';
 
-export type TechnicalSubsection =
-  | 'acuity'
-  | 'refraction'
-  | 'tension'
-  | 'pachymetry';
+export type TechnicalSubsection = 'acuity' | 'refraction' | 'tension';
 
 export type ClinicalSubsection =
   | 'plaintes'
   | 'biomicroscopy'
+  | 'biomicroscopy_post'
   | 'perimetry'
-  | 'attachments';
+  | 'attachments'
+  | 'comments';
