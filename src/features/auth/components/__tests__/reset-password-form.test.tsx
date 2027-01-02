@@ -21,6 +21,8 @@ vi.mock('next-auth/react', async () => {
 //   useRouter: () => ({ push: vi.fn(), replace: vi.fn() })
 //   useSearchParams: () => ({ get: vi.fn() })
 // We override useSearchParams per-describe to control the token value.
+const adresse = vi.hoisted(() => ({ token: 'valid-token-abc' }));
+
 vi.mock('next/navigation', async () => {
   const actual = await vi.importActual('next/navigation');
   return {
@@ -29,7 +31,7 @@ vi.mock('next/navigation', async () => {
     usePathname: () => '/auth/reset-password',
     // Default: provide a valid token
     useSearchParams: () => ({
-      get: (key: string) => (key === 'token' ? 'valid-token-abc' : null),
+      get: (key: string) => (key === 'token' ? adresse.token : null),
     }),
   };
 });
@@ -55,12 +57,12 @@ describe('ResetPasswordForm — with valid token', () => {
   test('renders the password fields and submit button when a token is present', () => {
     renderForm();
 
-    expect(screen.getByLabelText(/nouveau mot de passe/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^nouveau mot de passe/i)).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/confirmer le mot de passe/i),
+      screen.getByLabelText(/le même, une seconde fois/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /réinitialiser le mot de passe/i }),
+      screen.getByRole('button', { name: /^changer le mot de passe/i }),
     ).toBeInTheDocument();
   });
 
@@ -68,17 +70,17 @@ describe('ResetPasswordForm — with valid token', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/nouveau mot de passe/i), 'short');
+    await user.type(screen.getByLabelText(/^nouveau mot de passe/i), 'short');
     await user.type(
-      screen.getByLabelText(/confirmer le mot de passe/i),
+      screen.getByLabelText(/le même, une seconde fois/i),
       'short',
     );
     await user.click(
-      screen.getByRole('button', { name: /réinitialiser le mot de passe/i }),
+      screen.getByRole('button', { name: /^changer le mot de passe/i }),
     );
 
     expect(
-      await screen.findByText(/au moins 8 caractères/i),
+      await screen.findByText('Trop court : il faut 8 caractères au moins.'),
     ).toBeInTheDocument();
   });
 
@@ -87,19 +89,19 @@ describe('ResetPasswordForm — with valid token', () => {
     renderForm();
 
     await user.type(
-      screen.getByLabelText(/nouveau mot de passe/i),
+      screen.getByLabelText(/^nouveau mot de passe/i),
       'Secure@123',
     );
     await user.type(
-      screen.getByLabelText(/confirmer le mot de passe/i),
+      screen.getByLabelText(/le même, une seconde fois/i),
       'Different@999',
     );
     await user.click(
-      screen.getByRole('button', { name: /réinitialiser le mot de passe/i }),
+      screen.getByRole('button', { name: /^changer le mot de passe/i }),
     );
 
     expect(
-      await screen.findByText(/ne correspondent pas/i),
+      await screen.findByText('Les deux mots de passe sont différents.'),
     ).toBeInTheDocument();
   });
 
@@ -119,15 +121,15 @@ describe('ResetPasswordForm — with valid token', () => {
     renderForm();
 
     await user.type(
-      screen.getByLabelText(/nouveau mot de passe/i),
+      screen.getByLabelText(/^nouveau mot de passe/i),
       'Secure@123',
     );
     await user.type(
-      screen.getByLabelText(/confirmer le mot de passe/i),
+      screen.getByLabelText(/le même, une seconde fois/i),
       'Secure@123',
     );
     await user.click(
-      screen.getByRole('button', { name: /réinitialiser le mot de passe/i }),
+      screen.getByRole('button', { name: /^changer le mot de passe/i }),
     );
 
     await waitFor(() => {
@@ -140,55 +142,79 @@ describe('ResetPasswordForm — with valid token', () => {
     } | null;
     expect(body?.token).toBe('valid-token-abc');
     expect(body?.new_password).toBe('Secure@123');
+
+    // Réussite dite sur place : la page de connexion ne la montrait pas.
+    const reussite = await screen.findByRole('status');
+    expect(reussite).toHaveTextContent('Mot de passe changé.');
+    expect(reussite).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute(
+      'href',
+      '/auth/login',
+    );
   });
 
-  test('displays a server error alert when the API returns 400', async () => {
+  const soumettre = async (detail: string) => {
     server.use(
       http.post('http://localhost:8000/users/password/reset/confirm/', () =>
-        HttpResponse.json(
-          { detail: 'Token invalide ou expiré.' },
-          { status: 400 },
-        ),
+        HttpResponse.json({ detail }, { status: 400 }),
       ),
     );
-
     const user = userEvent.setup();
     renderForm();
-
     await user.type(
-      screen.getByLabelText(/nouveau mot de passe/i),
+      screen.getByLabelText(/^nouveau mot de passe/i),
       'Secure@123',
     );
     await user.type(
-      screen.getByLabelText(/confirmer le mot de passe/i),
+      screen.getByLabelText(/le même, une seconde fois/i),
       'Secure@123',
     );
     await user.click(
-      screen.getByRole('button', { name: /réinitialiser le mot de passe/i }),
+      screen.getByRole('button', { name: /^changer le mot de passe/i }),
     );
+    return screen.findByRole('alert');
+  };
 
-    await waitFor(() => {
-      const alerts = screen.getAllByRole('alert');
-      expect(alerts.length).toBeGreaterThan(0);
-    });
+  test('lien périmé : propose d’en demander un autre', async () => {
+    expect(
+      await soumettre('Lien de réinitialisation invalide ou expiré.'),
+    ).toHaveTextContent('Ce lien ne marche plus. Demandez-en un nouveau.');
+    expect(
+      screen.getByRole('link', { name: 'Demander un nouveau lien' }),
+    ).toHaveAttribute('href', '/auth/forgot-password');
+    expect(
+      screen.queryByLabelText(/^nouveau mot de passe/i),
+    ).not.toBeInTheDocument();
   });
 
-  test('toggles password field visibility when clicking the eye button', async () => {
+  test('mot de passe refusé : le formulaire reste, avec la raison', async () => {
+    expect(
+      await soumettre('Ce mot de passe est trop courant.'),
+    ).toHaveTextContent('Ce mot de passe est trop courant.');
+    expect(screen.getByLabelText(/^nouveau mot de passe/i)).toBeInTheDocument();
+  });
+
+  test("l'œil montre les deux mots de passe", async () => {
     const user = userEvent.setup();
     renderForm();
+    const champs = [
+      screen.getByLabelText(/^nouveau mot de passe/i),
+      screen.getByLabelText(/le même, une seconde fois/i),
+    ];
+    const oeil = screen.getByRole('button', {
+      name: 'Afficher le mot de passe',
+    });
 
-    const passwordInput = screen.getByLabelText(/nouveau mot de passe/i);
-    expect(passwordInput).toHaveAttribute('type', 'password');
-
-    await user.click(
-      screen.getByRole('button', { name: /afficher le mot de passe/i }),
+    champs.forEach((champ) =>
+      expect(champ).toHaveAttribute('type', 'password'),
     );
-    expect(passwordInput).toHaveAttribute('type', 'text');
-
-    await user.click(
-      screen.getByRole('button', { name: /masquer le mot de passe/i }),
+    await user.click(oeil);
+    expect(oeil).toHaveAttribute('aria-pressed', 'true');
+    champs.forEach((champ) => expect(champ).toHaveAttribute('type', 'text'));
+    await user.click(oeil);
+    champs.forEach((champ) =>
+      expect(champ).toHaveAttribute('type', 'password'),
     );
-    expect(passwordInput).toHaveAttribute('type', 'password');
   });
 
   test('disables the submit button while the request is pending', async () => {
@@ -207,22 +233,34 @@ describe('ResetPasswordForm — with valid token', () => {
     renderForm();
 
     await user.type(
-      screen.getByLabelText(/nouveau mot de passe/i),
+      screen.getByLabelText(/^nouveau mot de passe/i),
       'Secure@123',
     );
     await user.type(
-      screen.getByLabelText(/confirmer le mot de passe/i),
+      screen.getByLabelText(/le même, une seconde fois/i),
       'Secure@123',
     );
     await user.click(
-      screen.getByRole('button', { name: /réinitialiser le mot de passe/i }),
+      screen.getByRole('button', { name: /^changer le mot de passe/i }),
     );
 
     await waitFor(() => {
-      const btn = screen.getByRole('button', { name: /réinitialisation…/i });
+      const btn = screen.getByRole('button', { name: /changement…/i });
       expect(btn).toBeDisabled();
     });
 
     resolveRequest(HttpResponse.json({ detail: 'ok' }) as unknown as Response);
   });
+});
+
+test('adresse sans jeton : lien mort, sans formulaire', () => {
+  adresse.token = '';
+  renderForm();
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Ce lien ne marche plus. Demandez-en un nouveau.',
+  );
+  expect(
+    screen.getByRole('link', { name: 'Demander un nouveau lien' }),
+  ).toBeInTheDocument();
+  adresse.token = 'valid-token-abc';
 });

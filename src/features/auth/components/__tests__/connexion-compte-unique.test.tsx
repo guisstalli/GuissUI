@@ -47,6 +47,13 @@ describe('ConnexionCompteUnique', () => {
     });
   });
 
+  it("sans page demandée, laisse le middleware choisir l'accueil du rôle", async () => {
+    avec('');
+    await waitFor(() =>
+      expect(signIn).toHaveBeenCalledWith('keycloak', { callbackUrl: '/' }),
+    );
+  });
+
   it('attend un clic quand le mot de passe est aussi proposé', () => {
     avec('', false);
     expect(signIn).not.toHaveBeenCalled();

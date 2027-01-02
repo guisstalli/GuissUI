@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { signIn, signOut, useSession } from 'next-auth/react';
+import { getSession, signIn, signOut, useSession } from 'next-auth/react';
 import { useCallback } from 'react';
 
 import { effacerTousLesBrouillons } from './brouillons-examen';
@@ -33,7 +33,12 @@ export const useUser = () => {
   };
 };
 
-export const useLogin = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
+export const useLogin = ({
+  onSuccess,
+}: {
+  /** Reçoit le rôle du compte, qui décide de la page d'arrivée. */
+  onSuccess?: (role: string | undefined) => void;
+} = {}) => {
   const login = useCallback(
     async (email: string, password: string) => {
       const result = await signIn('credentials', {
@@ -42,7 +47,8 @@ export const useLogin = ({ onSuccess }: { onSuccess?: () => void } = {}) => {
         redirect: false,
       });
       if (result?.ok && !result.error && onSuccess) {
-        onSuccess();
+        const session = await getSession();
+        onSuccess(session?.user?.role);
       }
       return result;
     },
