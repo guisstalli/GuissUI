@@ -1,13 +1,13 @@
 import { test, expect } from '../../fixtures/auth-request';
 
 test('page rendez-vous chargée', async ({ page }) => {
-  await page.goto('/rendez-vous');
+  await page.goto('/gestion/rendez-vous');
   await page.waitForLoadState('networkidle');
   await expect(page).toHaveURL(/rendez-vous/, { timeout: 8000 });
 });
 
 test('vue calendrier visible', async ({ page }) => {
-  await page.goto('/rendez-vous');
+  await page.goto('/gestion/rendez-vous');
   await page.waitForLoadState('networkidle');
   const calendar = page
     .locator('[data-testid="calendar"]')
@@ -17,7 +17,7 @@ test('vue calendrier visible', async ({ page }) => {
 });
 
 test('navigation Précédent/Suivant change le mois', async ({ page }) => {
-  await page.goto('/rendez-vous');
+  await page.goto('/gestion/rendez-vous');
   await page.waitForLoadState('networkidle');
   const nextBtn = page
     .getByRole('button', { name: /suivant|next/i })
@@ -29,7 +29,7 @@ test('navigation Précédent/Suivant change le mois', async ({ page }) => {
 });
 
 test('bouton Nouveau rendez-vous ouvre formulaire', async ({ page }) => {
-  await page.goto('/rendez-vous');
+  await page.goto('/gestion/rendez-vous');
   await page.waitForLoadState('networkidle');
   const newBtn = page.getByRole('button', { name: /nouveau|créer|new/i });
   if (await newBtn.isVisible()) {
@@ -43,7 +43,7 @@ test('bouton Nouveau rendez-vous ouvre formulaire', async ({ page }) => {
 });
 
 test('statistiques RDV affichées', async ({ page }) => {
-  await page.goto('/rendez-vous');
+  await page.goto('/gestion/rendez-vous');
   await page.waitForLoadState('networkidle');
   const statsTab = page.getByRole('tab', { name: /statistiques|stats/i });
   if (await statsTab.isVisible()) {
