@@ -113,7 +113,7 @@ describe('mapVisualAcuityFormToApi', () => {
     expect(result.avac_og_prescrite).toBe('0.95');
   });
 
-  it('falls back to avac when prescrite is null and correction=true', () => {
+  it('RÉGRESSION : une acuité prescrite non saisie reste absente', () => {
     const data: VisualAcuity = {
       correction: true,
       avsc_od: 0.5,
@@ -125,8 +125,8 @@ describe('mapVisualAcuityFormToApi', () => {
       avac_og_prescrite: null,
     };
     const result = mapVisualAcuityFormToApi(data);
-    expect(result.avac_od_prescrite).toBe('0.9');
-    expect(result.avac_og_prescrite).toBe('0.85');
+    expect(result.avac_od_prescrite).toBeNull();
+    expect(result.avac_og_prescrite).toBeNull();
   });
 });
 
@@ -240,7 +240,7 @@ describe('mapRefractionFormToApi', () => {
     expect(result.avod_avec_correction_prescrite).toBe('1');
   });
 
-  it('falls back to base values when avec_correction fields are null but correction=true', () => {
+  it('RÉGRESSION : la mesure n’est jamais recopiée dans la correction prescrite', () => {
     const data: Refraction = {
       ...baseRefraction,
       correction: true,
@@ -248,9 +248,18 @@ describe('mapRefractionFormToApi', () => {
       od_visual_acuity_avec_correction: null,
     };
     const result = mapRefractionFormToApi(data);
-    expect(result.od_s_avec_correction_prescrite).toBe('-1.5');
-    expect(result.avod_avec_correction_prescrite).toBe('0.8');
+    expect(result.od_s_avec_correction_prescrite).toBeNull();
+    expect(result.avod_avec_correction_prescrite).toBeNull();
   });
+
+  it.each([true, false, null])(
+    'transmet la réponse « correction prescrite » = %s',
+    (valeur) => {
+      expect(
+        mapRefractionFormToApi({ correction: valeur }).correction_prescrite,
+      ).toBe(valeur);
+    },
+  );
 });
 
 // =============================================================================

@@ -40,6 +40,7 @@ export const VisualAcuityApiSchema = z.object({
   parinaud_og: z.string().nullable().optional(),
   parinaud_odg: z.string().nullable().optional(),
   correction: z.boolean().optional(),
+  porte_lunettes: z.boolean().nullable().optional(),
   avsc_od: z.string().nullable().optional(),
   avsc_og: z.string().nullable().optional(),
   avsc_odg: z.string().nullable().optional(),
@@ -60,7 +61,7 @@ export const VisualAcuityApiSchema = z.object({
 /** Refraction API Response - utilise od_s, od_c, od_a */
 export const RefractionApiSchema = z.object({
   id: z.number().optional(),
-  correction_prescrite: z.boolean().optional(),
+  correction_prescrite: z.boolean().nullable().optional(),
   // OD
   od_s: z.string().nullable().optional(),
   od_c: z.string().nullable().optional(),
@@ -187,6 +188,7 @@ export const BiomicroscopyPosteriorApiSchema = z.object({
   vitre_autres: z.string().nullable().optional(),
   papille: z.string().nullable().optional(),
   papille_autres: z.string().nullable().optional(),
+  papille_explication: z.string().nullable().optional(),
   macula: z.string().nullable().optional(),
   retine_peripherique: z.string().nullable().optional(),
   retine_peripherique_autre: z.string().nullable().optional(),
