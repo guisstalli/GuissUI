@@ -1,149 +1,129 @@
 'use client';
 
-import { Check, Loader2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PastilleFait } from '@/components/ui/onglets-liens/onglets-liens';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BiomicroscopyAnteriorForm } from '@/features/exams/components/forms/biomicroscopy-anterior-form';
 import { BiomicroscopyPosteriorForm } from '@/features/exams/components/forms/biomicroscopy-posterior-form';
 import { ExamensAdditionelsSection } from '@/features/exams/components/forms/examens-additionnels-section';
 import { PerimetryForm } from '@/features/exams/components/forms/perimetry-form';
 import { PlaintesForm } from '@/features/exams/components/forms/plaintes-form';
-import { cn } from '@/lib/utils';
+
+import type { ComplementarySubsection } from '../types/child-exam-page';
 
 import { ChildExamAttachmentsSection } from './child-exam-attachments-section';
+import { ChildExamPied } from './child-exam-pied';
 
-type ComplementarySubsection =
-  | 'plaintes'
-  | 'biomicroscopy'
-  | 'perimetry'
-  | 'attachments';
-
-export interface ChildExamAttachment {
-  id: number;
-  original_filename: string;
-  file_url?: string | null;
-  file_size: number;
-  description?: string | null;
-  is_image: boolean;
-  is_pdf: boolean;
-  created: string;
-}
+const ONGLETS: [ComplementarySubsection, string][] = [
+  ['plaintes', 'Plaintes'],
+  ['biomicroscopy', 'Biomicroscopie'],
+  ['perimetry', 'Périmétrie'],
+  ['attachments', 'Pièces jointes'],
+];
 
 interface ChildExamComplementaryPanelProps {
-  examId: string;
   complementarySubsection: ComplementarySubsection;
   setComplementarySubsection: (s: ComplementarySubsection) => void;
-  handleSaveComplementary: () => void;
+  /** Onglets dont le serveur a déjà une valeur. */
+  faits: Partial<Record<ComplementarySubsection, boolean>> | undefined;
+  lecture: boolean;
   isSaving: boolean;
+  handleSaveComplementary: () => Promise<boolean>;
   clinicalExamId?: number;
+  onContinuer: () => void;
 }
 
+function Biomicroscopie({ cote }: { cote: 'od' | 'og' }) {
+  const oeil = cote === 'od' ? 'OD' : 'OG';
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Biomicroscopie — {oeil}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <BiomicroscopyAnteriorForm
+          namePrefix={`${cote}.bp_sg_anterieur`}
+          eyeLabel={oeil}
+        />
+        <BiomicroscopyPosteriorForm
+          namePrefix={`${cote}.bp_sg_posterieur`}
+          eyeLabel={oeil}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Plaintes, biomicroscopie, périmétrie et fichiers. La biomicroscopie des deux
+ * yeux est exigée pour terminer l'examen d'un enfant (PRE-4).
+ */
 export function ChildExamComplementaryPanel({
-  examId,
   complementarySubsection,
   setComplementarySubsection,
-  handleSaveComplementary,
+  faits,
+  lecture,
   isSaving,
+  handleSaveComplementary,
   clinicalExamId,
+  onContinuer,
 }: ChildExamComplementaryPanelProps) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <div>
-        <h1 className="text-xl font-semibold">Examens Complémentaires</h1>
-        <p className="text-sm text-muted-foreground">
-          Plaintes, périmétrie, biomicroscopie et pièces jointes
-        </p>
+  const contenus: Record<ComplementarySubsection, ReactNode> = {
+    plaintes: <PlaintesForm namePrefix="plaintes" />,
+    biomicroscopy: (
+      <div className="space-y-4">
+        <Biomicroscopie cote="od" />
+        <Biomicroscopie cote="og" />
       </div>
-      <div className="my-2 flex w-fit flex-wrap gap-1 rounded-lg border  p-1">
-        {(
-          [
-            ['plaintes', 'Plaintes'],
-            ['biomicroscopy', 'Biomicroscopie'],
-            ['perimetry', 'Périmétrie'],
-            ['attachments', 'Pièces jointes'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={cn(
-              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-              complementarySubsection === id
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-            onClick={() =>
-              setComplementarySubsection(id as ComplementarySubsection)
-            }
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+    ),
+    perimetry: (
+      <>
+        <PerimetryForm namePrefix="perimetry" />
+        <ExamensAdditionelsSection namePrefix="perimetry" />
+      </>
+    ),
+    attachments: (
+      <ChildExamAttachmentsSection clinicalExamId={clinicalExamId} />
+    ),
+  };
+  const rang = ONGLETS.findIndex(([id]) => id === complementarySubsection);
+  const suivant = ONGLETS[rang + 1]?.[0];
 
-      {complementarySubsection === 'plaintes' && (
-        <PlaintesForm namePrefix="plaintes" />
-      )}
-      {complementarySubsection === 'perimetry' && (
-        <div className="rounded-lg border border-border bg-card p-4">
-          <PerimetryForm namePrefix="perimetry" />
-          <ExamensAdditionelsSection namePrefix="perimetry" />
-        </div>
-      )}
-      {complementarySubsection === 'biomicroscopy' && (
-        <div className="rounded-lg border border-border bg-card p-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Biomicroscopie — OD</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <BiomicroscopyAnteriorForm
-                namePrefix="od.bp_sg_anterieur"
-                eyeLabel="OD"
-              />
-              <BiomicroscopyPosteriorForm
-                namePrefix="od.bp_sg_posterieur"
-                eyeLabel="OD"
-              />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Biomicroscopie — OG</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <BiomicroscopyAnteriorForm
-                namePrefix="og.bp_sg_anterieur"
-                eyeLabel="OG"
-              />
-              <BiomicroscopyPosteriorForm
-                namePrefix="og.bp_sg_posterieur"
-                eyeLabel="OG"
-              />
-            </CardContent>
-          </Card>
-        </div>
-      )}
-      {complementarySubsection !== 'attachments' && (
-        <div className="mt-6 flex justify-end border-t border-border pt-4">
-          <Button
-            type="button"
-            onClick={handleSaveComplementary}
-            disabled={isSaving || examId === 'new'}
-          >
-            {isSaving ? (
-              <Loader2 className="mr-2 size-4 animate-spin" />
-            ) : (
-              <Check className="mr-2 size-4" />
-            )}
-            Sauvegarder
-          </Button>
-        </div>
-      )}
-      {complementarySubsection === 'attachments' && (
-        <ChildExamAttachmentsSection clinicalExamId={clinicalExamId} />
-      )}
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <h2 className="text-base font-semibold">Examens complémentaires</h2>
+      <Tabs
+        value={complementarySubsection}
+        onValueChange={(id) =>
+          setComplementarySubsection(id as ComplementarySubsection)
+        }
+      >
+        <TabsList variant="ligne" aria-label="Examens complémentaires">
+          {ONGLETS.map(([id, libelle]) => (
+            <TabsTrigger key={id} value={id}>
+              {libelle} {faits?.[id] && <PastilleFait />}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {ONGLETS.map(([id]) => (
+          <TabsContent key={id} value={id} className="pt-3">
+            <fieldset disabled={lecture} className="min-w-0">
+              {contenus[id]}
+            </fieldset>
+          </TabsContent>
+        ))}
+      </Tabs>
+      <ChildExamPied
+        lecture={lecture}
+        sansSaisie={complementarySubsection === 'attachments'}
+        isSaving={isSaving}
+        onEnregistrer={handleSaveComplementary}
+        onContinuer={() =>
+          suivant ? setComplementarySubsection(suivant) : onContinuer()
+        }
+      />
     </div>
   );
 }
