@@ -60,8 +60,8 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 
 | Sujet | Adresses |
 |---|---|
-| Examen adulte | `/depistage/examens/adultes/` : `create`, `{id}/section`, `add-technical`, `add-clinical`, `complete`, `uncomplete`, `delete`, `incomplete` |
-| Examen enfant | `/depistage/examens/enfants/` : `create`, `create/minimal`, `{id}/technical`, `{id}/clinical`, `complete`, `uncomplete`, `delete`, `incomplete` |
+| Examen adulte | `/depistage/examens/adultes/` : `create`, `{id}/section`, `add-technical`, `add-clinical`, `complete`, `uncomplete`, `delete` |
+| Examen enfant | `/depistage/examens/enfants/` : `create`, `{id}/technical`, `{id}/clinical`, `complete`, `uncomplete`, `delete` |
 | Conclusion et PDF | `{id}/conclusion/valider`, `conclusion/pdf`, `report/pdf` |
 | Rappels de conclusion | `/analytics/rappels/{type}/{id}/` |
 | Ordonnances | `{id}/ordonnance`, `ordonnance/prefill`, `ordonnances`, `/depistage/ordonnances/{id}/download/` |
@@ -80,13 +80,14 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 
 1. Chaque section s'enregistre seule : un examen se remplit en plusieurs fois, souvent par plusieurs personnes.
 2. `valider-section.ts` contrôle la section avant l'envoi. Sans lui, les règles Zod ne s'appliqueraient pas, car la page n'utilise pas la soumission normale du formulaire. Une valeur restée telle que le serveur l'a rendue (`utils/base-saisie.ts`) n'est pas jugée : un dossier ancien s'enregistre sans être corrigé d'office.
-3. Si quelqu'un a modifié l'examen entre-temps, l'API répond 409. `fusion-saisie.ts` réunit les deux saisies champ par champ. Quand le même champ a changé des deux côtés, `conflits-saisie-dialog` demande de choisir.
-4. Les champs non enregistrés sont gardés dans un [brouillon](ARCHITECTURE.md#état).
-5. Un examen terminé est en lecture seule. Il faut le rouvrir pour le modifier.
-6. Une mesure exigée mais absente n'empêche pas de terminer : la conclusion demande un motif, dans la page.
-7. L'API refuse de terminer un examen dont la conclusion n'est pas validée par un médecin.
-8. « Terminer l'examen » enregistre d'abord la conclusion écrite, puis l'ordonnance, puis termine. Un échec arrête tout.
-9. Les mesures du jour et les lignes rouges de la conclusion lisent ce qui est **enregistré**. Les seuils du glaucome et du champ visuel viennent des rappels de l'API : ils ne sont pas recopiés dans l'écran.
+3. La fiche de conduite et les antécédents n'ont pas de version : leur écran les relit avant d'écrire, et n'envoie rien si un collègue les a changés entre-temps.
+4. Si quelqu'un a modifié l'examen entre-temps, l'API répond 409. `fusion-saisie.ts` réunit les deux saisies champ par champ. Quand le même champ a changé des deux côtés, `conflits-saisie-dialog` demande de choisir.
+5. Les champs non enregistrés sont gardés dans un [brouillon](ARCHITECTURE.md#état).
+6. Un examen terminé est en lecture seule. Il faut le rouvrir pour le modifier. Seuls les antécédents, qui sont à la fiche du patient, se corrigent encore.
+7. Une mesure exigée mais absente n'empêche pas de terminer : la conclusion demande un motif, dans la page.
+8. L'API refuse de terminer un examen dont la conclusion n'est pas validée par un médecin.
+9. « Terminer l'examen » enregistre d'abord la conclusion écrite, puis l'ordonnance, puis termine. Un échec arrête tout.
+10. Les mesures du jour et les lignes rouges de la conclusion lisent ce qui est **enregistré**. Les seuils du glaucome et du champ visuel viennent des rappels de l'API : ils ne sont pas recopiés dans l'écran.
 
 #### Champs qui dépendent d'un autre
 

@@ -31,7 +31,8 @@ Un statut retiré laisse `has_driver` vrai : sur la fiche, c'est `useDossierCond
 
 - Une valeur non mesurée reste `null` ; aucune réponse n'est choisie d'avance
 - Vider un champ dépendant se fait dans le `onChange` de la question, jamais dans un `useEffect` : un effet modifie un dossier ancien dès son ouverture
-- Une mesure n'est jamais recopiée dans une prescription
+- Une question jamais posée s'enregistre `null`, jamais « non » : plaintes précisées, correction, cycloplégie, lunettes, antécédents. Seul « Aucune » répond « non » aux quatre plaintes suivies à part
+- Une mesure n'est jamais recopiée dans une prescription. L'ordonnance de lunettes reprend la correction prescrite seule ; sans prescription, l'écran dit que les valeurs sont mesurées
 - Chaque écran a son test d'aller-retour (`rouvrir puis enregistrer sans rien changer`)
 
 ## Toast z-index — au-dessus des dialogs
@@ -48,11 +49,12 @@ Ne jamais utiliser `String(value)` directement sur un objet d'erreurs.
 
 ## Documents PDF — examen terminé seulement
 
-Décision de la maquette v15, qui remplace l'ancienne règle « boutons toujours visibles ». Dossier PDF, Conclusion PDF, ordonnance et partage n'apparaissent qu'une fois l'examen terminé, dans l'étape Conclusion (`documents-examen.tsx`). PDF et partage : capacité `patients.egress`. Conducteur : ni dossier complet ni partage. Une conclusion « à valider » ne sort jamais.
+Règle en vigueur, décision de la maquette v15 : pas de PDF tant que l'examen n'est pas terminé. L'ancienne règle « boutons toujours visibles » ne vaut plus. Dossier PDF, Conclusion PDF, ordonnance et partage n'apparaissent qu'une fois l'examen terminé, dans l'étape Conclusion (`documents-examen.tsx`). PDF et partage : capacité `patients.egress`. Conducteur : ni dossier complet ni partage. Une conclusion « à valider » ne sort jamais.
 
 ## Conclusion — ce qu'il ne faut pas casser
 
 - L'étape Conclusion est rendue HORS du `<fieldset disabled>` de l'examen : sinon « Rouvrir l'examen » et les PDF ne répondent plus.
+- La conclusion ne part que de son étape : un médecin la signe en l'enregistrant, elle ne doit pas suivre une plainte ou une biomicroscopie.
 - Terminer ne renvoie pas une conclusion que personne n'a touchée, sauf si un médecin termine une conclusion « à valider » : c'est cet enregistrement qui la valide.
 - Aucun seuil clinique dans l'écran : l'ambre et les lignes rouges suivent `/analytics/rappels/`.
 - Acuité affichée en dixièmes, sauf 0,05 qui se lit 1/20.
