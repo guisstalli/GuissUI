@@ -29,7 +29,7 @@ import {
   estMedecin,
   hasFilledConclusion,
 } from '../../utils/conclusion-status';
-import { drapeauxReserves, lignesSecurite } from '../../utils/lignes-securite';
+import { lignesSecurite } from '../../utils/lignes-securite';
 import {
   type ExamenDetailApi,
   mesuresDuJour,
@@ -127,7 +127,6 @@ export function EtapeConclusion(props: EtapeConclusionProps) {
         <>
           <CardContent className="space-y-4">
             {mesure && <MesuresDuJour tuiles={tuiles} />}
-            <LignesRouges lignes={drapeauxReserves(type, examen)} />
             <ConclusionReservee
               termine={examen.is_completed}
               aptitudeDe={examen.clinical_examen?.conclusion}

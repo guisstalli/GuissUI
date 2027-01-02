@@ -5,6 +5,7 @@ import {
   definirBornesCourantes,
 } from '../../utils/retinoscopie-bornes';
 import {
+  arrondirCd,
   VisualAcuitySchema,
   OcularTensionSchema,
   PachymetrySchema,
@@ -343,6 +344,20 @@ describe('Lunettes et papille — règles de saisie de l’API', () => {
       cd: expect.stringContaining("0 n'est pas une mesure"),
     });
   });
+
+  it('arrondit le C/D comme l’API, sans rien refuser de plus qu’elle', () => {
+    // Au millième, sur les chiffres écrits : la moitié monte toujours.
+    for (let milliemes = 0; milliemes <= 1000; milliemes += 1) {
+      expect([milliemes, arrondirCd(milliemes / 1000)]).toEqual([
+        milliemes,
+        Math.floor((milliemes + 50) / 100) / 10,
+      ]);
+    }
+    expect(messagesDe(BiomicroscopyPosteriorSchema, { cd: 1.04 })).toEqual({});
+    expect(
+      messagesDe(BiomicroscopyPosteriorSchema, { cd: 1.05 }),
+    ).toHaveProperty('cd');
+  });
 });
 
 describe('RefractionSchema', () => {
@@ -426,18 +441,57 @@ describe('RefractionSchema', () => {
       }
     });
 
-    it('échoue si correction=true et les 9 champs sont manquants — produit 9 erreurs', () => {
-      // Arrange
-      const data = { correction: true };
+    it('« Oui » sans aucun œil prescrit : une sphère est demandée', () => {
+      expect(messagesDe(RefractionSchema, { correction: true })).toEqual({
+        od_sphere_avec_correction: expect.stringMatching(/un œil au moins/),
+        og_sphere_avec_correction: expect.stringMatching(/un œil au moins/),
+      });
+    });
 
-      // Act
-      const result = RefractionSchema.safeParse(data);
+    it('une sphère pure se prescrit sans inventer d’axe', () => {
+      expect(
+        messagesDe(RefractionSchema, {
+          correction: true,
+          ...allCorrectionFields,
+          od_cylinder_avec_correction: 0,
+          od_axis_avec_correction: null,
+          og_cylinder_avec_correction: 0,
+          og_axis_avec_correction: null,
+        }),
+      ).toEqual({});
+    });
 
-      // Assert
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toHaveLength(9);
-      }
+    it('un seul œil se prescrit, sans rien demander pour l’autre', () => {
+      const seul = {
+        correction: true,
+        og_sphere_avec_correction: -2,
+        og_cylinder_avec_correction: -0.5,
+      };
+      expect(
+        messagesDe(RefractionSchema, { ...seul, og_axis_avec_correction: 90 }),
+      ).toEqual({});
+      expect(messagesDe(RefractionSchema, seul)).toEqual({
+        og_axis_avec_correction: expect.stringContaining("L'axe"),
+      });
+    });
+
+    it('sphère et cylindre prescrits vont ensemble, comme pour la mesure', () => {
+      expect(
+        messagesDe(RefractionSchema, {
+          correction: true,
+          od_sphere_avec_correction: -2,
+        }),
+      ).toEqual({
+        od_cylinder_avec_correction: expect.stringContaining('vont ensemble'),
+      });
+      expect(
+        messagesDe(RefractionSchema, {
+          correction: true,
+          od_axis_avec_correction: 90,
+        }),
+      ).toMatchObject({
+        od_sphere_avec_correction: expect.any(String),
+      });
     });
 
     it('passe si correction=false et les champs avec correction sont absents', () => {

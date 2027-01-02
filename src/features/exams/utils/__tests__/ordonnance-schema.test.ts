@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { OrdonnanceListItem } from '../../api/ordonnances';
 import { lignesOrdonnance, prescripteur } from '../ordonnance-lecture';
 import {
+  buildPrescriptionData,
   MedicamentSchema,
   nombreOuVide,
   normalizeOeil,
+  OrdonnanceFormSchema,
 } from '../ordonnance-schema';
 
 const LIGNE = {
@@ -25,9 +27,26 @@ describe('œil concerné', () => {
     },
   );
 
-  it.each([undefined, ''])('refuse un œil non choisi (%j)', (oeil) => {
-    const resultat = MedicamentSchema.safeParse({ ...LIGNE, oeil });
-    expect(resultat.error?.issues[0].message).toBe('Œil concerné requis');
+  it.each(['COLLYRE', 'POMMADE'])(
+    "%s : l'œil se choisit, rien n'est rempli d'avance",
+    (forme_galenique) => {
+      const lu = MedicamentSchema.safeParse({ ...LIGNE, forme_galenique });
+      expect(lu.error?.issues).toEqual([
+        expect.objectContaining({ path: ['oeil'] }),
+      ]);
+    },
+  );
+
+  it('sans œil, un comprimé part pour « les deux yeux »', () => {
+    const ligne = MedicamentSchema.parse({
+      ...LIGNE,
+      forme_galenique: 'COMPRIMES',
+    });
+    const { medicaments } = buildPrescriptionData(
+      OrdonnanceFormSchema.parse({ medicaments: [ligne] }),
+      'medicamenteuse',
+    );
+    expect(medicaments?.[0].oeil).toBe('ODG');
   });
 
   it.each([
@@ -35,11 +54,11 @@ describe('œil concerné', () => {
     ['OG', 'OG'],
     ['ODG', 'ODG'],
     ['OU', 'ODG'],
-    ['NA', 'NA'],
+    ['NA', 'ODG'],
     [undefined, 'ODG'],
     [null, 'ODG'],
     ['INCONNU', 'ODG'],
-  ])('relit %s comme %s, à la manière de l’API', (lu, attendu) => {
+  ])('relit %s comme %s', (lu, attendu) => {
     expect(normalizeOeil(lu)).toBe(attendu);
   });
 });

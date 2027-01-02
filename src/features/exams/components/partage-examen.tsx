@@ -58,7 +58,7 @@ const PartageSchema = z
         code: z.ZodIssueCode.custom,
         path: ['telephone'],
         message:
-          "Numéro invalide : indiquez l'indicatif, ex. +221 77 123 45 67.",
+          "Numéro invalide : indiquez l'indicatif, ex. +221 77 000 00 00.",
       });
     }
     if (courriel && !z.string().email().safeParse(courriel).success) {

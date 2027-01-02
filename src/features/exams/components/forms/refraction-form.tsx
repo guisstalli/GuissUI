@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 
+import { Badge } from '@/components/ui/badge';
 import {
   Collapsible,
   CollapsibleContent,
@@ -30,6 +31,8 @@ interface RefractionFormProps {
   prefixeAcuite?: string;
   /** Chez l'enfant, une myopie peut venir de l'accommodation : l'avis le dit. */
   enfant?: boolean;
+  /** Bloque les champs, jamais le bouton qui ouvre la rétinoscopie. */
+  lectureSeule?: boolean;
 }
 
 type Valeurs = Record<string, unknown>;
@@ -55,6 +58,9 @@ const RETINOSCOPIE = [
   { cle: 'retino', libelle: 'Sans cycloplégie' },
   { cle: 'cyclo', libelle: 'Avec cycloplégie' },
 ] as const;
+const MESURES_RETINOSCOPIE = RETINOSCOPIE.flatMap(({ cle }) =>
+  ['focale_h', 'focale_v', 'axe'].map((mesure) => `${cle}_${mesure}`),
+);
 
 const renseigne = (valeurs: Valeurs, champs: readonly string[]): boolean =>
   champs.some((champ) => typeof valeurs[champ] === 'number');
@@ -162,6 +168,7 @@ export function RefractionForm({
   namePrefix = '',
   prefixeAcuite = 'visualAcuity',
   enfant = false,
+  lectureSeule = false,
 }: RefractionFormProps) {
   const form = useFormContext();
   // Tient à jour les bornes lues par les règles de saisie.
@@ -181,20 +188,18 @@ export function RefractionForm({
     renseigne(valeurs, PRESCRIPTION) ||
     renseigne(acuite, ACUITES_PRESCRITES);
 
-  const [retinoOuverte, setRetinoOuverte] = useState(() =>
-    Object.keys(valeurs).some(
-      (champ) =>
-        /^(retino|cyclo)_/.test(champ) && typeof valeurs[champ] === 'number',
-    ),
-  );
+  // Les valeurs arrivent après le premier affichage : le bloc s'ouvre à la
+  // première mesure connue, puis seule la personne l'ouvre ou le ferme.
+  const retinoRenseignee = renseigne(valeurs, MESURES_RETINOSCOPIE);
+  const [retinoOuverte, setRetinoOuverte] = useState<boolean | null>(null);
+  if (retinoOuverte === null && retinoRenseignee) setRetinoOuverte(true);
 
   const repondre = (oui: boolean | null) => {
-    // Sans prescription, l'acuité n'a pas de réponse à porter : on ne fait que
-    // retirer celle qu'un « Oui » y avait mise.
-    if (oui === true || acuite.correction === true) {
+    if (oui === true) return;
+    // On ne fait que retirer le « oui » qu'une acuité lue y avait mis.
+    if (acuite.correction === true) {
       form.setValue(`${prefixAcuite}correction`, oui);
     }
-    if (oui === true) return;
     PRESCRIPTION.forEach((champ) => form.setValue(prefix + champ, null));
     ACUITES_PRESCRITES.forEach((champ) =>
       form.setValue(prefixAcuite + champ, null),
@@ -206,10 +211,14 @@ export function RefractionForm({
     const copie = `${prefix}${oeil}_visual_acuity_avec_correction`;
     form.setValue(copie, valeur);
     form.clearErrors(copie);
-    // L'API vide cette acuité tant qu'aucune correction n'est dite prescrite.
-    if (valeurs.correction === true || valeur !== null) {
-      form.setValue(`${prefixAcuite}correction`, true);
-    }
+    // L'API vide ces acuités sans un « oui », et avec lui exige les trois :
+    // il suit donc ce qui est lu, pas la prescription du verre.
+    const lues = YEUX.some(
+      ({ cle }) =>
+        typeof (cle === oeil ? valeur : acuite[`avac_${cle}_prescrite`]) ===
+        'number',
+    );
+    form.setValue(`${prefixAcuite}correction`, lues ? true : null);
   };
 
   const avisCopie = (oeil: string): string | null => {
@@ -222,144 +231,148 @@ export function RefractionForm({
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Réfraction</h2>
-          <p className="text-sm text-muted-foreground">
-            Œil par œil, en dioptries
-          </p>
+      <fieldset disabled={lectureSeule} className="min-w-0 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">
+              Réfraction
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Œil par œil, en dioptries
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span aria-hidden="true" className="text-sm font-semibold">
+              Nouvelle correction prescrite aujourd’hui&nbsp;?
+            </span>
+            <FormField
+              control={form.control}
+              name={`${prefix}correction`}
+              render={({ field }) => (
+                <QuestionOuiNon
+                  libelle="Nouvelle correction prescrite aujourd’hui ?"
+                  valeur={field.value}
+                  onChange={(oui) => {
+                    field.onChange(oui);
+                    repondre(oui);
+                  }}
+                />
+              )}
+            />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span aria-hidden="true" className="text-sm font-semibold">
-            Nouvelle correction prescrite aujourd’hui&nbsp;?
-          </span>
-          <FormField
-            control={form.control}
-            name={`${prefix}correction`}
-            render={({ field }) => (
-              <QuestionOuiNon
-                libelle="Nouvelle correction prescrite aujourd’hui ?"
-                valeur={field.value}
-                onChange={(oui) => {
-                  field.onChange(oui);
-                  repondre(oui);
-                }}
-              />
-            )}
-          />
-        </div>
-      </div>
 
-      <Groupe titre="Réfraction mesurée">
-        <EnTetes acuite />
-        {DEUX_YEUX.map(({ cle, libelle }) => (
-          <div key={cle} className={RANG_MESUREE}>
-            <Mesures
-              prefix={prefix}
-              oeil={cle}
-              libelle={libelle}
-              valeurs={valeurs}
-              avisSphere={avisMyopie(valeurs, acuite, cle, enfant)}
-              avisCylindre={cle === 'og' ? avisAnisometropie(valeurs) : null}
+        <Groupe titre="Réfraction mesurée">
+          <EnTetes acuite />
+          {DEUX_YEUX.map(({ cle, libelle }) => (
+            <div key={cle} className={RANG_MESUREE}>
+              <Mesures
+                prefix={prefix}
+                oeil={cle}
+                libelle={libelle}
+                valeurs={valeurs}
+                avisSphere={avisMyopie(valeurs, acuite, cle, enfant)}
+                avisCylindre={cle === 'og' ? avisAnisometropie(valeurs) : null}
+              />
+              <div className="sm:col-span-3 lg:col-span-1">
+                <AcuiteChamp
+                  name={`${prefix}${cle}_visual_acuity`}
+                  oeil={libelle}
+                  groupe="Acuité avec cette réfraction"
+                />
+              </div>
+            </div>
+          ))}
+          <div className={RANG_MESUREE}>
+            <span className="text-sm font-semibold sm:col-span-3 lg:col-span-1 lg:pt-2">
+              Les deux yeux (ODG)
+            </span>
+            <MesureChamp
+              name={`${prefix}dp`}
+              nom="Distance pupillaire (mm)"
+              libelle="Distance pupillaire (mm)"
+              className="sm:col-span-3"
             />
             <div className="sm:col-span-3 lg:col-span-1">
               <AcuiteChamp
-                name={`${prefix}${cle}_visual_acuity`}
-                oeil={libelle}
+                name={`${prefix}odg_visual_acuity`}
+                oeil="Les deux yeux (ODG)"
                 groupe="Acuité avec cette réfraction"
               />
             </div>
           </div>
-        ))}
-        <div className={RANG_MESUREE}>
-          <span className="text-sm font-semibold sm:col-span-3 lg:col-span-1 lg:pt-2">
-            Les deux yeux (ODG)
-          </span>
-          <MesureChamp
-            name={`${prefix}dp`}
-            nom="Distance pupillaire (mm)"
-            libelle="Distance pupillaire (mm)"
-            className="sm:col-span-3"
-          />
-          <div className="sm:col-span-3 lg:col-span-1">
-            <AcuiteChamp
-              name={`${prefix}odg_visual_acuity`}
-              oeil="Les deux yeux (ODG)"
-              groupe="Acuité avec cette réfraction"
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span aria-hidden="true" className="text-sm font-medium">
+              Réfraction faite sous cycloplégie
+            </span>
+            <FormField
+              control={form.control}
+              name={`${prefix}cycloplegie`}
+              render={({ field }) => (
+                <QuestionOuiNon
+                  libelle="Réfraction faite sous cycloplégie"
+                  nonRenseigne
+                  valeur={field.value}
+                  onChange={field.onChange}
+                />
+              )}
             />
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span aria-hidden="true" className="text-sm font-medium">
-            Réfraction faite sous cycloplégie
-          </span>
-          <FormField
-            control={form.control}
-            name={`${prefix}cycloplegie`}
-            render={({ field }) => (
-              <QuestionOuiNon
-                libelle="Réfraction faite sous cycloplégie"
-                nonRenseigne
-                valeur={field.value}
-                onChange={field.onChange}
-              />
-            )}
-          />
-        </div>
-      </Groupe>
+        </Groupe>
 
-      {prescrite && (
-        <>
-          <Groupe titre="Correction prescrite">
-            <EnTetes />
-            {DEUX_YEUX.map(({ cle, libelle }) => (
-              <div key={cle} className={RANG_PRESCRITE}>
-                <Mesures
-                  prefix={prefix}
-                  oeil={cle}
-                  libelle={libelle}
-                  suffixe="_avec_correction"
-                  valeurs={valeurs}
+        {prescrite && (
+          <>
+            <Groupe titre="Correction prescrite">
+              <EnTetes />
+              {DEUX_YEUX.map(({ cle, libelle }) => (
+                <div key={cle} className={RANG_PRESCRITE}>
+                  <Mesures
+                    prefix={prefix}
+                    oeil={cle}
+                    libelle={libelle}
+                    suffixe="_avec_correction"
+                    valeurs={valeurs}
+                  />
+                </div>
+              ))}
+              <div className={RANG_PRESCRITE}>
+                <span className="text-sm font-medium sm:col-span-3 lg:col-span-1 lg:pt-8">
+                  Addition
+                </span>
+                <MesureChamp
+                  name={`${prefix}addition_od`}
+                  nom="Addition OD (D)"
+                  libelle="OD (D)"
+                />
+                <MesureChamp
+                  name={`${prefix}addition_og`}
+                  nom="Addition OG (D)"
+                  libelle="OG (D)"
                 />
               </div>
-            ))}
-            <div className={RANG_PRESCRITE}>
-              <span className="text-sm font-medium sm:col-span-3 lg:col-span-1 lg:pt-8">
-                Addition
-              </span>
-              <MesureChamp
-                name={`${prefix}addition_od`}
-                nom="Addition OD (D)"
-                libelle="OD (D)"
-              />
-              <MesureChamp
-                name={`${prefix}addition_og`}
-                nom="Addition OG (D)"
-                libelle="OG (D)"
-              />
-            </div>
-          </Groupe>
+            </Groupe>
 
-          <Groupe titre="Acuité avec la nouvelle correction">
-            <div className="grid items-start gap-4 md:grid-cols-3">
-              {YEUX.map(({ cle, libelle }) => (
-                <AcuiteChamp
-                  key={cle}
-                  name={`${prefixAcuite}avac_${cle}_prescrite`}
-                  nameCopie={`${prefix}${cle}_visual_acuity_avec_correction`}
-                  oeil={libelle}
-                  groupe="Acuité avec la nouvelle correction"
-                  avis={avisCopie(cle)}
-                  onPoser={(valeur) => copierAcuite(cle, valeur)}
-                />
-              ))}
-            </div>
-          </Groupe>
-        </>
-      )}
+            <Groupe titre="Acuité avec la nouvelle correction">
+              <div className="grid items-start gap-4 md:grid-cols-3">
+                {YEUX.map(({ cle, libelle }) => (
+                  <AcuiteChamp
+                    key={cle}
+                    name={`${prefixAcuite}avac_${cle}_prescrite`}
+                    nameCopie={`${prefix}${cle}_visual_acuity_avec_correction`}
+                    oeil={libelle}
+                    groupe="Acuité avec la nouvelle correction"
+                    avis={avisCopie(cle)}
+                    onPoser={(valeur) => copierAcuite(cle, valeur)}
+                  />
+                ))}
+              </div>
+            </Groupe>
+          </>
+        )}
+      </fieldset>
 
       <Collapsible
-        open={retinoOuverte}
+        open={retinoOuverte === true}
         onOpenChange={setRetinoOuverte}
         className="space-y-3 border-t border-border pt-4"
       >
@@ -372,36 +385,39 @@ export function RefractionForm({
             )}
           />
           Rétinoscopie
+          {retinoRenseignee && <Badge variant="succes">Renseigné</Badge>}
         </CollapsibleTrigger>
-        <CollapsibleContent
-          role="group"
-          aria-label="Rétinoscopie"
-          className="space-y-4 rounded-lg border border-border p-4"
-        >
-          {RETINOSCOPIE.map(({ cle, libelle }) => (
-            <div key={cle} className={RANG_PRESCRITE}>
-              <span className="text-sm font-medium sm:col-span-3 lg:col-span-1 lg:pt-8">
-                {libelle}
-              </span>
-              <MesureChamp
-                signe
-                name={`${prefix}${cle}_focale_h`}
-                nom={`${libelle}, focale H (D)`}
-                libelle="Focale H (D)"
-              />
-              <MesureChamp
-                signe
-                name={`${prefix}${cle}_focale_v`}
-                nom={`${libelle}, focale V (D)`}
-                libelle="Focale V (D)"
-              />
-              <MesureChamp
-                name={`${prefix}${cle}_axe`}
-                nom={`${libelle}, axe H (°)`}
-                libelle="Axe H (°)"
-              />
-            </div>
-          ))}
+        <CollapsibleContent>
+          <fieldset
+            disabled={lectureSeule}
+            aria-label="Rétinoscopie"
+            className="min-w-0 space-y-4 rounded-lg border border-border p-4"
+          >
+            {RETINOSCOPIE.map(({ cle, libelle }) => (
+              <div key={cle} className={RANG_PRESCRITE}>
+                <span className="text-sm font-medium sm:col-span-3 lg:col-span-1 lg:pt-8">
+                  {libelle}
+                </span>
+                <MesureChamp
+                  signe
+                  name={`${prefix}${cle}_focale_h`}
+                  nom={`${libelle}, focale H (D)`}
+                  libelle="Focale H (D)"
+                />
+                <MesureChamp
+                  signe
+                  name={`${prefix}${cle}_focale_v`}
+                  nom={`${libelle}, focale V (D)`}
+                  libelle="Focale V (D)"
+                />
+                <MesureChamp
+                  name={`${prefix}${cle}_axe`}
+                  nom={`${libelle}, axe H (°)`}
+                  libelle="Axe H (°)"
+                />
+              </div>
+            ))}
+          </fieldset>
         </CollapsibleContent>
       </Collapsible>
     </section>

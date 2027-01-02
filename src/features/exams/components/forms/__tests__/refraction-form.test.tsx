@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { RefractionApiSchema } from '../../../types/api-schemas';
 import { monterFormulaire } from '../../../utils/__tests__/formulaire-examen';
 import { mapRefractionApiToForm } from '../../../utils/api-to-form-mappers';
-import { mapRefractionFormToApi } from '../../../utils/form-to-api-mappers';
+import {
+  mapRefractionFormToApi,
+  mapVisualAcuityFormToApi,
+} from '../../../utils/form-to-api-mappers';
 import { afficherErreurs } from '../../../utils/valider-section';
 import { RefractionForm } from '../refraction-form';
 
@@ -64,14 +67,39 @@ describe('RefractionForm : la question de la correction', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('« Oui » ouvre la prescription, dans les deux blocs de l’examen', async () => {
+  it('« Oui » ouvre la prescription, sans rien dire de l’acuité', async () => {
     const { lire } = monter({ correction: null });
     await repondre('Oui');
 
     expect(groupe('Correction prescrite')).toBeInTheDocument();
     expect(groupe('Acuité avec la nouvelle correction')).toBeInTheDocument();
     expect(lire('refraction.correction')).toBe(true);
-    expect(lire('visualAcuity.correction')).toBe(true);
+    // « Oui » côté acuité fait exiger les trois acuités par l'API.
+    expect(lire('visualAcuity.correction')).toBeFalsy();
+  });
+
+  it('un seul œil prescrit, en sphère pure, s’enregistre sans rien inventer', async () => {
+    const { form, lire } = monter({ correction: null }, { correction: null });
+    await repondre('Oui');
+    await userEvent.type(champ('Œil droit (OD), sphère prescrite'), '-1,5');
+    await userEvent.type(champ('Œil droit (OD), cylindre prescrit'), '0');
+
+    let erreurs: unknown[] = ['non jugé'];
+    await act(async () => {
+      erreurs = await afficherErreurs(form, ['refraction', 'visualAcuity']);
+    });
+    expect(erreurs).toEqual([]);
+    expect(mapRefractionFormToApi(lire('refraction') as never)).toMatchObject({
+      correction_prescrite: true,
+      od_s_avec_correction_prescrite: '-1.5',
+      od_c_avec_correction_prescrite: '0',
+      od_a_avec_correction_prescrite: null,
+      og_s_avec_correction_prescrite: null,
+      avod_avec_correction_prescrite: null,
+    });
+    expect(
+      mapVisualAcuityFormToApi(lire('visualAcuity') as never).correction,
+    ).toBeNull();
   });
 
   it('« Non » vide toute la prescription, addition comprise', async () => {
@@ -127,6 +155,50 @@ describe('RefractionForm : acuité avec la nouvelle correction', () => {
 
     expect(lire('visualAcuity.avac_od_prescrite')).toBe(9);
     expect(lire('refraction.od_visual_acuity_avec_correction')).toBe(9);
+  });
+
+  it('une valeur entre deux lignes se tape aussi, aux deux endroits', async () => {
+    const { lire } = monter({ correction: true });
+    const carte = screen
+      .getAllByRole('textbox', { name: 'Au clavier, ligne lue' })
+      .at(-3)!;
+    await userEvent.type(carte, '7,5');
+    expect(lire('visualAcuity.avac_od_prescrite')).toBe(7.5);
+    expect(lire('refraction.od_visual_acuity_avec_correction')).toBe(7.5);
+  });
+
+  it('une acuité lue demande les trois, comme l’API ; la retirer n’en demande plus', async () => {
+    const { form, lire } = monter({
+      correction: true,
+      od_sphere_avec_correction: -1,
+      od_cylinder_avec_correction: 0,
+    });
+    const od = () =>
+      userEvent.click(
+        within(echelle('Œil droit (OD)')).getByRole('radio', { name: '9/10' }),
+      );
+    const chemins = async () => {
+      let lus: string[] = [];
+      await act(async () => {
+        lus = (await afficherErreurs(form, ['visualAcuity'])).map(
+          ({ chemin }) => chemin,
+        );
+      });
+      return lus;
+    };
+    await od();
+    expect(await chemins()).toEqual([
+      'visualAcuity.avac_og_prescrite',
+      'visualAcuity.avac_odg_prescrite',
+    ]);
+    expect(
+      screen.getAllByText('À compléter : les trois acuités vont ensemble.'),
+    ).toHaveLength(2);
+
+    await od();
+    expect(lire('visualAcuity.avac_od_prescrite')).toBeNull();
+    expect(lire('visualAcuity.correction')).toBeNull();
+    expect(await chemins()).toEqual([]);
   });
 
   it('une ligne choisie sur un dossier ancien sans réponse n’est pas perdue', async () => {

@@ -13,7 +13,7 @@ Ne jamais mettre `required` sur le label "Téléphone" dans les formulaires cond
 ## DriverExperience — gérer `null`
 
 Le backend retourne `200 + null` si aucune expérience n'existe encore.
-Initialiser le formulaire avec des valeurs vides quand `data === null`.
+Initialiser le formulaire avec des valeurs vides quand `data === null`, date de visite comprise : pour l'API, un seul champ rempli vaut « conduite faite ». Seuls les champs touchés partent.
 
 ## Patients — un conducteur est un patient
 
@@ -24,7 +24,8 @@ Un statut retiré laisse `has_driver` vrai : sur la fiche, c'est `useDossierCond
 ## Biomicroscopie — champs PRESENCE_LESION optionnels
 
 - `BiomicroscopyAnteriorSchema` et `BiomicroscopyPosteriorSchema` : tous les champs détaillés en `optional().nullable()`
-- Aucun astérisque sur les structures (`forms/biomicroscopie-oeil.tsx`) ; une lésion sans structure donne un simple avis
+- Aucun astérisque sur les structures (`forms/biomicroscopie-oeil.tsx`), et aucun avis si rien n'est précisé
+- Retoucher l'état choisi le retire : pour l'API, un état suffit à dire l'œil examiné
 - « Normal » vide les structures au clic, jamais à l'ouverture d'un dossier
 
 ## Saisie d'examen — rouvrir ne change rien
@@ -33,6 +34,10 @@ Un statut retiré laisse `has_driver` vrai : sur la fiche, c'est `useDossierCond
 - Vider un champ dépendant se fait dans le `onChange` de la question, jamais dans un `useEffect` : un effet modifie un dossier ancien dès son ouverture
 - Une question jamais posée s'enregistre `null`, jamais « non » : plaintes précisées, correction, cycloplégie, lunettes, antécédents. Seul « Aucune » répond « non » aux quatre plaintes suivies à part
 - Une mesure n'est jamais recopiée dans une prescription. L'ordonnance de lunettes reprend la correction prescrite seule ; sans prescription, l'écran dit que les valeurs sont mesurées
+- L'ordonnance ouverte suit la réfraction **enregistrée** (`use-suivi-refraction.ts`) : jamais d'ancienne valeur envoyée en silence
+- L'écran juge une valeur comme l'API l'enregistre (C/D au dixième, sphère au quart) et dit ce qui sera enregistré
+- Un champ à préciser se juge avec sa question : l'ajouter aux `GROUPES` de `valider-section.ts`, sinon l'erreur est ignorée
+- Un bouton qui ouvre un bloc reste hors du `<fieldset disabled>` : sinon un examen terminé ne se lit plus
 - Chaque écran a son test d'aller-retour (`rouvrir puis enregistrer sans rien changer`)
 
 ## Toast z-index — au-dessus des dialogs
@@ -56,8 +61,9 @@ Règle en vigueur, décision de la maquette v15 : pas de PDF tant que l'examen n
 - L'étape Conclusion est rendue HORS du `<fieldset disabled>` de l'examen : sinon « Rouvrir l'examen » et les PDF ne répondent plus.
 - La conclusion ne part que de son étape : un médecin la signe en l'enregistrant, elle ne doit pas suivre une plainte ou une biomicroscopie.
 - Terminer ne renvoie pas une conclusion que personne n'a touchée, sauf si un médecin termine une conclusion « à valider » : c'est cet enregistrement qui la valide.
+- Lignes rouges : médecin et agent de saisie seulement. Ce que voient l'accueil et le technicien attend une décision (Q-4).
 - Aucun seuil clinique dans l'écran : l'ambre et les lignes rouges suivent `/analytics/rappels/`.
-- Acuité affichée en dixièmes, sauf 0,05 qui se lit 1/20.
+- Acuité affichée en dixièmes, sauf 0,05 qui se lit 1/20. Une valeur entre deux lignes (0,5 ; 7,5) se tape et se garde.
 
 ## Examen enfant — volet clinique
 
@@ -67,7 +73,7 @@ Le reflet pupillaire se saisit une fois. Les deux champs de l'API se remplissent
 
 ## Ordonnance — œil
 
-Aucun œil choisi d'avance. « Aucun (traitement général) » part en `oeil: 'NA'` : `null` ou une chaîne vide seraient enregistrés « les deux yeux ».
+Trois choix (OD, OG, ODG). Collyre ou pommade : l'œil se choisit, rien n'est rempli d'avance. Autre forme : « les deux yeux » par défaut. Les anciens `OU` et `NA` deviennent ODG dans le formulaire ; en lecture, `NA` n'affiche aucun œil.
 
 ## Liste des examens — fusion de deux listes
 

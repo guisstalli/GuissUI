@@ -77,7 +77,7 @@ export const mockPatientFull: Patient = {
 
 // ─── Lookup téléphone ────────────────────────────────────────────────────────
 
-/** Patient portant déjà `+221775726004` (numéro unique en base). */
+/** Patient portant déjà `+221770000004` (numéro unique en base). */
 export const mockPatientExistant: PatientExistant = {
   id: 42,
   numero_identifiant: 'PAT-2026-042',
@@ -104,7 +104,7 @@ export const mockPatientExistantArchive: PatientExistant = {
 
 /** Numéros connus du mock, par E.164. */
 export const LOOKUP_TELEPHONE_FIXTURES: Record<string, PatientExistant> = {
-  '+221775726004': mockPatientExistant,
+  '+221770000004': mockPatientExistant,
   '+221770000000': mockPatientExistantArchive,
 };
 

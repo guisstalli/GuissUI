@@ -23,14 +23,25 @@ const LIGNES = [
 /** Un vingtième : sous la première ligne, tapé au clavier. */
 const UN_VINGTIEME = 0.05;
 
-const TAPE_VALIDE = /^(10|\d)?$|^0[.,]0?$|^0[.,]05$/;
+const ACUITE_TAPEE = /^\d{0,2}([.,]\d{0,3})?$/;
 const MESSAGE_REFUS =
-  'Valeur non reconnue : 1 à 10, 0 si rien n’est lu, 0,05 pour 1/20.';
+  'Valeur non reconnue : un nombre de 0 à 10, 0 si rien n’est lu, 0,05 pour 1/20.';
+
+/**
+ * Nombre tapé, de 0 à 10 au millième comme dans l'API : une valeur entre deux
+ * lignes reste possible. `null` si rien n'est écrit, `undefined` si refusé.
+ */
+export function lireAcuite(texte: string): number | null | undefined {
+  if (!ACUITE_TAPEE.test(texte)) return undefined;
+  if (!/\d/.test(texte)) return null;
+  const lue = Number(texte.replace(',', '.'));
+  return lue <= 10 ? lue : undefined;
+}
 
 const surEchelle = (v: number): boolean =>
   Number.isInteger(v) && v >= 1 && v <= 10;
 
-/** « 8/10 », « 1/20 », « 0 » ; une ancienne valeur hors échelle reste telle quelle. */
+/** « 8/10 », « 1/20 », « 0 » ; une valeur entre deux lignes reste telle quelle. */
 export function ecrireAcuite(valeur: number | null | undefined): string {
   if (typeof valeur !== 'number') return '—';
   if (surEchelle(valeur)) return `${valeur}/10`;
@@ -46,7 +57,7 @@ interface EchelleMonoyerProps {
   oeil: string;
   /** Ce que mesure le groupe : « Sans lunettes ». Dit aux lecteurs d'écran. */
   groupe: string;
-  /** Dixième lu, de 1 à 10 ; 0 si rien n'est lu ; `null` si pas de mesure. */
+  /** Ligne lue, de 1 à 10, ou valeur entre deux lignes ; 0 si rien n'est lu ; `null` si pas de mesure. */
   valeur: number | null | undefined;
   onChange: (valeur: number | null) => void;
   invalide?: boolean;
@@ -162,11 +173,11 @@ export function EchelleMonoyer({
           value={tape}
           onChange={(e) => {
             const texte = e.target.value.trim();
-            if (!TAPE_VALIDE.test(texte)) {
+            const lu = lireAcuite(texte);
+            if (lu === undefined) {
               setRefus(true);
               return;
             }
-            const lu = texte === '' ? null : Number(texte.replace(',', '.'));
             setRefus(false);
             setVue(lu);
             onChange(lu);

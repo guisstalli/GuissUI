@@ -54,7 +54,9 @@ export function ChildExamTechnicalPanel({
 }: ChildExamTechnicalPanelProps) {
   const contenus: Record<TechnicalSubsection, ReactNode> = {
     acuity: <VisualAcuityForm namePrefix="visualAcuity" />,
-    refraction: <RefractionForm namePrefix="refraction" enfant />,
+    refraction: (
+      <RefractionForm namePrefix="refraction" enfant lectureSeule={lecture} />
+    ),
     tension: (
       // Les deux mesures se lisent ensemble et partent ensemble.
       <div className="grid items-start gap-5 lg:grid-cols-3">
@@ -89,7 +91,12 @@ export function ChildExamTechnicalPanel({
               .map(({ code, oeil, message }) => (
                 <Bandeau key={`${code}-${oeil}`}>{message}</Bandeau>
               ))}
-            <fieldset disabled={lecture} className="min-w-0">
+            {/* La réfraction se bloque elle-même : sa rétinoscopie s'ouvre
+                encore en lecture. */}
+            <fieldset
+              disabled={lecture && id !== 'refraction'}
+              className="min-w-0"
+            >
               {contenus[id]}
             </fieldset>
           </TabsContent>
