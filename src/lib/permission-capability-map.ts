@@ -27,9 +27,13 @@ export const PERMISSION_TO_CAPABILITY: Partial<Record<Permission, string>> = {
   'patients:create': CAPABILITY.PATIENTS_WRITE,
   'patients:edit': CAPABILITY.PATIENTS_WRITE,
   'patients:delete': CAPABILITY.PATIENTS_DELETE,
+  // Le serveur n'a qu'un droit pour mettre à la corbeille, la lire et en sortir.
+  'patients:restore': CAPABILITY.PATIENTS_DELETE,
+  'patients:view-deleted': CAPABILITY.PATIENTS_DELETE,
   'records:share': CAPABILITY.PATIENTS_EGRESS,
 
   'exams:view': CAPABILITY.EXAMS_READ,
+  'exams:create': CAPABILITY.EXAMS_CREATE,
   'exams:technical:view': CAPABILITY.EXAMS_READ,
   'exams:clinical:view': CAPABILITY.EXAMS_READ,
   'exams:technical:edit': CAPABILITY.EXAMS_TECHNICAL_WRITE,

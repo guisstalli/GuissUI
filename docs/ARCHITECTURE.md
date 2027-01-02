@@ -63,7 +63,7 @@ src/features/<module>/
 └── utils/
 ```
 
-Les adresses des pages se prennent dans `src/config/paths.ts`, pas dans des chaînes écrites à la main. Ce fichier déclare aussi quelques adresses sans page (par exemple `/patients/new`) : vérifier dans [ECRANS.md](ECRANS.md) qu'une route existe.
+Les adresses des pages se prennent dans `src/config/paths.ts`, pas dans des chaînes écrites à la main. Ce fichier déclare aussi quelques adresses sans page : vérifier dans [ECRANS.md](ECRANS.md) qu'une route existe.
 
 ## Règle d'import
 
@@ -272,7 +272,7 @@ Deux systèmes cohabitent :
 | Forme | `patients:view` | `patients.read` |
 | Origine | Liste fixe par rôle, dans le code | `GET /users/me/capabilities/`, réglable dans l'écran Permissions |
 
-`src/lib/permission-capability-map.ts` relie les deux. Quand une permission y figure, c'est la capacité du serveur qui compte dès qu'elle est chargée. Les permissions absentes de ce fichier, par exemple celles des conducteurs, de la facturation et des rendez-vous, suivent encore le rôle.
+`src/lib/permission-capability-map.ts` relie les deux. Quand une permission y figure, c'est la capacité du serveur qui compte dès qu'elle est chargée. Les permissions absentes de ce fichier, par exemple celles de la facturation et des rendez-vous, suivent encore le rôle.
 
 Trois façons de tester :
 
@@ -322,6 +322,9 @@ Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` l
 | `LibelleSection` | `libelle-section/libelle-section` | Petit titre gris en capitales |
 | `Button` | `button` | Bouton de 32 px ; `isLoading`, `icon`, `variant="saved"` |
 | `Input`, `Checkbox` | `input`, `checkbox/checkbox` | Les mêmes que dans `form` |
+| `ChampSaisie`, `LigneLue` | `champ-saisie/champ-saisie` | Champ avec libellé, refus et avis, en pile ou en ligne ; la même ligne en lecture, dans une `<dl>` |
+| `Initiales` | `initiales/initiales` | Pastille d'initiales, colorée par type de patient |
+| `PiedPages` | `pied-pages/pied-pages` | « Page 1 sur 3 », Précédent et Suivant ; rien s'il n'y a qu'une page |
 
 L'en-tête se règle sur `AppShell` : `fil` (écrans parents), `info` (à droite du titre), `headerActions` (boutons, puis « Site du jour »), `soleil` et `theme`.
 

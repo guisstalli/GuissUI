@@ -17,9 +17,14 @@ import {
 } from '@/components/ui/card/card';
 import { CarteGraphique } from '@/components/ui/carte-graphique/carte-graphique';
 import { COULEUR_SERIE } from '@/components/ui/carte-graphique/series';
+import {
+  ChampSaisie,
+  LigneLue,
+} from '@/components/ui/champ-saisie/champ-saisie';
 import { Checkbox } from '@/components/ui/checkbox/checkbox';
 import { Chiffre } from '@/components/ui/chiffre/chiffre';
 import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { Initiales } from '@/components/ui/initiales/initiales';
 import { Input } from '@/components/ui/input';
 import { LibelleSection } from '@/components/ui/libelle-section/libelle-section';
 import { LienExplorer } from '@/components/ui/lien-explorer/lien-explorer';
@@ -28,6 +33,7 @@ import { useNotifications } from '@/components/ui/notifications/notifications-st
 import { OngletsLiens } from '@/components/ui/onglets-liens/onglets-liens';
 import { PastillePassage } from '@/components/ui/pastille-passage/pastille-passage';
 import { PhraseLecture } from '@/components/ui/phrase-lecture/phrase-lecture';
+import { PiedPages } from '@/components/ui/pied-pages/pied-pages';
 import {
   PuceFiltre,
   PuceRetirable,
@@ -439,6 +445,33 @@ export default function ComposantsPage() {
               </li>
             ))}
           </ListeLignes>
+        </Section>
+
+        <Section titre="Personnes et fiches">
+          <div className="flex gap-2">
+            <Initiales nom="Patient Adulte" type="adulte" />
+            <Initiales nom="Patient Enfant" type="enfant" />
+            <Initiales nom="Patient Conducteur" type="conducteur" />
+          </div>
+          <dl>
+            <LigneLue libelle="Valable jusqu’au" avis="Permis expiré.">
+              01/01/2020
+            </LigneLue>
+            <LigneLue libelle="Téléphone" />
+          </dl>
+          <ChampSaisie
+            disposition="ligne"
+            libelle="Nom"
+            valeur=""
+            onChange={() => undefined}
+            erreur="Écrivez le nom."
+          />
+          <PiedPages
+            page={2}
+            pages={3}
+            onPrecedent={() => undefined}
+            onSuivant={() => undefined}
+          />
         </Section>
 
         <Section titre="Messages dans la page">

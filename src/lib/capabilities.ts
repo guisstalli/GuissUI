@@ -42,6 +42,7 @@ export const CAPABILITY = {
   PATIENTS_DELETE: 'patients.delete',
   PATIENTS_EGRESS: 'patients.egress',
   EXAMS_READ: 'exams.read',
+  EXAMS_CREATE: 'exams.create',
   EXAMS_TECHNICAL_WRITE: 'exams.technical.write',
   EXAMS_CLINICAL_WRITE: 'exams.clinical.write',
   EXAMS_CONCLUSION_WRITE: 'exams.conclusion.write',
