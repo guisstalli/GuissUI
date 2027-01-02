@@ -21,7 +21,7 @@ export const getAnalyticsOverview = (
   const normalizedFilters = normalizeAnalyticsFilters(filters);
   const endpoint = buildOverviewUrl(normalizedFilters);
 
-  return api.get<AnalyticsOverview>(endpoint);
+  return api.get<AnalyticsOverview>(endpoint, { silentErrors: true });
 };
 
 export const getAnalyticsOverviewQueryOptions = (filters: AnalyticsFilters) => {

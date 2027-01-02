@@ -18,6 +18,7 @@ export const getAnalyticsRiskFactors = (
 ): Promise<AnalyticsRiskFactors> => {
   return api.get<AnalyticsRiskFactors>(
     buildUrl(normalizeAnalyticsFilters(filters)),
+    { silentErrors: true },
   );
 };
 

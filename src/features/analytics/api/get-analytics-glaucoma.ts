@@ -21,7 +21,7 @@ export const getAnalyticsGlaucoma = (
   const normalizedFilters = normalizeAnalyticsFilters(filters);
   const endpoint = buildGlaucomaUrl(normalizedFilters);
 
-  return api.get<AnalyticsGlaucoma>(endpoint);
+  return api.get<AnalyticsGlaucoma>(endpoint, { silentErrors: true });
 };
 
 export const getAnalyticsGlaucomaQueryOptions = (filters: AnalyticsFilters) => {

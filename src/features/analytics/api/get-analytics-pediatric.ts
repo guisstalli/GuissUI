@@ -18,6 +18,7 @@ export const getAnalyticsPediatric = (
 ): Promise<AnalyticsPediatric> => {
   return api.get<AnalyticsPediatric>(
     buildUrl(normalizeAnalyticsFilters(filters)),
+    { silentErrors: true },
   );
 };
 

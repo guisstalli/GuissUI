@@ -246,13 +246,6 @@ const ENTREES = {
     icone: Settings,
     permission: 'appointments:view',
   },
-  // Vers l'onglet Conducteurs d'Analytiques.
-  analytiquesConducteurs: {
-    titre: 'Analytiques conducteurs',
-    url: paths.drivers.analytics.getHref(),
-    icone: BarChart3,
-    permission: 'analytics:view',
-  },
   // Tuile du tableau de bord pour le médecin et le super-utilisateur ; l'entrée
   // reste pour un autre rôle à qui un groupe accorde ce droit.
   arbitrages: {
@@ -294,14 +287,7 @@ const MENUS: Record<Role, MenuDuRole> = {
       ],
       [
         'Analyse',
-        [
-          'analytiques',
-          'analytiquesConducteurs',
-          'qualite',
-          'signalements',
-          'assistant',
-          'rapports',
-        ],
+        ['analytiques', 'qualite', 'signalements', 'assistant', 'rapports'],
       ],
       ['Réglages', ['sites', 'prestations', 'reglesSaisie', 'parametres']],
     ],
@@ -397,7 +383,6 @@ const MENUS: Record<Role, MenuDuRole> = {
         'Analyse',
         [
           'analytiques',
-          'analytiquesConducteurs',
           'qualite',
           'signalements',
           'assistant',

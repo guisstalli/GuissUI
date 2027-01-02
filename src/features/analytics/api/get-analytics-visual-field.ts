@@ -18,6 +18,7 @@ export const getAnalyticsVisualField = (
 ): Promise<AnalyticsVisualField> => {
   return api.get<AnalyticsVisualField>(
     buildUrl(normalizeAnalyticsFilters(filters)),
+    { silentErrors: true },
   );
 };
 
