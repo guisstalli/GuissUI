@@ -35,17 +35,21 @@ test('filtre par rôle fonctionne', async ({ page }) => {
 
 test('bouton Désactiver ouvre dialog de confirmation', async ({ page }) => {
   await page.goto('/admin/utilisateurs');
-  await page.waitForLoadState('networkidle');
-  const toggleBtn = page
-    .getByRole('button', { name: /désactiver|toggle/i })
+  // « Désactiver » est dans le menu « Actions » d'une ligne active, pas un
+  // bouton visible ; l'ancien sélecteur /désactiver|toggle/i cliquait sur
+  // « Toggle Sidebar » dans l'en-tête.
+  const activeRow = page
+    .getByRole('row')
+    .filter({ hasText: /@guiss\.sn/i })
+    .filter({ hasText: /\bActif\b/ })
     .first();
-  if (await toggleBtn.isVisible()) {
-    await toggleBtn.click();
-    await expect(
-      page.getByRole('alertdialog').or(page.getByRole('dialog')),
-    ).toBeVisible({ timeout: 5000 });
-    await page.getByRole('button', { name: /annuler|cancel/i }).click();
-  }
+  await expect(activeRow).toBeVisible({ timeout: 8000 });
+  await activeRow.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: /^désactiver$/i }).click();
+  const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+  await expect(dialog).toBeVisible({ timeout: 5000 });
+  await dialog.getByRole('button', { name: /annuler|cancel/i }).click();
+  await expect(dialog).toBeHidden({ timeout: 5000 });
 });
 
 test('bouton Nouvel utilisateur visible', async ({ page }) => {
