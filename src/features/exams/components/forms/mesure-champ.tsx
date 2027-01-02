@@ -23,6 +23,7 @@ interface MesureChampProps {
   avis?: string | null;
   /** Précision sur ce qui sera enregistré. */
   note?: string | null;
+  onChanger?: (valeur: number | null) => void;
   className?: string;
 }
 
@@ -36,6 +37,7 @@ export function MesureChamp({
   signe = false,
   avis,
   note,
+  onChanger,
   className,
 }: MesureChampProps) {
   const form = useFormContext();
@@ -72,7 +74,10 @@ export function MesureChamp({
               ref={ref}
               id={id}
               valeur={value}
-              onChange={onChange}
+              onChange={(lue) => {
+                onChange(lue);
+                onChanger?.(lue);
+              }}
               onBlur={onBlur}
               signe={signe}
               unite={unite}

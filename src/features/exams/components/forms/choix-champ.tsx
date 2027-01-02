@@ -24,9 +24,12 @@ interface ChoixChampProps {
   sujet?: string;
   options: readonly (readonly [valeur: string, libelle: string])[];
   obligatoire?: boolean;
-  onChoisir?: (valeur: string) => void;
+  onChoisir?: (valeur: string | null) => void;
   className?: string;
 }
+
+/** Un choix de Radix ne peut pas être vide : cette ligne retire la réponse. */
+const RETIRER = '__retirer';
 
 /** Liste courte d'un écran d'examen, sans choix d'avance. */
 export function ChoixChamp({
@@ -60,8 +63,10 @@ export function ChoixChamp({
           </FormLabel>
           <Select
             value={field.value ?? ''}
-            onValueChange={(valeur) => {
-              field.onChange(valeur || null);
+            onValueChange={(choix) => {
+              // Radix émet une chaîne vide quand la valeur est remise à zéro.
+              const valeur = choix === '' || choix === RETIRER ? null : choix;
+              field.onChange(valeur);
               onChoisir?.(valeur);
             }}
           >
@@ -71,6 +76,9 @@ export function ChoixChamp({
               </SelectTrigger>
             </FormControl>
             <SelectContent>
+              {!obligatoire && field.value && (
+                <SelectItem value={RETIRER}>Choisir…</SelectItem>
+              )}
               {options.map(([valeur, texte]) => (
                 <SelectItem key={valeur} value={valeur}>
                   {texte}

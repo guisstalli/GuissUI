@@ -48,8 +48,8 @@ const SEGMENTS = [
 ] as const;
 
 const YEUX = [
-  { cote: 'od', libelle: 'OD' },
-  { cote: 'og', libelle: 'OG' },
+  { cote: 'od', libelle: 'Œil droit (OD)' },
+  { cote: 'og', libelle: 'Œil gauche (OG)' },
 ] as const;
 
 export function AdultExamClinicalPanel({
@@ -111,9 +111,14 @@ export function AdultExamClinicalPanel({
 
         <TabsContent value="biomicroscopy" className="p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-foreground">
-              Biomicroscopie
-            </h2>
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">
+                {posterieur ? 'Segment postérieur' : 'Segment antérieur'}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Un état par œil ; les structures seulement s’il n’est pas normal
+              </p>
+            </div>
             <Segments
               libelle="Segment"
               options={SEGMENTS}

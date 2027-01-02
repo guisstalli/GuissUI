@@ -1,4 +1,3 @@
-import { explicationPapilleRequise } from '../types/schemas';
 import type {
   VisualAcuity,
   Refraction,
@@ -232,9 +231,7 @@ export const mapBiomicroscopyPosteriorFormToApi = (
     retine_peripherique: data.retine_peripherique,
     retine_peripherique_autre: data.retine_peripherique_autre,
     vaissaux_retinien: data.vaissaux_retinien,
-    papille_explication: explicationPapilleRequise(data.papille, data.cd)
-      ? (data.papille_explication ?? null)
-      : null,
+    papille_explication: data.papille_explication ?? null,
     cd: data.cd?.toString() || null,
     observation: data.observation,
   };
