@@ -25,36 +25,19 @@ const base = () => process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api
 // Helpers
 // ---------------------------------------------------------------------------
 
-async function goToExam(page: import('@playwright/test').Page, examId: number) {
-  await page.goto(`/exams/adult/${examId}`);
-  await page.waitForLoadState('networkidle');
-  await page.getByText('Examen Technique').first().waitFor({ timeout: 10_000 });
-}
-
-async function openClinicalSection(page: import('@playwright/test').Page) {
-  await page
-    .getByRole('button', { name: /examen clinique/i })
-    .first()
-    .click();
-  await page.waitForLoadState('networkidle');
-}
-
-async function openTechnicalSection(page: import('@playwright/test').Page) {
-  await page
-    .getByRole('button', { name: /examen technique/i })
-    .first()
-    .click();
-  await page.waitForLoadState('networkidle');
-}
-
-async function toggleSwitch(
+async function ouvrirEcran(
   page: import('@playwright/test').Page,
-  name: RegExp | string,
+  examId: number,
+  ecran: string,
 ) {
-  const pattern = name instanceof RegExp ? name : new RegExp(name, 'i');
-  const sw = page.getByRole('switch', { name: pattern });
-  if (await sw.isVisible()) await sw.click();
+  await page.goto(`/exams/adult/${examId}?${ecran}`);
+  await page
+    .getByRole('navigation', { name: "Étapes de l'examen" })
+    .waitFor({ timeout: 10_000 });
 }
+
+const basculer = (page: import('@playwright/test').Page, plainte: string) =>
+  page.getByRole('checkbox', { name: plainte }).click();
 
 // ---------------------------------------------------------------------------
 // Plaintes — Diplopie
@@ -68,16 +51,12 @@ test.describe('Champs conditionnels — Diplopie', () => {
     const patient = await createPatientViaApi(apiRequest);
     const exam = await createAdultExamViaApi(apiRequest, patient.id);
 
-    await goToExam(page, exam.id);
-    await openClinicalSection(page);
+    await ouvrirEcran(page, exam.id, 'section=clinical&sub=plaintes');
 
-    const comboBefore = await page.getByRole('combobox').count();
-    await toggleSwitch(page, 'Diplopie');
-
-    // A new Type combobox should appear after the switch is toggled
-    await expect(page.getByRole('combobox').nth(comboBefore)).toBeVisible({
-      timeout: 5_000,
-    });
+    await basculer(page, 'Diplopie');
+    await expect(
+      page.getByRole('combobox', { name: /Diplopie, Type/ }),
+    ).toBeVisible({ timeout: 5_000 });
   });
 
   test('désactiver diplopie → sélecteur de type disparaît', async ({
@@ -87,16 +66,14 @@ test.describe('Champs conditionnels — Diplopie', () => {
     const patient = await createPatientViaApi(apiRequest);
     const exam = await createAdultExamViaApi(apiRequest, patient.id);
 
-    await goToExam(page, exam.id);
-    await openClinicalSection(page);
+    await ouvrirEcran(page, exam.id, 'section=clinical&sub=plaintes');
 
-    await toggleSwitch(page, 'Diplopie');
-    await page.waitForTimeout(300);
-    await toggleSwitch(page, 'Diplopie');
+    await basculer(page, 'Diplopie');
+    await basculer(page, 'Diplopie');
 
     await expect(
-      page.getByRole('option', { name: /monoculaire/i }),
-    ).not.toBeVisible({ timeout: 3_000 });
+      page.getByRole('combobox', { name: /Diplopie, / }),
+    ).toHaveCount(0, { timeout: 3_000 });
   });
 
   test('soumettre diplopie=true sans type → pas de 400 envoyé au backend', async ({
@@ -108,22 +85,21 @@ test.describe('Champs conditionnels — Diplopie', () => {
 
     const statuses: number[] = [];
     page.on('response', (r) => {
-      if (r.url().includes('/section/')) statuses.push(r.status());
+      if (r.url().includes('/add-clinical/')) statuses.push(r.status());
     });
 
-    await goToExam(page, exam.id);
-    await openClinicalSection(page);
-    await toggleSwitch(page, 'Diplopie');
+    await ouvrirEcran(page, exam.id, 'section=clinical&sub=plaintes');
+    await basculer(page, 'Diplopie');
 
-    // Save without selecting a type — Zod should block it
-    const saveBtn = page.getByRole('button', { name: /sauvegarder/i }).first();
-    if (await saveBtn.isVisible()) {
-      await saveBtn.click();
-      await page.waitForTimeout(800);
-    }
+    await page
+      .getByRole('button', { name: 'Enregistrer et continuer' })
+      .click();
+    await expect(
+      page.getByText('Veuillez préciser le type de diplopie').first(),
+    ).toBeVisible();
 
-    // No 400 should have reached the server (Zod validation prevents the call)
-    expect(statuses.every((s) => s !== 400)).toBe(true);
+    // Rien n'est parti : l'écran a arrêté l'envoi.
+    expect(statuses).toEqual([]);
   });
 });
 
@@ -139,16 +115,12 @@ test.describe('Champs conditionnels — Strabisme', () => {
     const patient = await createPatientViaApi(apiRequest);
     const exam = await createAdultExamViaApi(apiRequest, patient.id);
 
-    await goToExam(page, exam.id);
-    await openClinicalSection(page);
+    await ouvrirEcran(page, exam.id, 'section=clinical&sub=plaintes');
 
-    const comboBefore = await page.getByRole('combobox').count();
-    await toggleSwitch(page, 'Strabisme');
-
-    // Strabisme reveals at least one new combobox (Type and/or Œil selectors)
-    await expect(page.getByRole('combobox').nth(comboBefore)).toBeVisible({
-      timeout: 5_000,
-    });
+    await basculer(page, 'Strabisme');
+    await expect(
+      page.getByRole('combobox', { name: /Strabisme, / }),
+    ).toHaveCount(2, { timeout: 5_000 });
   });
 
   test('désactiver strabisme → sélecteurs disparaissent', async ({
@@ -158,38 +130,37 @@ test.describe('Champs conditionnels — Strabisme', () => {
     const patient = await createPatientViaApi(apiRequest);
     const exam = await createAdultExamViaApi(apiRequest, patient.id);
 
-    await goToExam(page, exam.id);
-    await openClinicalSection(page);
+    await ouvrirEcran(page, exam.id, 'section=clinical&sub=plaintes');
 
-    await toggleSwitch(page, 'Strabisme');
-    await page.waitForTimeout(300);
-    await toggleSwitch(page, 'Strabisme');
+    await basculer(page, 'Strabisme');
+    await basculer(page, 'Strabisme');
 
     await expect(
-      page.getByRole('option', { name: /convergent/i }),
-    ).not.toBeVisible({ timeout: 3_000 });
+      page.getByRole('combobox', { name: /Strabisme, / }),
+    ).toHaveCount(0, { timeout: 3_000 });
   });
 });
 
 // ---------------------------------------------------------------------------
-// Acuité visuelle — correction
+// Réfraction — correction prescrite
 // ---------------------------------------------------------------------------
 
-test.describe('Champs conditionnels — Acuité visuelle avec correction', () => {
-  test('activer correction → champs avec_correction apparaissent', async ({
+test.describe('Champs conditionnels — Correction prescrite', () => {
+  test('répondre Oui → la prescription apparaît', async ({
     page,
     apiRequest,
   }) => {
     const patient = await createPatientViaApi(apiRequest);
     const exam = await createAdultExamViaApi(apiRequest, patient.id);
 
-    await goToExam(page, exam.id);
-    await openTechnicalSection(page);
-
-    await toggleSwitch(page, /surcorrection|avec correction/i);
+    await ouvrirEcran(page, exam.id, 'section=technical&sub=refraction');
+    await page
+      .getByRole('radiogroup', { name: /Nouvelle correction prescrite/ })
+      .getByRole('radio', { name: 'Oui' })
+      .click();
 
     await expect(
-      page.getByText(/avec.*correction|surcorrection/i).first(),
+      page.getByRole('group', { name: 'Correction prescrite' }),
     ).toBeVisible({ timeout: 5_000 });
   });
 });
