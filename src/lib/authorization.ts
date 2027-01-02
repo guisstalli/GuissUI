@@ -256,9 +256,6 @@ export const PERMISSIONS = {
 
   // L'endpoint DELETE ne supprime pas : il désactive. Le libellé le dit.
   'sites:delete': 'Désactiver un site',
-  // Irréversible, et le backend la réserve à IsAnyAdmin (ADMIN/SUPERUSER).
-  // ADMIN n'accédant pas à l'application interne, seul SUPERUSER la voit ici.
-  'sites:hard-delete': 'Supprimer définitivement un site',
 
   // Conducteurs : lus et écrits avec les droits du patient. Reste pour les
   // écrans d'analyse et la page de renvoi /conducteurs/[id].
@@ -292,7 +289,6 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sites:create',
     'sites:edit',
     'sites:delete',
-    'sites:hard-delete',
   ],
 
   // SUPERUSER : toutes les permissions sans restriction (pour tests)
@@ -343,7 +339,6 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sites:create',
     'sites:edit',
     'sites:delete',
-    'sites:hard-delete',
     'admin:users',
     'admin:agent-channels',
   ],

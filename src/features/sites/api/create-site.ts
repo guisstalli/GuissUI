@@ -8,7 +8,7 @@ import { Site } from '../types';
 export const createSite = ({
   data,
 }: {
-  data: Omit<Site, 'id'>;
+  data: Pick<Site, 'libelle' | 'code' | 'adresse'>;
 }): Promise<Site> => {
   return api.post('/depistage/sites/', data);
 };

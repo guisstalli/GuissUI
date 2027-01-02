@@ -24,6 +24,7 @@ import {
 } from '@/lib/capabilities';
 import { cn } from '@/lib/utils';
 import { aujourdhui, dateLongue, enMajuscule } from '@/utils/dates-fr';
+import { sansAccent } from '@/utils/texte';
 
 import {
   type EtatExamen,
@@ -49,12 +50,6 @@ const TYPES = {
   enfant: 'Enfant',
   conducteur: 'Conducteur',
 } as const;
-
-const sansAccent = (texte: string) =>
-  texte
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 
 const heure = (iso: string) =>
   new Date(iso).toLocaleTimeString('fr-FR', {

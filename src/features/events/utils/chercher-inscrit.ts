@@ -1,10 +1,6 @@
-import type { Inscription } from '../types/inscription';
+import { sansAccent } from '@/utils/texte';
 
-const simplifier = (texte: string) =>
-  texte
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+import type { Inscription } from '../types/inscription';
 
 const chiffres = (texte: string) => texte.replace(/\D/g, '');
 
@@ -16,7 +12,7 @@ export function correspond(
   { nom, prenom, phone_number, numero_inscription }: Inscription,
   recherche: string,
 ): boolean {
-  const cherche = simplifier(recherche).trim();
+  const cherche = sansAccent(recherche).trim();
   if (!cherche) return true;
   if (/^[+\d\s.()-]+$/.test(cherche)) {
     const numero = chiffres(cherche);
@@ -26,6 +22,6 @@ export function correspond(
         chiffres(numero_inscription).includes(numero))
     );
   }
-  const texte = simplifier(`${prenom} ${nom} ${numero_inscription}`);
+  const texte = sansAccent(`${prenom} ${nom} ${numero_inscription}`);
   return cherche.split(/\s+/).every((mot) => texte.includes(mot));
 }
