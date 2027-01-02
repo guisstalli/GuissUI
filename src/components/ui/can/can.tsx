@@ -80,10 +80,16 @@ function useEvaluateCan({
   enAttente: boolean;
 } {
   const { user } = useUser();
-  const { data: mesCapacites, isLoading } = useMyCapabilities({
+  const {
+    data: mesCapacites,
+    isLoading,
+    errorUpdateCount,
+  } = useMyCapabilities({
     enabled: !!user,
   });
-  const sansReponse = !mesCapacites && isLoading;
+  // Après un premier échec, une relecture ne remet pas en attente : retirer
+  // `children` les remonterait, et chaque montage relance la lecture.
+  const sansReponse = !mesCapacites && isLoading && !errorUpdateCount;
 
   const estAutorise = (p: Permission): boolean => {
     const capacite = PERMISSION_TO_CAPABILITY[p];

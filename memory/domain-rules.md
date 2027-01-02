@@ -83,7 +83,7 @@ Après une écriture sur un examen, invalider `['exams']` et `['patient-exams']`
 
 ## Refus et panne — ne pas les confondre
 
-Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas.
+Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas. `PageGardee` et `CapabilityGate` font déjà cette différence.
 
 Un écran permis au rôle peut aussi répondre 403 : c'est `EtatFerme`, pas une erreur ni un droit qui manque.
 
