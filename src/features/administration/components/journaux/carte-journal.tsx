@@ -16,7 +16,14 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { aujourdhui } from '@/utils/dates-fr';
 
+import type { ComptesJournal } from '../../hooks/use-comptes-journal';
 import type { RechercheJournal } from '../../hooks/use-recherche-journal';
+
+const SANS_PERSONNES: Record<NonNullable<ComptesJournal['manque']>, string> = {
+  interdit: 'votre compte ne lit pas la liste des comptes.',
+  echec: "la liste des comptes n'a pas pu être chargée.",
+  attente: 'la liste des comptes se charge encore.',
+};
 
 interface CarteJournalProps<T> {
   titre: string;
@@ -24,6 +31,7 @@ interface CarteJournalProps<T> {
   lien?: ReactNode;
   indice: string;
   recherche: RechercheJournal<T>;
+  personnes: ComptesJournal;
   requete: { isPending: boolean; isLoadingError: boolean; refetch: () => void };
   vide: boolean;
   /** Ce qui s'affiche quand le journal est vide, sans recherche. */
@@ -39,6 +47,7 @@ export function CarteJournal<T>({
   lien,
   indice,
   recherche,
+  personnes,
   requete,
   vide,
   jamais,
@@ -46,6 +55,8 @@ export function CarteJournal<T>({
   pied,
 }: CarteJournalProps<T>) {
   const { periode, setPeriode, propositions } = recherche;
+  // Le texte est peut-être un nom : sans les comptes, rien ne permet de le dire.
+  const manque = recherche.texteLibre ? personnes.manque : undefined;
   const toutAfficher = (
     <Button variant="outline" onClick={recherche.toutAfficher}>
       Tout afficher
@@ -100,6 +111,23 @@ export function CarteJournal<T>({
         </CollapsibleContent>
       </Collapsible>
 
+      {manque && (
+        <Bandeau
+          className="m-4"
+          action={
+            <>
+              {manque === 'echec' && (
+                <Button variant="outline" onClick={personnes.relire}>
+                  Réessayer
+                </Button>
+              )}
+              {toutAfficher}
+            </>
+          }
+        >
+          La recherche par personne est indisponible : {SANS_PERSONNES[manque]}
+        </Bandeau>
+      )}
       {propositions.length > 0 ? (
         <div
           role="group"
@@ -139,7 +167,7 @@ export function CarteJournal<T>({
           Le journal n&apos;a pas pu être chargé. Il n&apos;est pas vide pour
           autant.
         </Bandeau>
-      ) : vide ? (
+      ) : vide && manque ? null : vide ? (
         <EtatVide action={recherche.filtre ? toutAfficher : undefined}>
           {recherche.filtre ? 'Aucune ligne ne correspond.' : jamais}
         </EtatVide>

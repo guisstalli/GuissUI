@@ -3,14 +3,12 @@
 import { useState } from 'react';
 
 import { PiedPages } from '@/components/ui/pied-pages/pied-pages';
-import { useUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/authorization';
 import { CAPABILITY, useHasCapability } from '@/lib/capabilities';
 
 import { useAuditedModels, useAuditTrail } from '../../api/get-audit-trail';
-import { useComptes } from '../../api/get-comptes';
+import { useComptesJournal } from '../../hooks/use-comptes-journal';
 import { useRechercheJournal } from '../../hooks/use-recherche-journal';
-import type { AuditTrailEntry, Compte } from '../../types/schemas';
+import type { AuditTrailEntry } from '../../types/schemas';
 import {
   type FiltreModification,
   objetEnClair,
@@ -61,14 +59,10 @@ function DetailsModification({ entree }: { entree: AuditTrailEntry }) {
   );
 }
 
-const SANS_COMPTE: Compte[] = [];
-
 export function JournalModifications() {
-  const { user } = useUser();
   const litLesDossiers = useHasCapability(CAPABILITY.PATIENTS_READ);
-  const comptes =
-    useComptes({ actif: hasPermission(user, 'users:view') }).data?.results ??
-    SANS_COMPTE;
+  const personnes = useComptesJournal();
+  const { comptes } = personnes;
   const modeles = useAuditedModels().data ?? [];
   const recherche = useRechercheJournal<FiltreModification>(
     comptes,
@@ -104,6 +98,7 @@ export function JournalModifications() {
       }`}
       indice="Nom, action ou date"
       recherche={recherche}
+      personnes={personnes}
       requete={requete}
       vide={requete.isSuccess && lignes.length === 0}
       jamais="Aucune modification enregistrée."

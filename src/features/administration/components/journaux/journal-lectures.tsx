@@ -4,10 +4,7 @@ import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { PiedPages } from '@/components/ui/pied-pages/pied-pages';
-import { useUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/authorization';
 
-import { useComptes } from '../../api/get-comptes';
 import {
   READ_OBJECT_LABELS,
   READ_OBJECT_TYPES,
@@ -15,14 +12,13 @@ import {
   type ReadObjectType,
   useReadLog,
 } from '../../api/get-read-log';
+import { useComptesJournal } from '../../hooks/use-comptes-journal';
 import { useRechercheJournal } from '../../hooks/use-recherche-journal';
-import type { Compte } from '../../types/schemas';
 
 import { CarteJournal } from './carte-journal';
 import { auteurDe, LigneJournal } from './ligne-journal';
 
 const PAR_PAGE = 20;
-const SANS_COMPTE: Compte[] = [];
 
 const QUOI: Record<ReadObjectType, string> = {
   patient: 'a ouvert la fiche',
@@ -42,10 +38,8 @@ const nomDuPatient = ({ patient_prenom, patient_nom }: ReadLogEntry) =>
 
 /** Qui a ouvert quel dossier, identité du patient comprise. */
 export function JournalLectures() {
-  const { user } = useUser();
-  const comptes =
-    useComptes({ actif: hasPermission(user, 'users:view') }).data?.results ??
-    SANS_COMPTE;
+  const personnes = useComptesJournal();
+  const { comptes } = personnes;
   const recherche = useRechercheJournal<ReadObjectType>(comptes, SUJETS);
   const { compte, sujet, date_from, date_to } = recherche.filtres;
   const filtres = { user_id: compte, object_type: sujet, date_from, date_to };
@@ -69,6 +63,7 @@ export function JournalLectures() {
       sousTitre="En ajout seul : personne ne peut modifier ni effacer une ligne"
       indice="Personne ou date"
       recherche={recherche}
+      personnes={personnes}
       requete={requete}
       vide={requete.isSuccess && lignes.length === 0}
       jamais="Aucune lecture enregistrée."

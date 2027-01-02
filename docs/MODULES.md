@@ -212,7 +212,7 @@ Factures, paiements, tarifs et préférences de facturation.
 
 À savoir :
 
-- « Créer et encaisser » enchaîne trois appels (créer, émettre, payer). Si le paiement échoue, `enregistrer-facture` relit la facture et l'écran reprend à l'encaissement : la facture n'est jamais recréée.
+- « Créer et encaisser » enchaîne trois appels (créer, émettre, payer). Si le paiement échoue, `enregistrer-facture` relit la facture et l'écran reprend à l'encaissement : la facture n'est jamais recréée. Si la relecture échoue aussi, le paiement est « à vérifier », jamais « non payé ».
 - L'API ne cherche pas dans les factures : il n'y a pas de champ de recherche.
 - Un paiement partiel ou supérieur au reste dû se signale à l'écran, sans bloquer.
 
@@ -336,7 +336,7 @@ Trois journaux, trois questions :
 | Modifications | Qui a changé quoi ? |
 | Lectures | Qui a consulté quel dossier ? |
 
-Un seul champ cherche un nom, une action ou une date : `use-recherche-journal` le traduit en filtres de l'API, et demande de préciser s'il y a plusieurs réponses. L'adresse IP, la date exacte et les valeurs avant et après sont derrière « Détails ».
+Un seul champ cherche un nom, une action ou une date : `use-recherche-journal` le traduit en filtres de l'API, et demande de préciser s'il y a plusieurs réponses. Sans la liste des comptes (`use-comptes-journal`), il dit que la recherche par personne est indisponible, jamais qu'il n'y a rien. L'adresse IP, la date exacte et les valeurs avant et après sont derrière « Détails ».
 
 ## Réglages
 
