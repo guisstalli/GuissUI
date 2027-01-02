@@ -81,7 +81,7 @@ describe('validerSection', () => {
     });
 
     expect(ok).toBe(false);
-    expect(signaler).toHaveBeenCalledWith("Précisez l'œil affecté");
+    expect(signaler).toHaveBeenCalledWith("Plaintes : Précisez l'œil affecté");
   });
 
   it("ne juge pas une valeur ancienne que la personne n'a pas touchée", async () => {

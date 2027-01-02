@@ -434,7 +434,7 @@ export const VisualAcuitySchema = z
         if (data[field] === null || data[field] === undefined) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'Requis si correction sélectionnée',
+            message: 'À compléter : une correction est prescrite.',
             path: [field],
           });
         }

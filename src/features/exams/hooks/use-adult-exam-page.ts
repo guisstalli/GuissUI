@@ -48,7 +48,10 @@ import {
   mapClinicalFormToApi,
 } from '@/features/exams/utils/form-to-api-mappers';
 import { statutExamenAdulte } from '@/features/exams/utils/statut-sections';
-import { afficherErreurs } from '@/features/exams/utils/valider-section';
+import {
+  afficherErreurs,
+  estAcuitePrescrite,
+} from '@/features/exams/utils/valider-section';
 import {
   usePersistentLocalTabState,
   usePersistentTabState,
@@ -378,7 +381,20 @@ export function useAdultExamPage() {
       const refuses = invalides.filter((bloc) => ecran.includes(bloc));
       aRejugerRef.current = refuses;
       if (refuses.length > 0) {
-        setRetour(SAISIE_A_CORRIGER);
+        const visibles = erreurs.some(
+          (erreur) =>
+            refuses.some((bloc) => erreur.chemin.startsWith(`${bloc}.`)) &&
+            (ecran.includes('refraction') || !estAcuitePrescrite(erreur)),
+        );
+        setRetour(
+          visibles
+            ? SAISIE_A_CORRIGER
+            : {
+                ton: 'erreur',
+                texte:
+                  "Complétez d'abord l'acuité avec la nouvelle correction, à l'écran Réfraction.",
+              },
+        );
         return false;
       }
       const resultat = await enregistrer({

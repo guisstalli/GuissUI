@@ -1,6 +1,7 @@
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 
 import { baseDe } from './base-saisie';
+import { LIBELLES_BLOCS } from './blocs-examen';
 import { memeValeur, type Valeurs } from './fusion-saisie';
 
 export interface ErreurSaisie {
@@ -42,6 +43,20 @@ const GROUPES: Record<string, RegExp[]> = {
 
 /** L'API rejuge ces acuités dès que le bloc part, même inchangées. */
 const ACUITE_PRESCRITE = /^avac_(od|og|odg)_prescrite$/;
+
+/** Ces acuités sont dans le bloc de l'acuité, mais à l'écran Réfraction. */
+export const estAcuitePrescrite = ({ chemin }: ErreurSaisie): boolean =>
+  ACUITE_PRESCRITE.test(chemin.replace(/^visualAcuity\./, ''));
+
+/** L'écran où corriger : l'erreur peut être sur un onglet qui n'est pas ouvert. */
+function lieu(erreur: ErreurSaisie): string {
+  const bloc = estAcuitePrescrite(erreur)
+    ? 'refraction'
+    : Object.keys(LIBELLES_BLOCS).find((b) =>
+        erreur.chemin.startsWith(`${b}.`),
+      );
+  return bloc ? `${LIBELLES_BLOCS[bloc]} : ` : '';
+}
 
 function champsJugesAvec(
   bloc: string,
@@ -99,7 +114,7 @@ export async function validerSection<T extends FieldValues>(
 ): Promise<boolean> {
   const erreurs = await afficherErreurs(form, champs);
   if (erreurs.length === 0) return true;
-  signaler(erreurs[0].message);
+  signaler(`${lieu(erreurs[0])}${erreurs[0].message}`);
   return false;
 }
 

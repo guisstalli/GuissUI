@@ -215,6 +215,21 @@ describe('B. blocs modifiés et version', () => {
     await waitFor(() => expect(page.result.current.retour).toBeNull());
   });
 
+  it("une acuité refusée pour un champ de l'écran Réfraction dit où aller", async () => {
+    const page = await ouvrir();
+    page.taper('visualAcuity.correction', true);
+    page.taper('visualAcuity.avsc_od', 7);
+    await act(async () => {
+      await page.result.current.handleSaveSection('technical', [
+        'visualAcuity',
+      ]);
+    });
+    expect(page.serveur.envois).toHaveLength(0);
+    expect(page.result.current.retour?.texte).toBe(
+      "Complétez d'abord l'acuité avec la nouvelle correction, à l'écran Réfraction.",
+    );
+  });
+
   it("une erreur d'un autre écran n'empêche pas d'enregistrer celui-ci, et elle est nommée", async () => {
     const page = await ouvrir();
     page.taper('pachymetry.od', 900);
@@ -272,6 +287,22 @@ describe('B. blocs modifiés et version', () => {
       perimetry: false,
       attachments: false,
     });
+  });
+
+  it("une conclusion commencée ne part pas avec un écran clinique : l'enregistrer la signerait", async () => {
+    const page = await ouvrir();
+    page.taper('conclusion.cat', 'Surveillance');
+    page.taper('plaintes.eye_symptom', ['ROUGEUR']);
+    await act(async () => {
+      await page.result.current.handleSaveSection('clinical', ['plaintes']);
+    });
+    expect(page.serveur.envois).toHaveLength(1);
+    expect(page.serveur.envois[0].corps).not.toHaveProperty('conclusion');
+    // Une plainte non cochée n'a pas été demandée : ce n'est pas un « non ».
+    expect(page.serveur.envois[0].corps).toMatchObject({
+      plaintes: { eye_symptom: ['ROUGEUR'], diplopie: null, ptosis: null },
+    });
+    expect(page.lire('conclusion.cat')).toBe('Surveillance');
   });
 
   it("premier enregistrement du volet : seule la saisie part, rien n'est affirmé pour les autres blocs", async () => {
