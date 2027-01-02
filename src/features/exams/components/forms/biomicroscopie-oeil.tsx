@@ -133,12 +133,7 @@ export function BiomicroscopieOeil({
   // Un dossier ancien peut avoir des structures sans état : on les montre.
   const montrerDetails = etat ? etat !== 'NORMAL' : aDesDetails;
 
-  const messages = [
-    etat === 'PRESENCE_LESION' && !aDesDetails
-      ? 'Aucune lésion précisée : vérifiez.'
-      : null,
-    ...avis,
-  ].filter((message) => message !== null);
+  const messages = avis.filter((message) => message !== null);
 
   return (
     <section
@@ -179,6 +174,10 @@ export function BiomicroscopieOeil({
           <RadioGroupPrimitive.Item
             key={valeur}
             value={valeur}
+            // Retoucher l'état choisi le retire : l'œil redevient non examiné.
+            onClick={() =>
+              etat === valeur && form.setValue(`${namePrefix}.segment`, null)
+            }
             className={cn(
               'cible flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm font-medium text-text-secondary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-60',
               ETATS[valeur].choisi,
@@ -195,6 +194,12 @@ export function BiomicroscopieOeil({
           </RadioGroupPrimitive.Item>
         ))}
       </RadioGroupPrimitive.Root>
+
+      {etat && (
+        <p className="text-xs text-muted-foreground [fieldset:disabled_&]:hidden">
+          Touchez de nouveau l’état choisi pour le retirer.
+        </p>
+      )}
 
       {mesure}
 
