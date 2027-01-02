@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import {
-  AgeBandSchema,
   AnalyticsFiltersSchema,
   AnalyticsOverviewSchema,
   AnalyticsTimelineSchema,
@@ -16,17 +15,10 @@ import {
   AnalyticsBiomicroscopySchema,
   AnalyticsPediatricSchema,
   AnalyticsVisualFieldSchema,
-  AnalyticsScopeSchema,
-  ExamScopeSchema,
-  ExamTypeSchema,
   SexSchema,
 } from './schemas';
 
-export type AnalyticsScope = z.infer<typeof AnalyticsScopeSchema>;
-export type ExamType = z.infer<typeof ExamTypeSchema>;
 export type Sex = z.infer<typeof SexSchema>;
-export type AgeBand = z.infer<typeof AgeBandSchema>;
-export type ExamScope = z.infer<typeof ExamScopeSchema>;
 export type AnalyticsFilters = z.infer<typeof AnalyticsFiltersSchema>;
 
 export const DEFAULT_ANALYTICS_FILTERS: AnalyticsFilters = {

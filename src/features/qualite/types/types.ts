@@ -164,7 +164,6 @@ export const siteBrefSchema = z.object({
   code: z.string(),
   is_active: z.boolean(),
 });
-export type SiteBref = z.infer<typeof siteBrefSchema>;
 
 /** Deux écritures du même lieu — « CLAIRE AMITIÉ » et « Claire amitie ». */
 export const groupeSitesDoublonsSchema = z.object({

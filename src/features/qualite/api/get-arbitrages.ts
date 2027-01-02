@@ -24,8 +24,7 @@ export const useArbitrages = () => useQuery(getArbitragesQueryOptions());
 
 /**
  * Nombre de valeurs à trancher, pour le tableau de bord. `null` quand le
- * serveur ferme l'écran (il l'est en production) : rien à montrer, ce n'est pas
- * une panne.
+ * serveur ferme l'écran : rien à montrer, ce n'est pas une panne.
  */
 export const useNombreArbitrages = ({
   enabled = true,
