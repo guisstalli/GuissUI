@@ -70,6 +70,8 @@ export function VueMedecin() {
   const examens = aConclure.data?.results ?? [];
   const anciens = examens.filter(({ date }) => date < limite).length;
   const nAConclure = aConclure.data?.count ?? 0;
+  // Liste coupée : les plus anciens peuvent être dans ce qui n'est pas lu.
+  const lectureLimitee = examens.length < nAConclure;
 
   const autres = Object.entries(AUTRES_MOTIFS)
     .map(([motif, libelle]) => ({
@@ -119,7 +121,9 @@ export function VueMedecin() {
             unite={nAConclure > 1 ? 'examens' : 'examen'}
             libelle={
               'à lire et conclure' +
-              (anciens > 0 ? ` · ${anciens} depuis plus de 7 jours` : '')
+              (anciens > 0
+                ? ` · ${lectureLimitee ? 'au moins ' : ''}${anciens} depuis plus de 7 jours`
+                : '')
             }
             ton={anciens > 0 ? 'surveiller' : 'neutre'}
             href={paths.aRelire.getHref('sans_conclusion')}
@@ -133,7 +137,10 @@ export function VueMedecin() {
             ) : (
               <div>
                 <p className="mb-1.5 text-xs text-muted-foreground">
-                  Mesures faites, sans conclusion, du plus ancien au plus récent
+                  Mesures faites, sans conclusion
+                  {lectureLimitee
+                    ? `. ${examens.length} ${examens.length > 1 ? 'examens lus' : 'examen lu'} sur ${nAConclure} : de plus anciens peuvent manquer ici.`
+                    : ', du plus ancien au plus récent'}
                 </p>
                 <ListeLignes aria-label="Examens à lire et conclure">
                   {examens.slice(0, LIGNES_VISIBLES).map((examen) => (
