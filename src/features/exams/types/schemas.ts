@@ -896,7 +896,7 @@ export const PlaintesSchema = z
       return true;
     },
     {
-      message: "Veuillez préciser le symptôme dans le champ 'Autre'",
+      message: 'Précisez la plainte « Autres ».',
       path: ['autre'],
     },
   )
@@ -915,13 +915,25 @@ export const PlaintesSchema = z
   .refine(
     (data) => {
       if (data.strabisme) {
-        return !!data.strabisme_type && !!data.strabisme_eye;
+        return !!data.strabisme_type;
       }
       return true;
     },
     {
-      message: 'Type et œil requis si strabisme sélectionné',
+      message: 'Veuillez préciser le type de strabisme',
       path: ['strabisme_type'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.strabisme) {
+        return !!data.strabisme_eye;
+      }
+      return true;
+    },
+    {
+      message: "Veuillez préciser l'œil concerné",
+      path: ['strabisme_eye'],
     },
   )
   .refine(
@@ -1653,7 +1665,7 @@ export type PaginatedExamenSupplementaireList = z.infer<
 >;
 
 export const EYE_LABELS: Record<(typeof EYE_OPTIONS)[number], string> = {
-  od: 'Œil Droit (OD)',
-  og: 'Œil Gauche (OG)',
-  odg: 'Les deux yeux (ODG)',
+  od: 'Œil droit (OD)',
+  og: 'Œil gauche (OG)',
+  odg: 'Les deux yeux',
 };
