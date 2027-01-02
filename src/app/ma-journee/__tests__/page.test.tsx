@@ -96,22 +96,30 @@ function servir({
     http.get(`${env.API_URL}/depistage/examens/adultes/`, ({ request }) => {
       const params = new URL(request.url).searchParams;
       appels.push(params);
+      const termine = params.get('is_completed') === 'true';
       if (vide) return HttpResponse.json(page([]));
+      if (params.get('is_driver') === 'true') {
+        return HttpResponse.json(
+          page(termine ? [] : [examen(3, 'Fatou SY', '11:05')]),
+        );
+      }
       return HttpResponse.json(
-        page(
-          params.get('is_driver') === 'true'
-            ? [examen(3, 'Fatou SY', '11:05', { is_completed: false })]
-            : [
-                examen(1, 'Omar NDIAYE', '09:30', { is_completed: true }),
-                examen(2, 'Élise DIOP', '10:40', { is_completed: false }),
-              ],
-        ),
+        page([
+          termine
+            ? examen(1, 'Omar NDIAYE', '09:30')
+            : examen(2, 'Élise DIOP', '10:40'),
+        ]),
       );
     }),
     http.get(`${env.API_URL}/depistage/examens/enfants/`, ({ request }) => {
-      appels.push(new URL(request.url).searchParams);
+      const params = new URL(request.url).searchParams;
+      appels.push(params);
       return HttpResponse.json(
-        page(vide ? [] : [examen(4, 'Awa FALL', '10:00')]),
+        page(
+          vide || params.get('is_completed') === 'true'
+            ? []
+            : [examen(4, 'Awa FALL', '10:00')],
+        ),
       );
     }),
   );
@@ -142,8 +150,8 @@ describe.each(['TECHNICIEN', 'DATA_ENTRY'])('%s', (role) => {
     expect(noms()).toEqual([
       '11:05Fatou SY ConducteurSite AEn coursReprendre',
       '10:40Élise DIOP AdulteSite AEn coursReprendre',
-      // L'API ne dit pas l'état d'un examen d'enfant : rien n'est inventé.
-      '10:00Awa FALL EnfantSite AOuvrir',
+      // L'état d'un examen d'enfant vient du filtre, l'API ne le rend pas.
+      '10:00Awa FALL EnfantSite AEn coursReprendre',
       '09:30Omar NDIAYE AdulteSite ATerminéOuvrir',
     ]);
     expect(screen.getByRole('link', { name: /Awa FALL/ })).toHaveAttribute(
@@ -154,7 +162,7 @@ describe.each(['TECHNICIEN', 'DATA_ENTRY'])('%s', (role) => {
       'href',
       '/exams/adult/3',
     );
-    expect(appels).toHaveLength(3);
+    expect(appels).toHaveLength(6);
     for (const params of appels) {
       expect(params.get('created_after')).toBe(aujourdhui());
     }
@@ -167,7 +175,7 @@ describe.each(['TECHNICIEN', 'DATA_ENTRY'])('%s', (role) => {
     afficher();
 
     const heros = await screen.findByRole('button', {
-      name: /2 examens à reprendre · 4 aujourd'hui/,
+      name: /3 examens à reprendre · 4 aujourd'hui/,
     });
     await user.click(heros);
     expect(heros).toHaveAttribute('aria-pressed', 'true');
@@ -177,9 +185,7 @@ describe.each(['TECHNICIEN', 'DATA_ENTRY'])('%s', (role) => {
     expect(
       screen.queryByRole('link', { name: /Omar NDIAYE/ }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: /Awa FALL/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Awa FALL/ })).toBeVisible();
   });
 
   test('peut créer un patient', async () => {
@@ -202,7 +208,7 @@ test('le filtre compte chaque groupe, et la somme fait le total', async () => {
     within(filtre)
       .getAllByRole('button')
       .map((bouton) => bouton.textContent),
-  ).toEqual(['Tous 4', 'En cours 2', 'Terminé 1', 'Enfants 1']);
+  ).toEqual(['Tous 4', 'En cours 3', 'Terminé 1']);
 });
 
 test('le site choisi filtre la page et reste choisi au retour', async () => {
