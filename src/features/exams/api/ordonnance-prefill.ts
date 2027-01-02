@@ -8,7 +8,7 @@ import type { TypeExamen } from './valider-conclusion';
 const nombre = z.coerce.number().nullish();
 const OeilSchema = z.object({ sphere: nombre, cylindre: nombre, axe: nombre });
 
-/** Correction prescrite en réfraction, reprise telle quelle par l'API. */
+/** Réfraction du jour : chaque valeur non prescrite y est remplacée par la mesure. */
 const OrdonnancePrefillSchema = z.object({
   od: OeilSchema,
   og: OeilSchema,

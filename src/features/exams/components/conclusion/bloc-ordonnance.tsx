@@ -149,6 +149,11 @@ export function BlocOrdonnance({
             La correction n&apos;a pas pu être reprise de la réfraction.
             Saisissez-la ici.
           </Bandeau>
+        ) : !enregistrees.optique && ordonnance.repriseMesuree ? (
+          <Bandeau>
+            Aucune correction n&apos;est prescrite en réfraction : les valeurs
+            ci-dessous sont celles mesurées. Vérifiez chacune d&apos;elles.
+          </Bandeau>
         ) : (
           !enregistrees.optique && (
             <p className="text-[13px] text-muted-foreground">

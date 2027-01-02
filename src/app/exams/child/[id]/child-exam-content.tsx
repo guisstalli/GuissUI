@@ -125,6 +125,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
   const ordonnance = useOrdonnanceEnCours({
     type: 'enfant',
     examId: numericExamId,
+    examen,
   });
   const retourHref = paths.patients.detail.getHref(patient.id);
   const { user: currentUser } = useUser();

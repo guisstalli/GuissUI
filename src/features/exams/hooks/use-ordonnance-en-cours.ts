@@ -21,6 +21,9 @@ import {
   useExamOrdonnances,
 } from '../api/ordonnances';
 import type { TypeExamen } from '../api/valider-conclusion';
+import type { RefractionApi } from '../types/api-schemas';
+import { mapRefractionApiToForm } from '../utils/api-to-form-mappers';
+import { type ExamenDetailApi, techniqueDe } from '../utils/mesures-du-jour';
 import {
   buildPrescriptionData,
   MODE_TO_TYPE,
@@ -63,7 +66,49 @@ function valeursFormulaire(
   };
 }
 
-const depuisRefraction = (prefill: OrdonnancePrefill): PrescriptionData => ({
+/**
+ * Correction prescrite à la réfraction, et elle seule : l'API comble chaque
+ * valeur absente par la mesure, ce qui écrirait un verre que personne n'a prescrit.
+ */
+function depuisPrescription(
+  refraction: RefractionApi | null | undefined,
+): PrescriptionData | null {
+  const r = mapRefractionApiToForm(refraction);
+  if (!r) return null;
+  const correction = {
+    od: {
+      sphere: r.od_sphere_avec_correction,
+      cylindre: r.od_cylinder_avec_correction,
+      axe: r.od_axis_avec_correction,
+    },
+    og: {
+      sphere: r.og_sphere_avec_correction,
+      cylindre: r.og_cylinder_avec_correction,
+      axe: r.og_axis_avec_correction,
+    },
+  };
+  const prescrite = [
+    correction.od.sphere,
+    correction.od.cylindre,
+    correction.og.sphere,
+    correction.og.cylindre,
+    r.addition_od,
+    r.addition_og,
+  ].some((valeur) => typeof valeur === 'number');
+  return prescrite
+    ? {
+        correction_optique: {
+          ...correction,
+          addition_od: r.addition_od,
+          addition_og: r.addition_og,
+          dp: r.dp,
+        },
+      }
+    : null;
+}
+
+/** Sans prescription : la réfraction mesurée, dite telle à l'écran. */
+const depuisMesure = (prefill: OrdonnancePrefill): PrescriptionData => ({
   correction_optique: {
     od: prefill.od,
     og: prefill.og,
@@ -139,9 +184,11 @@ export type VoletOrdonnance = ReturnType<typeof useVolet>;
 export function useOrdonnanceEnCours({
   type,
   examId,
+  examen,
 }: {
   type: TypeExamen;
   examId: number;
+  examen: ExamenDetailApi | undefined;
 }) {
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
@@ -158,6 +205,7 @@ export function useOrdonnanceEnCours({
   const optique = useVolet('optique');
   const [repriseEnCours, setRepriseEnCours] = useState(false);
   const [repriseEchouee, setRepriseEchouee] = useState(false);
+  const [repriseMesuree, setRepriseMesuree] = useState(false);
 
   const enregistrees = {
     medicamenteuse: findOrdonnance(liste.data, 'MEDICAMENTEUSE'),
@@ -178,13 +226,21 @@ export function useOrdonnanceEnCours({
       volet.ouvrir(undefined, 'nouvelle');
       return;
     }
-    setRepriseEnCours(true);
     setRepriseEchouee(false);
+    const prescrite = depuisPrescription(
+      examen && techniqueDe(type, examen)?.refraction,
+    );
+    setRepriseMesuree(!prescrite);
+    if (prescrite) {
+      volet.ouvrir(prescrite, 'nouvelle');
+      return;
+    }
+    setRepriseEnCours(true);
     try {
       const prefill = await queryClient.fetchQuery(
         getOrdonnancePrefillQueryOptions(type, examId),
       );
-      volet.ouvrir(depuisRefraction(prefill), 'nouvelle');
+      volet.ouvrir(depuisMesure(prefill), 'nouvelle');
     } catch {
       setRepriseEchouee(true);
       volet.ouvrir(undefined, 'nouvelle');
@@ -242,6 +298,7 @@ export function useOrdonnanceEnCours({
     optique,
     repriseEnCours,
     repriseEchouee,
+    repriseMesuree,
     ouvrir,
     enregistrer,
   };

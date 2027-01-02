@@ -42,7 +42,8 @@ const bouton = (nom: string) => screen.findByRole('button', { name: nom });
 function ouvrir({
   ordonnances = [],
   statut = 200,
-}: { ordonnances?: unknown[]; statut?: number } = {}) {
+  refraction,
+}: { ordonnances?: unknown[]; statut?: number; refraction?: object } = {}) {
   installerApi({ role: 'DOCTEUR', ordonnances });
   const envois: unknown[] = [];
   server.use(
@@ -71,7 +72,10 @@ function ouvrir({
   const onTerminer = vi.fn(async (demande: DemandeTerminer) => {
     resultats.push(await demande.enregistrerOrdonnances?.());
   });
-  rendreConclusion({ examen: adulte(), onTerminer });
+  rendreConclusion({
+    examen: adulte({ technical_examen: { refraction } }),
+    onTerminer,
+  });
   return {
     envois,
     terminer: async () => {
@@ -122,6 +126,55 @@ describe('ordonnance dans la conclusion', () => {
       },
     ]);
     expect(useGardeNavigationStore.getState().resteUneSaisie()).toBe(false);
+  });
+
+  test('sans prescription en réfraction, les valeurs reprises se disent mesurées', async () => {
+    ouvrir({ refraction: { od_s: '-1.250', correction_prescrite: null } });
+    await userEvent.click(await bouton('Ajouter une ordonnance'));
+    await userEvent.click(await bouton('Ajouter la correction prescrite'));
+    expect(
+      await screen.findByText(
+        /Aucune correction n'est prescrite en réfraction/,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Reprise de la correction/)).toBeNull();
+  });
+
+  test('une prescription n’est jamais complétée par la mesure', async () => {
+    // L'API comble chaque valeur absente par la réfraction mesurée.
+    const { envois, terminer } = ouvrir({
+      refraction: {
+        od_s: '-1.500',
+        od_c: '-0.500',
+        od_a: '90.000',
+        og_s: '-2.000',
+        correction_prescrite: true,
+        od_s_avec_correction_prescrite: '-1.250',
+        og_s_avec_correction_prescrite: '-2.250',
+        addition_od: '2.000',
+        addition_og: '2.000',
+        dp: '62.000',
+      },
+    });
+    await userEvent.click(await bouton('Ajouter une ordonnance'));
+    await userEvent.click(await bouton('Ajouter la correction prescrite'));
+    expect(
+      await screen.findByText(/Reprise de la correction prescrite/),
+    ).toBeVisible();
+    await terminer();
+    expect(envois).toMatchObject([
+      {
+        prescription_data: {
+          correction_optique: {
+            od: { sphere: -1.25, cylindre: null, axe: null },
+            og: { sphere: -2.25, cylindre: null, axe: null },
+            addition_od: 2,
+            addition_og: 2,
+            dp: 62,
+          },
+        },
+      },
+    ]);
   });
 
   test('une valeur effacée part vide, pas à 0', async () => {

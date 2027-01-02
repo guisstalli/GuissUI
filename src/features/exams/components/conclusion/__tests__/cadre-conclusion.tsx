@@ -156,6 +156,7 @@ function Interieur({
   const ordonnance = useOrdonnanceEnCours({
     type: props.type,
     examId: props.examen.id,
+    examen: props.examen,
   });
   return (
     <FormProvider {...form}>

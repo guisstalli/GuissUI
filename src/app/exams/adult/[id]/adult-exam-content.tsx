@@ -139,6 +139,7 @@ export function AdultExamContent(props: AdultExamContentProps) {
   const ordonnance = useOrdonnanceEnCours({
     type: 'adulte',
     examId: numericExamId,
+    examen,
   });
   const retourHref = paths.patients.detail.getHref(patient.id);
 
