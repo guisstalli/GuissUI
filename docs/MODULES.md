@@ -202,7 +202,7 @@ Factures, paiements, tarifs et préférences de facturation.
 
 - « Créer et encaisser » enchaîne trois appels (créer, émettre, payer). Si le paiement échoue, `enregistrer-facture` relit la facture et l'écran reprend à l'encaissement : la facture n'est jamais recréée.
 - L'API ne cherche pas dans les factures : il n'y a pas de champ de recherche.
-- Un paiement partiel ou trop élevé est accepté par l'API. L'écran le signale sans bloquer.
+- Un paiement partiel ou supérieur au reste dû se signale à l'écran, sans bloquer.
 
 ## Statistiques et IA
 
