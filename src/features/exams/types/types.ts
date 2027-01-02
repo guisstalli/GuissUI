@@ -17,11 +17,9 @@ import {
   StrabismeTypeEnum,
   PtosisTypeEnum,
   ExamenAdultCompleteSchema,
-  ExamenAdultCreateSchema,
   ExamenAdultDetailSchema,
   ExamenAdultProgressiveSchema,
   ExamenAdultSchema,
-  ExamenChildCreateSchema,
   ExamenChildDetailSchema,
   ExamenChildSchema,
   ExamenSupplementaireCreateSchema,
@@ -35,14 +33,10 @@ import {
   MaculaEnum,
   OcularTensionSchema,
   PachymetrySchema,
-  PaginatedExamenAdultListSchema,
-  PaginatedExamenChildListSchema,
-  PaginatedExamenSupplementaireListSchema,
   PapilleEnum,
   PatientNestedSchema,
   PboEnum,
   PerimetrySchema,
-  MedicalHistorySchema,
   PlaintesSchema,
   PositionCristallinEnum,
   ProfondeurEnum,
@@ -130,7 +124,6 @@ export type BiomicroscopyPosterior = z.infer<
 >;
 export type BpSup = z.infer<typeof BpSupSchema>;
 export type Conclusion = z.infer<typeof ConclusionSchema>;
-export type MedicalHistory = z.infer<typeof MedicalHistorySchema>;
 export type ClinicalExam = z.infer<typeof ClinicalExamSchema>;
 
 // =============================================================================
@@ -138,15 +131,11 @@ export type ClinicalExam = z.infer<typeof ClinicalExamSchema>;
 // =============================================================================
 
 export type ExamenAdult = z.infer<typeof ExamenAdultSchema>;
-export type ExamenAdultCreate = z.infer<typeof ExamenAdultCreateSchema>;
 export type ExamenAdultDetail = z.infer<typeof ExamenAdultDetailSchema>;
 export type ExamenAdultProgressive = z.infer<
   typeof ExamenAdultProgressiveSchema
 >;
 export type ExamenAdultComplete = z.infer<typeof ExamenAdultCompleteSchema>;
-export type PaginatedExamenAdultList = z.infer<
-  typeof PaginatedExamenAdultListSchema
->;
 export type PatientNested = z.infer<typeof PatientNestedSchema>;
 
 // Types pour les mutations d'ajout de données
@@ -158,11 +147,7 @@ export type ExamenAdultAddClinical = z.infer<typeof ClinicalExamSchema>;
 // =============================================================================
 
 export type ExamenChild = z.infer<typeof ExamenChildSchema>;
-export type ExamenChildCreate = z.infer<typeof ExamenChildCreateSchema>;
 export type ExamenChildDetail = z.infer<typeof ExamenChildDetailSchema>;
-export type PaginatedExamenChildList = z.infer<
-  typeof PaginatedExamenChildListSchema
->;
 
 // Types pour les mutations enfant (alias pour cohérence API)
 export type TechnicalExamenCreate = z.infer<typeof TechnicalExamSchema>;
@@ -179,26 +164,7 @@ export type ExamenSupplementaire = z.infer<typeof ExamenSupplementaireSchema>;
 export type ExamenSupplementaireCreate = z.infer<
   typeof ExamenSupplementaireCreateSchema
 >;
-export type PaginatedExamenSupplementaireList = z.infer<
-  typeof PaginatedExamenSupplementaireListSchema
->;
 
 // =============================================================================
 // QUERY PARAMS TYPES
 // =============================================================================
-
-/** Paramètres de requête pour la liste des examens */
-export type ExamsQueryParams = {
-  limit?: number;
-  offset?: number;
-  ordering?: string;
-  search?: string;
-  patient?: number;
-  site?: number;
-  has_clinical?: boolean;
-  has_technical?: boolean;
-  is_completed?: boolean;
-  is_driver?: boolean;
-  created_after?: string;
-  created_before?: string;
-};

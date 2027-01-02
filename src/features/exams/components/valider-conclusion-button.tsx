@@ -19,6 +19,12 @@ interface ValiderConclusionButtonProps {
   type: TypeExamen;
   examId: number;
   conclusion?: ConclusionApi | null;
+  /**
+   * La conclusion affichée n'est pas celle du serveur : l'enregistrer la valide
+   * (PRE-8). Valider tout court viserait l'ancienne version.
+   */
+  onEnregistrer?: () => unknown;
+  disabled?: boolean;
 }
 
 /**
@@ -30,6 +36,8 @@ export function ValiderConclusionButton({
   type,
   examId,
   conclusion,
+  onEnregistrer,
+  disabled = false,
 }: ValiderConclusionButtonProps) {
   const { user } = useUser();
   const { mutate, isPending } = useValiderConclusion();
@@ -42,8 +50,10 @@ export function ValiderConclusionButton({
     <Button
       type="button"
       variant="outline"
-      disabled={isPending || !(examId > 0)}
-      onClick={() => mutate({ type, id: examId })}
+      disabled={disabled || isPending || !(examId > 0)}
+      onClick={() =>
+        onEnregistrer ? void onEnregistrer() : mutate({ type, id: examId })
+      }
     >
       {isPending ? (
         <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />

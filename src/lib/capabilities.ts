@@ -34,6 +34,10 @@ export const CAPABILITY = {
   PERMISSIONS_MANAGE: 'permissions.manage',
   USERS_MANAGE: 'users.manage',
   AI_REPORTS_VIEW: 'ai.reports.view',
+  AI_REPORTS_GENERATE: 'ai.reports.generate',
+  AI_REPORTS_DELIVER: 'ai.reports.deliver',
+  // Choisir le modèle de l'assistant et allumer la dictée.
+  AI_MODELS_MANAGE: 'ai.models.manage',
   // Capacités métier — miroir de apps/users/capabilities.py. Les codes doivent
   // rester identiques des deux côtés : le serveur fait autorité, le client ne
   // fait qu'afficher ou masquer en conséquence.
@@ -42,10 +46,12 @@ export const CAPABILITY = {
   PATIENTS_DELETE: 'patients.delete',
   PATIENTS_EGRESS: 'patients.egress',
   EXAMS_READ: 'exams.read',
+  EXAMS_CREATE: 'exams.create',
   EXAMS_TECHNICAL_WRITE: 'exams.technical.write',
   EXAMS_CLINICAL_WRITE: 'exams.clinical.write',
   EXAMS_CONCLUSION_WRITE: 'exams.conclusion.write',
   BILLING_VIEW: 'billing.view',
+  BILLING_MANAGE: 'billing.manage',
   APPOINTMENTS_MANAGE: 'appointments.manage',
   EVENTS_MANAGE: 'events.manage',
   // Liste « À appeler » et journal des envois (noms et numéros de patients).

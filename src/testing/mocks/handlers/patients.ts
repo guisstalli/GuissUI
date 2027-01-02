@@ -214,26 +214,4 @@ export const patientsHandlers = [
       results: [],
     } satisfies PaginatedPatientsResponse);
   }),
-
-  // GET /depistage/patients/adults/
-  http.get(`${env.API_URL}/depistage/patients/adults/`, () => {
-    const adults = [mockPatient1, mockPatient2];
-    return HttpResponse.json({
-      count: adults.length,
-      next: null,
-      previous: null,
-      results: adults,
-    } satisfies PaginatedPatientsResponse);
-  }),
-
-  // GET /depistage/patients/children/
-  http.get(`${env.API_URL}/depistage/patients/children/`, () => {
-    const children = [mockPatientChild];
-    return HttpResponse.json({
-      count: children.length,
-      next: null,
-      previous: null,
-      results: children,
-    } satisfies PaginatedPatientsResponse);
-  }),
 ];

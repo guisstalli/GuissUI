@@ -1,9 +1,11 @@
 'use client';
 
 import dayjs from 'dayjs';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { CheckCircle2, Pencil } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button/button';
+import { LibelleSection } from '@/components/ui/libelle-section/libelle-section';
 
 import {
   useAccidentsConfirmation,
@@ -27,35 +29,52 @@ function etat(value: boolean | null | undefined, precision?: string | null) {
   return 'Non renseigné';
 }
 
+interface AccidentsRecallProps {
+  examId: number;
+  lectureSeule?: boolean;
+  /** Formulaire des accidents de la fiche, seule source de ces valeurs. */
+  saisie?: (options: { onDone: (enregistre: boolean) => void }) => ReactNode;
+  ouverte?: boolean;
+  onOuvrir?: (ouverte: boolean) => void;
+}
+
 /**
- * Accidents de la fiche, relus à l'examen. Aucune saisie : si rien n'a changé
- * depuis la dernière visite, un clic le consigne (horodaté) ; sinon, on
- * corrige la fiche du conducteur, qui est l'unique source.
+ * Accidents de la fiche, relus à l'examen. Si rien n'a changé depuis la
+ * dernière visite, un clic le consigne (horodaté). Sinon la fiche se corrige
+ * sur place, ce qui vaut confirmation pour cet examen.
  */
-export function AccidentsRecall({ examId }: { examId: number }) {
+export function AccidentsRecall({
+  examId,
+  lectureSeule = false,
+  saisie,
+  ouverte = false,
+  onOuvrir,
+}: AccidentsRecallProps) {
   const { data, isLoading, isError } = useAccidentsConfirmation(examId);
   const { mutate: confirmer, isPending } = useConfirmAccidents();
 
   if (isLoading) return null;
 
   return (
-    <section className="space-y-3" aria-labelledby="accidents-recall-title">
-      <div className="border-b border-border pb-2">
-        <h3
-          id="accidents-recall-title"
-          className="text-sm font-semibold text-foreground"
-        >
-          Accidents
-        </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Repris de la fiche du conducteur. Pour les modifier, ouvrez sa fiche.
-        </p>
-      </div>
+    <section
+      className="space-y-3 border-t border-border pt-4"
+      aria-labelledby="accidents-recall-title"
+    >
+      <LibelleSection id="accidents-recall-title">
+        Accidents · fiche du conducteur
+      </LibelleSection>
 
       {isError || !data ? (
         <p className="text-sm text-muted-foreground">
           Les accidents de la fiche ne sont pas disponibles pour cet examen.
         </p>
+      ) : ouverte && saisie ? (
+        saisie({
+          onDone: (enregistre) => {
+            onOuvrir?.(false);
+            if (enregistre) confirmer(examId);
+          },
+        })
       ) : (
         <>
           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -109,15 +128,28 @@ export function AccidentsRecall({ examId }: { examId: number }) {
                 ` le ${dayjs(data.confirme_le).format('DD/MM/YYYY à HH:mm')}`}
             </p>
           ) : (
+            !lectureSeule && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mr-2"
+                isLoading={isPending}
+                onClick={() => confirmer(examId)}
+              >
+                Rien n&apos;a changé
+              </Button>
+            )
+          )}
+          {!lectureSeule && saisie && (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={isPending}
-              onClick={() => confirmer(examId)}
+              onClick={() => onOuvrir?.(true)}
             >
-              {isPending && <Loader2 className="mr-1.5 size-4 animate-spin" />}
-              Rien n&apos;a changé
+              <Pencil className="size-3.5" aria-hidden="true" />
+              Modifier les accidents
             </Button>
           )}
         </>

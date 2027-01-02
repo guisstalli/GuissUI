@@ -18,14 +18,13 @@ export interface SitePatient {
 export function exigerSitePatient(
   { site, site_inconnu_motif: motif }: SitePatient,
   ctx: z.RefinementCtx,
-  prefixe: string[] = [],
 ): void {
   if (typeof motif === 'string') {
     if (motif.trim()) return;
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: 'Indiquez pourquoi le site est inconnu',
-      path: [...prefixe, 'site_inconnu_motif'],
+      path: ['site_inconnu_motif'],
     });
     return;
   }
@@ -33,7 +32,7 @@ export function exigerSitePatient(
   ctx.addIssue({
     code: z.ZodIssueCode.custom,
     message: 'Choisissez le site, ou cochez « Site inconnu »',
-    path: [...prefixe, 'site'],
+    path: ['site'],
   });
 }
 

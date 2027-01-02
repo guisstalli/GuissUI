@@ -11,6 +11,7 @@ import {
   mockStaffEvents,
 } from '@/testing/mocks/handlers/events';
 import { server } from '@/testing/mocks/server';
+import { seConnecter } from '@/testing/profil-de-test';
 import {
   rtlRender,
   screen,
@@ -24,6 +25,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => routeur,
   useParams: () => ({ id: '1' }),
 }));
+vi.mock('@/lib/auth', () => import('@/testing/profil-de-test'));
 vi.mock('@/app/_shell', () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -68,6 +70,7 @@ let envois: { route: string; corps: Record<string, unknown> }[];
 
 beforeEach(() => {
   envois = [];
+  seConnecter('STAFF');
   publication = 'publie';
   vi.clearAllMocks();
   URL.createObjectURL = vi.fn(() => 'blob:photo');
@@ -129,11 +132,17 @@ describe('Créer un événement', () => {
     const user = rendre(<EditeurEvenement />);
     await cliquer(user, 'Enregistrer le brouillon');
 
-    expect(await screen.findByText('Titre requis')).toBeVisible();
-    expect(screen.getByText('Choisissez la date')).toBeVisible();
+    expect(await screen.findByText('Donnez un titre.')).toBeVisible();
+    expect(screen.getByText('Choisissez la date.')).toBeVisible();
+    expect(screen.getByText('Choisissez le site.')).toBeVisible();
     expect(
-      screen.getByText('Choisissez le site où se déroule l’événement.'),
+      screen.getByText('Indiquez le lieu : il paraît sur la page publique.'),
     ).toBeVisible();
+    // Le public ne se choisit pas à la place de la personne.
+    expect(screen.getByText('Choisissez le public.')).toBeVisible();
+    for (const choix of screen.getAllByRole('radio')) {
+      expect(choix).not.toBeChecked();
+    }
     expect(envois).toEqual([]);
   });
 
@@ -141,8 +150,7 @@ describe('Créer un événement', () => {
     const user = rendre(<EditeurEvenement />);
     await user.type(screen.getByLabelText('Titre'), 'Journée');
     await user.type(screen.getByLabelText('Date'), '2090-01-10');
-    await user.type(screen.getByLabelText('Début'), '08:00');
-    await user.type(screen.getByLabelText('Fin'), '16:00');
+    await user.click(screen.getByRole('radio', { name: 'Adultes' }));
     await user.click(screen.getByRole('combobox', { name: 'Site' }));
     await user.click(
       await screen.findByRole('option', { name: 'Mairie Thiès Nord' }),
@@ -166,6 +174,10 @@ describe('Créer un événement', () => {
           titre: 'Journée',
           site_id: 7,
           date_fin: null,
+          heure_debut: '08:00',
+          heure_fin: '16:00',
+          type_examen: 'adulte',
+          pour_conducteurs: false,
           gratuit: true,
           publication: 'brouillon',
           affiche_id: null,
@@ -191,8 +203,7 @@ describe('Créer un événement', () => {
     const titre = screen.getByLabelText('Titre');
     await user.type(titre, 'Journée');
     await user.type(screen.getByLabelText('Date'), '2090-01-10');
-    await user.type(screen.getByLabelText('Début'), '08:00');
-    await user.type(screen.getByLabelText('Fin'), '16:00');
+    await user.click(screen.getByRole('radio', { name: 'Adultes' }));
     await user.click(screen.getByRole('combobox', { name: 'Site' }));
     await user.click(
       await screen.findByRole('option', { name: 'Mairie Thiès Nord' }),
@@ -208,6 +219,93 @@ describe('Créer un événement', () => {
 
     await cliquer(user, 'Enregistrer le brouillon');
     await waitFor(() => expect(routeur.replace).toHaveBeenCalled());
+  });
+});
+
+describe('Créer et mettre en ligne', () => {
+  const remplir = async (
+    user: ReturnType<typeof userEvent.setup>,
+    cible: string,
+  ) => {
+    await user.type(screen.getByLabelText('Titre'), 'Journée');
+    await user.type(screen.getByLabelText('Date'), '2090-01-10');
+    await user.click(screen.getByRole('radio', { name: cible }));
+    await user.click(screen.getByRole('combobox', { name: 'Site' }));
+    await user.click(
+      await screen.findByRole('option', { name: 'Mairie Thiès Nord' }),
+    );
+  };
+
+  test.each([
+    ['Enfants', 'enfant', false],
+    ['Adultes et enfants', 'les_deux', false],
+    ['Conducteurs', 'adulte', true],
+  ])(
+    '« Créer » publie, puis mène à la page publique — %s',
+    async (cible, type_examen, pour_conducteurs) => {
+      server.use(
+        http.post(`${env.API_URL}/events/:id/publier/`, () => {
+          envois.push({ route: 'publier', corps: {} });
+          return HttpResponse.json(
+            evenement({ id: 99, slug: 'journee', publication: 'publie' }),
+          );
+        }),
+      );
+      const user = rendre(<EditeurEvenement />);
+      await remplir(user, cible);
+      await cliquer(user, "Créer l'événement");
+
+      expect(
+        await screen.findByRole('heading', { name: 'Événement planifié' }),
+      ).toBeVisible();
+      expect(routes()).toEqual(['creer', 'publier']);
+      expect(envois[0].corps).toMatchObject({ type_examen, pour_conducteurs });
+      expect(
+        screen.getByRole('link', { name: 'Voir la page publique' }),
+      ).toHaveAttribute('href', '/public/evenements/journee');
+      expect(
+        screen.getByRole('link', { name: 'Retour aux événements' }),
+      ).toHaveAttribute('href', '/gestion/evenements');
+      expect(routeur.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  test('changer de site change le lieu, sauf s’il a été précisé', async () => {
+    server.use(
+      http.get(`${env.API_URL}/depistage/sites/`, () =>
+        HttpResponse.json({
+          count: 2,
+          next: null,
+          previous: null,
+          results: [
+            { id: 7, libelle: 'Thiès', code: 'THS', is_active: true },
+            { id: 8, libelle: 'Dakar', code: 'DKR', is_active: true },
+          ],
+        }),
+      ),
+    );
+    const user = rendre(<EditeurEvenement />);
+    const choisir = async (name: string) => {
+      await user.click(screen.getByRole('combobox', { name: 'Site' }));
+      await user.click(await screen.findByRole('option', { name }));
+    };
+    const lieu = screen.getByLabelText('Lieu précis');
+
+    await choisir('Thiès');
+    expect(lieu).toHaveValue('Thiès');
+    await choisir('Dakar');
+    expect(lieu).toHaveValue('Dakar');
+
+    await user.type(lieu, ', école');
+    await choisir('Thiès');
+    expect(lieu).toHaveValue('Dakar, école');
+  });
+
+  test('la description est repliée tant qu’elle est vide', async () => {
+    const user = rendre(<EditeurEvenement />);
+    expect(screen.queryByLabelText('Texte')).not.toBeInTheDocument();
+    await cliquer(user, 'Description (facultatif)');
+    expect(screen.getByLabelText('Texte')).toBeVisible();
   });
 });
 
@@ -229,9 +327,7 @@ describe('Modifier un événement', () => {
       <EditeurEvenement event={brouillon({ site_id: null })} />,
     );
     await cliquer(user, 'Enregistrer le brouillon');
-    expect(
-      await screen.findByText('Choisissez le site où se déroule l’événement.'),
-    ).toBeVisible();
+    expect(await screen.findByText('Choisissez le site.')).toBeVisible();
     expect(envois).toEqual([]);
   });
 
@@ -256,7 +352,9 @@ describe('Modifier un événement', () => {
     await user.type(screen.getByLabelText('Auteur et licence'), 'Awa');
     await cliquer(user, 'Publier sur le site');
 
-    expect(await screen.findByText('Publié sur le site')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Événement planifié' }),
+    ).toBeVisible();
     expect(routes()).toEqual(['images', 'modifier', 'publier 1']);
     expect(envois[1].corps).toMatchObject({
       affiche_id: mockImageEvenement.id,
@@ -292,10 +390,17 @@ describe('Modifier un événement', () => {
   test('un événement publié s’enregistre sans toucher à sa publication', async () => {
     const user = rendre(<EditeurEvenement event={evenement()} />);
     await user.type(screen.getByLabelText('Titre'), ' 2');
-    await cliquer(user, 'Enregistrer');
+    await cliquer(user, 'Enregistrer les modifications');
     await waitFor(() => expect(routes()).toEqual(['modifier']));
     expect(envois[0].corps).not.toHaveProperty('publication');
-    expect(await screen.findByText('Publié sur le site')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Modifications enregistrées',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Voir la page publique' }),
+    ).toHaveAttribute('href', `/public/evenements/${evenement().slug}`);
   });
 
   test('retirer du site demande confirmation, avec le nombre d’inscrits', async () => {
@@ -348,16 +453,22 @@ describe('Modifier un événement', () => {
     const user = rendre(<EditeurEvenement event={evenement()} />);
     const titre = screen.getByLabelText('Titre');
     await user.type(titre, ' A');
-    await cliquer(user, 'Enregistrer');
+    await cliquer(user, 'Enregistrer les modifications');
     await screen.findByRole('button', { name: 'Enregistrement…' });
     await user.type(titre, ' B');
 
-    await screen.findByRole('button', { name: 'Enregistrer' });
+    await screen.findByRole('button', {
+      name: 'Enregistrer les modifications',
+    });
     expect(titre).toHaveValue('Dépistage Thiès A B');
     expect(screen.getByText('Modifications non enregistrées')).toBeVisible();
 
-    await cliquer(user, 'Enregistrer');
-    expect(await screen.findByText('Publié sur le site')).toBeVisible();
+    await cliquer(user, 'Enregistrer les modifications');
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Modifications enregistrées',
+      }),
+    ).toBeVisible();
     expect(envois.map((e) => e.corps.titre)).toEqual([
       'Dépistage Thiès A',
       'Dépistage Thiès A B',
@@ -435,6 +546,13 @@ describe('Modifier un événement', () => {
 });
 
 describe('Page de modification', () => {
+  test('le technicien n’a pas l’écran', async () => {
+    seConnecter('TECHNICIEN');
+    rendre(<ModifierEvenementPage />);
+    expect(await screen.findByText(/Gérer les événements/)).toBeVisible();
+    expect(screen.queryByLabelText('Titre')).not.toBeInTheDocument();
+  });
+
   const servir = (event: EventStaff) =>
     server.use(
       http.get(`${env.API_URL}/events/:id/`, () => HttpResponse.json(event)),

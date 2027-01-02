@@ -5,20 +5,21 @@ import { api } from '@/lib/api-client';
 
 import type { DriverAccidents, DriverAccidentsInput } from '../types/accidents';
 
-const updateDriverAccidents = ({
+/**
+ * Accidents portés par la fiche du conducteur (décision Q5) : une seule source
+ * d'écriture, que les examens rappellent et font confirmer. Cette route, et non
+ * la modification du permis, remet aussi la conclusion « à valider ».
+ */
+export const updateDriverAccidents = ({
   driverId,
   data,
 }: {
   driverId: number;
-  data: DriverAccidentsInput;
+  data: Partial<DriverAccidentsInput>;
 }): Promise<DriverAccidents> =>
   api.patch(`/conducteurs/${driverId}/accidents/`, data);
 
-/**
- * Accidents portés par la fiche du conducteur (décision Q5) : une seule source
- * d'écriture. Les examens les rappellent et les font confirmer, ils ne les
- * saisissent plus.
- */
+/** Correction depuis l'étape « Conduite » d'un examen. */
 export const useUpdateDriverAccidents = ({
   onSuccess,
 }: { onSuccess?: () => void } = {}) => {
@@ -26,8 +27,8 @@ export const useUpdateDriverAccidents = ({
   const { addNotification } = useNotifications();
   return useMutation({
     mutationFn: updateDriverAccidents,
-    onSuccess: (_data, { driverId }) => {
-      queryClient.invalidateQueries({ queryKey: ['drivers', driverId] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['drivers'] });
       queryClient.invalidateQueries({ queryKey: ['accidents-confirmation'] });
       addNotification({
         type: 'success',

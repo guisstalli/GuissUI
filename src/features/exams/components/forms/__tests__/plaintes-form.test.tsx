@@ -1,527 +1,236 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import React from 'react';
-import { useForm, FormProvider } from 'react-hook-form';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import {
-  PlaintesSchema,
-  type PlaintesFormValues,
-} from '@/features/exams/types/schemas';
-import { QueryWrapper } from '@/testing/query-wrapper';
-
+import { monterFormulaire } from '../../../utils/__tests__/formulaire-examen';
+import { mapPlaintesApiToForm } from '../../../utils/api-to-form-mappers';
+import { rattacherBase } from '../../../utils/base-saisie';
+import { mapPlaintesFormToApi } from '../../../utils/form-to-api-mappers';
+import { afficherErreurs } from '../../../utils/valider-section';
 import { PlaintesForm } from '../plaintes-form';
 
-// =============================================================================
-// Wrapper qui fournit react-hook-form + zod à PlaintesForm
-// =============================================================================
-
-const defaultValues: Partial<PlaintesFormValues> = {
-  eye_symptom: [],
-  diplopie: false,
-  strabisme: false,
-  nystagmus: false,
-  ptosis: false,
+const VIDE = {
+  eye_symptom: [] as string[],
   autre: null,
+  diplopie: null,
   diplopie_type: null,
+  strabisme: null,
   strabisme_type: null,
   strabisme_eye: null,
+  nystagmus: null,
   nystagmus_eye: null,
+  ptosis: null,
   ptosis_eye: null,
   ptosis_type: null,
 };
 
-function PlaintesFormWrapper({
-  onSubmit = vi.fn(),
-}: {
-  onSubmit?: (data: PlaintesFormValues) => void;
-}) {
-  const form = useForm<PlaintesFormValues>({
-    resolver: zodResolver(PlaintesSchema),
-    defaultValues,
+const monter = (plaintes: Partial<Record<keyof typeof VIDE, unknown>> = {}) => {
+  const valeurs = { ...VIDE, ...plaintes };
+  const outils = monterFormulaire(<PlaintesForm namePrefix="plaintes" />, {
+    plaintes: valeurs,
   });
-
-  return (
-    <QueryWrapper>
-      <FormProvider {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          data-testid="plaintes-form"
-        >
-          <PlaintesForm />
-          <button type="submit">Soumettre</button>
-        </form>
-      </FormProvider>
-    </QueryWrapper>
-  );
-}
-
-describe('PlaintesForm', () => {
-  // --------------------------------------------------------------------------
-  // Eye Symptoms
-  // --------------------------------------------------------------------------
-
-  describe('symptômes oculaires', () => {
-    it('affiche la grille des symptômes au rendu initial', () => {
-      // Arrange
-      render(<PlaintesFormWrapper />);
-
-      // Assert
-      expect(screen.getByText('Baisse Acuité Visuelle')).toBeInTheDocument();
-      expect(screen.getByText('Rougeur')).toBeInTheDocument();
-      expect(screen.getByText('Autres')).toBeInTheDocument();
-    });
-
-    it("affiche le champ 'Précisez le symptôme' quand AUTRES est coché", async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act
-      await user.click(screen.getByRole('checkbox', { name: /autres/i }));
-
-      // Assert
-      expect(
-        await screen.findByPlaceholderText(/décrivez le symptôme/i),
-      ).toBeInTheDocument();
-    });
-
-    it("masque le champ 'autre' quand AUTRES est décoché", async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act - cocher puis décocher
-      const autresCheckbox = screen.getByRole('checkbox', { name: /autres/i });
-      await user.click(autresCheckbox);
-      expect(
-        await screen.findByPlaceholderText(/décrivez le symptôme/i),
-      ).toBeInTheDocument();
-      await user.click(autresCheckbox);
-
-      // Assert
-      await waitFor(() => {
-        expect(
-          screen.queryByPlaceholderText(/décrivez le symptôme/i),
-        ).not.toBeInTheDocument();
-      });
-    });
-  });
-
-  // --------------------------------------------------------------------------
-  // Diplopie
-  // --------------------------------------------------------------------------
-
-  describe('diplopie conditionnel', () => {
-    it('affiche le select Type quand le switch Diplopie est activé', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act
-      await user.click(screen.getByRole('switch', { name: /diplopie/i }));
-
-      // Assert
-      expect(
-        await screen.findByRole('combobox', { name: /type/i }),
-      ).toBeInTheDocument();
-    });
-
-    it('masque le select Type quand le switch Diplopie est désactivé', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act - activer puis désactiver (re-query après chaque clic car le composant est remonté)
-      await user.click(screen.getByRole('switch', { name: /diplopie/i }));
-      expect(
-        await screen.findByRole('combobox', { name: /type/i }),
-      ).toBeInTheDocument();
-
-      // Re-query the switch since ConditionalBooleanField remounts on parent re-render
-      await user.click(screen.getByRole('switch', { name: /diplopie/i }));
-
-      // Assert — le select Type disparaît après désactivation
-      await waitFor(() => {
-        expect(
-          screen.queryByRole('combobox', { name: /type/i }),
-        ).not.toBeInTheDocument();
-      });
-    });
-  });
-
-  // --------------------------------------------------------------------------
-  // Strabisme
-  // --------------------------------------------------------------------------
-
-  describe('strabisme conditionnel', () => {
-    it('affiche Type et Œil concerné quand le switch Strabisme est activé', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act
-      await user.click(screen.getByRole('switch', { name: /strabisme/i }));
-
-      // Assert
-      const typeSelects = await screen.findAllByRole('combobox', {
-        name: /type/i,
-      });
-      expect(typeSelects.length).toBeGreaterThan(0);
-      expect(
-        await screen.findByRole('combobox', { name: /œil concerné/i }),
-      ).toBeInTheDocument();
-    });
-
-    it('masque Type et Œil concerné quand le switch Strabisme est désactivé', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act - re-query le switch car ConditionalBooleanField est remonté après chaque re-render
-      await user.click(screen.getByRole('switch', { name: /strabisme/i }));
-      expect(
-        await screen.findByRole('combobox', { name: /œil concerné/i }),
-      ).toBeInTheDocument();
-      await user.click(screen.getByRole('switch', { name: /strabisme/i }));
-
-      // Assert
-      await waitFor(() => {
-        expect(
-          screen.queryByRole('combobox', { name: /œil concerné/i }),
-        ).not.toBeInTheDocument();
-      });
-    });
-  });
-
-  // --------------------------------------------------------------------------
-  // Nystagmus
-  // --------------------------------------------------------------------------
-
-  describe('nystagmus conditionnel', () => {
-    it('affiche Œil concerné quand le switch Nystagmus est activé', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act
-      await user.click(screen.getByRole('switch', { name: /nystagmus/i }));
-
-      // Assert
-      expect(
-        await screen.findByRole('combobox', { name: /œil concerné/i }),
-      ).toBeInTheDocument();
-    });
-
-    it('masque Œil concerné quand le switch Nystagmus est désactivé', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act - re-query le switch car ConditionalBooleanField est remonté après chaque re-render
-      await user.click(screen.getByRole('switch', { name: /nystagmus/i }));
-      expect(
-        await screen.findByRole('combobox', { name: /œil concerné/i }),
-      ).toBeInTheDocument();
-      await user.click(screen.getByRole('switch', { name: /nystagmus/i }));
-
-      // Assert
-      await waitFor(() => {
-        expect(
-          screen.queryByRole('combobox', { name: /œil concerné/i }),
-        ).not.toBeInTheDocument();
-      });
-    });
-  });
-
-  // --------------------------------------------------------------------------
-  // Ptosis
-  // --------------------------------------------------------------------------
-
-  describe('ptosis conditionnel', () => {
-    it('affiche Type et Œil concerné quand le switch Ptosis est activé', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act
-      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
-
-      // Assert
-      expect(
-        await screen.findByRole('combobox', { name: /œil concerné/i }),
-      ).toBeInTheDocument();
-    });
-
-    it('le type de ptosis n apparaît qu avec un ptosis, et est obligatoire (PRE-2)', async () => {
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-      expect(screen.queryByText(/type de ptosis/i)).not.toBeInTheDocument();
-
-      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
-
-      expect(await screen.findByText(/type de ptosis/i)).toBeInTheDocument();
-      expect(screen.queryByText(/facultatif/i)).not.toBeInTheDocument();
-    });
-
-    it('propose léger, modéré et sévère (les valeurs que l API accepte)', async () => {
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
-
-      await user.click(
-        await screen.findByRole('combobox', { name: /type de ptosis/i }),
-      );
-
-      expect(
-        await screen.findByRole('option', { name: 'Léger' }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('option', { name: 'Modéré' }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('option', { name: 'Sévère' }),
-      ).toBeInTheDocument();
-    });
-
-    it('PRE-2 : un ptosis sans type ne se soumet pas et dit pourquoi', async () => {
-      const user = userEvent.setup();
-      const onSubmit = vi.fn();
-      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
-
-      await user.click(
-        screen.getByRole('checkbox', { name: /baisse acuité/i }),
-      );
-      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
-      await user.click(
-        await screen.findByRole('combobox', { name: /œil concerné/i }),
-      );
-      await user.click(await screen.findByRole('option', { name: /droit/i }));
-      await user.click(screen.getByRole('button', { name: /soumettre/i }));
-
-      expect(
-        await screen.findByText(/préciser le type de ptosis/i),
-      ).toBeInTheDocument();
-      expect(onSubmit).not.toHaveBeenCalled();
-    });
-
-    it('un ptosis avec son type se soumet', async () => {
-      const user = userEvent.setup();
-      const onSubmit = vi.fn();
-      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
-
-      await user.click(
-        screen.getByRole('checkbox', { name: /baisse acuité/i }),
-      );
-      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
-      await user.click(
-        await screen.findByRole('combobox', { name: /œil concerné/i }),
-      );
-      await user.click(await screen.findByRole('option', { name: /droit/i }));
-      await user.click(
-        await screen.findByRole('combobox', { name: /type de ptosis/i }),
-      );
-      await user.click(await screen.findByRole('option', { name: 'Modéré' }));
-      await user.click(screen.getByRole('button', { name: /soumettre/i }));
-
-      await waitFor(() =>
-        expect(onSubmit).toHaveBeenCalledWith(
-          expect.objectContaining({ ptosis: true, ptosis_type: 'modere' }),
-          expect.anything(),
-        ),
-      );
-    });
-
-    it('le type de ptosis est vidé quand le ptosis est désactivé', async () => {
-      const user = userEvent.setup();
-      const onSubmit = vi.fn();
-      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
-
-      await user.click(
-        screen.getByRole('checkbox', { name: /baisse acuité/i }),
-      );
-      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
-      await user.click(
-        await screen.findByRole('combobox', { name: /type de ptosis/i }),
-      );
-      await user.click(await screen.findByRole('option', { name: 'Sévère' }));
-      await user.click(screen.getByRole('switch', { name: /ptosis/i }));
-      await user.click(screen.getByRole('button', { name: /soumettre/i }));
-
-      await waitFor(() =>
-        expect(onSubmit).toHaveBeenCalledWith(
-          expect.objectContaining({ ptosis: false, ptosis_type: null }),
-          expect.anything(),
-        ),
-      );
-    });
-  });
-
-  // --------------------------------------------------------------------------
-  // Validation à la soumission
-  // --------------------------------------------------------------------------
-
-  describe('validation à la soumission', () => {
-    it('rien de coché est accepté : « pas demandé » n’est pas « aucun »', async () => {
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      for (const case_ of screen.getAllByRole('checkbox')) {
-        expect(case_).not.toBeChecked();
-      }
-      await user.click(screen.getByRole('button', { name: /soumettre/i }));
-
-      expect(
-        screen.queryByText(/au moins un symptôme/i),
-      ).not.toBeInTheDocument();
-    });
-
-    it('affiche une erreur si AUTRES coché mais autre non renseigné', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      render(<PlaintesFormWrapper />);
-
-      // Act
-      await user.click(screen.getByRole('checkbox', { name: /autres/i }));
-      expect(
-        await screen.findByPlaceholderText(/décrivez le symptôme/i),
-      ).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: /soumettre/i }));
-
-      // Assert
-      expect(
-        await screen.findByText(/préciser le symptôme/i),
-      ).toBeInTheDocument();
-    });
-
-    it('affiche une erreur si diplopie=true mais diplopie_type absent', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      const onSubmit = vi.fn();
-      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
-
-      // Act
-      await user.click(
-        screen.getByRole('checkbox', { name: /baisse acuité/i }),
-      );
-      await user.click(screen.getByRole('switch', { name: /diplopie/i }));
-      await user.click(screen.getByRole('button', { name: /soumettre/i }));
-
-      // Assert
-      expect(await screen.findByText(/type de diplopie/i)).toBeInTheDocument();
-      expect(onSubmit).not.toHaveBeenCalled();
-    });
-
-    it('appelle onSubmit avec les données correctes quand le formulaire est valide', async () => {
-      // Arrange
-      const user = userEvent.setup();
-      const onSubmit = vi.fn();
-      render(<PlaintesFormWrapper onSubmit={onSubmit} />);
-
-      // Act
-      await user.click(
-        screen.getByRole('checkbox', { name: /baisse acuité/i }),
-      );
-      await user.click(screen.getByRole('button', { name: /soumettre/i }));
-
-      // Assert
-      await waitFor(() => {
-        expect(onSubmit).toHaveBeenCalledWith(
-          expect.objectContaining({
-            eye_symptom: ['BAV'],
-            diplopie: false,
-            strabisme: false,
-            nystagmus: false,
-            ptosis: false,
-          }),
-          expect.anything(),
+  rattacherBase(outils.form.control, () => ({ plaintes: valeurs }));
+  return {
+    ...outils,
+    lire: (champ: string) => outils.lire(`plaintes.${champ}`),
+    valider: async () => {
+      let erreurs: string[] = [];
+      await act(async () => {
+        erreurs = (await afficherErreurs(outils.form, ['plaintes'])).map(
+          ({ chemin }) => chemin.replace('plaintes.', ''),
         );
       });
+      return erreurs.sort();
+    },
+  };
+};
+
+const cocher = (name: string) =>
+  userEvent.click(screen.getByRole('checkbox', { name }));
+const choisir = async (liste: string, option: string) => {
+  await userEvent.click(screen.getByRole('combobox', { name: liste }));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+};
+
+describe('PlaintesForm : la liste', () => {
+  it('montre les douze plaintes, aucune choisie d’avance', async () => {
+    const { valider } = monter();
+    const cases = screen.getAllByRole('checkbox');
+
+    expect(cases).toHaveLength(12);
+    cases.forEach((c) => expect(c).not.toBeChecked());
+    expect(screen.getByText('Rien de coché')).toBeInTheDocument();
+    expect(await valider()).toEqual([]);
+  });
+
+  it('compte les plaintes', async () => {
+    monter();
+    await cocher("Baisse d'acuité visuelle");
+    expect(screen.getByText('1 plainte')).toBeInTheDocument();
+    await cocher('Rougeur');
+    expect(screen.getByText('2 plaintes')).toBeInTheDocument();
+  });
+
+  it('« Aucune » efface les plaintes et leurs précisions', async () => {
+    const { lire } = monter({
+      eye_symptom: ['ROUGEUR', 'PTOSIS', 'AUTRES'],
+      autre: 'gêne',
+      ptosis: true,
+      ptosis_eye: 'od',
+      ptosis_type: 'leger',
     });
+    await cocher('Aucune');
+
+    expect(lire('eye_symptom')).toEqual(['AUCUN']);
+    expect(lire('ptosis')).toBe(false);
+    expect(lire('ptosis_eye')).toBeNull();
+    expect(lire('ptosis_type')).toBeNull();
+    expect(lire('autre')).toBeNull();
+    expect(screen.getByText('Aucune plainte')).toBeInTheDocument();
+  });
+
+  it('« Aucune » répond non aux quatre plaintes suivies à part, la décocher retire ces réponses', async () => {
+    const { lire } = monter();
+    const reponses = () =>
+      ['diplopie', 'strabisme', 'nystagmus', 'ptosis'].map(lire);
+    expect(reponses()).toEqual([null, null, null, null]);
+    await cocher('Aucune');
+    expect(reponses()).toEqual([false, false, false, false]);
+    await cocher('Aucune');
+    expect(reponses()).toEqual([null, null, null, null]);
+
+    await cocher('Aucune');
+    await cocher('Diplopie');
+    expect(reponses()).toEqual([true, null, null, null]);
+  });
+
+  it('une plainte retire « Aucune » ; la décocher ne la rétablit pas', async () => {
+    const { lire } = monter({ eye_symptom: ['AUCUN'] });
+    await cocher('Rougeur');
+    expect(lire('eye_symptom')).toEqual(['ROUGEUR']);
+
+    await cocher('Rougeur');
+    expect(lire('eye_symptom')).toEqual([]);
+  });
+
+  it('« Autres » demande une précision, effacée avec elle', async () => {
+    const { lire, valider } = monter();
+    await cocher('Autres');
+    expect(await valider()).toEqual(['autre']);
+    expect(screen.getByText('Précisez la plainte « Autres ».')).toBeVisible();
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Précisez la plainte/ }),
+      'gêne',
+    );
+    expect(await valider()).toEqual([]);
+    await cocher('Autres');
+    expect(lire('autre')).toBeNull();
   });
 });
 
-// =============================================================================
-// Exclusivité de « Aucun »
-// =============================================================================
-//
-// « Aucun » était une case comme les autres : cocher un symptôme ET « aucun
-// symptôme » décrivait un état impossible, que rien n'empêchait et qui partait
-// tel quel en base. Le formulaire sert les panneaux adulte ET enfant.
+describe('PlaintesForm : les précisions', () => {
+  it.each([
+    ['Diplopie', 'DIPLOPIE', 'diplopie', ['diplopie_type']],
+    [
+      'Strabisme',
+      'STRABISME',
+      'strabisme',
+      ['strabisme_eye', 'strabisme_type'],
+    ],
+    ['Nystagmus', 'NYSTAGMUS', 'nystagmus', ['nystagmus_eye']],
+    // PRE-2 : le type est obligatoire pour un ptosis saisi ici.
+    ['Ptosis', 'PTOSIS', 'ptosis', ['ptosis_eye', 'ptosis_type']],
+  ])(
+    '« %s » remplit la liste et la réponse, et exige ses précisions',
+    async (libelle, code, cle, manquants) => {
+      const { lire, valider } = monter();
+      await cocher(libelle);
 
-describe('PlaintesForm — exclusivité de « Aucun »', () => {
-  /** Rend le formulaire et expose les symptômes cochés à chaque instant. */
-  function monterFormulaire() {
-    const suivi = { symptomes: [] as string[] };
+      expect(lire('eye_symptom')).toEqual([code]);
+      expect(lire(cle)).toBe(true);
+      expect(
+        within(screen.getByRole('group', { name: libelle })).getAllByRole(
+          'combobox',
+        ),
+      ).toHaveLength(manquants.length);
+      expect(await valider()).toEqual(manquants);
 
-    function Suivi() {
-      const form = useForm<PlaintesFormValues>({
-        resolver: zodResolver(PlaintesSchema),
-        defaultValues,
-      });
-      suivi.symptomes = (form.watch('eye_symptom') as string[]) ?? [];
-      return (
-        <FormProvider {...form}>
-          <PlaintesForm />
-        </FormProvider>
-      );
-    }
+      await cocher(libelle);
+      expect(lire('eye_symptom')).toEqual([]);
+      // Décochée, la plainte n'est plus renseignée : ce n'est pas un « non ».
+      expect(lire(cle)).toBeNull();
+      expect(
+        screen.queryByRole('group', { name: libelle }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
-    render(<Suivi />);
-    return suivi;
-  }
+  it('propose léger, modéré et sévère pour un ptosis', async () => {
+    const { lire, valider } = monter();
+    await cocher('Ptosis');
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Ptosis, Type obligatoire' }),
+    );
+    expect(
+      (await screen.findAllByRole('option')).map((o) => o.textContent),
+    ).toEqual(['Léger', 'Modéré', 'Sévère']);
+    await userEvent.click(screen.getByRole('option', { name: 'Modéré' }));
+    await choisir('Ptosis, Œil concerné obligatoire', 'Les deux yeux');
 
-  const cocher = async (libelle: string) => {
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('checkbox', { name: libelle }));
+    expect(lire('ptosis_type')).toBe('modere');
+    expect(lire('ptosis_eye')).toBe('odg');
+    expect(await valider()).toEqual([]);
+  });
+});
+
+describe('PlaintesForm : dossiers anciens', () => {
+  const caseSeule = { eye_symptom: ['STRABISME'] };
+  const reponseSeule = {
+    nystagmus: true,
+    nystagmus_eye: 'od',
   };
 
-  it('cocher un symptôme retire « Aucun »', async () => {
-    const suivi = monterFormulaire();
-
-    await cocher('Aucun');
-    expect(suivi.symptomes).toEqual(['AUCUN']);
-
-    await cocher('Rougeur');
-
-    expect(suivi.symptomes).not.toContain('AUCUN');
-    expect(suivi.symptomes).toContain('ROUGEUR');
+  it('coche la plainte qu’elle vienne de la liste ou de la réponse', () => {
+    monter({ ...caseSeule, ...reponseSeule });
+    expect(screen.getByRole('checkbox', { name: 'Strabisme' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Nystagmus' })).toBeChecked();
+    expect(screen.getByText('2 plaintes')).toBeInTheDocument();
   });
 
-  it('cocher « Aucun » efface les symptômes déjà sélectionnés', async () => {
-    // Sens inverse : corriger d'un seul côté laisserait l'état incohérent
-    // atteignable par l'autre.
-    const suivi = monterFormulaire();
-
+  it('cocher autre chose ne touche pas à ces plaintes', async () => {
+    const { lire, valider } = monter({ ...caseSeule, ...reponseSeule });
     await cocher('Rougeur');
-    await cocher('Douleur');
-    expect(suivi.symptomes).toHaveLength(2);
 
-    await cocher('Aucun');
-
-    expect(suivi.symptomes).toEqual(['AUCUN']);
+    expect(lire('eye_symptom')).toEqual(['STRABISME', 'ROUGEUR']);
+    expect(lire('strabisme')).toBeNull();
+    expect(lire('nystagmus')).toBe(true);
+    expect(await valider()).toEqual([]);
   });
 
-  it('plusieurs symptômes réels restent cumulables', async () => {
-    // L'exclusivité ne concerne QUE « Aucun ».
-    const suivi = monterFormulaire();
+  it('préciser une plainte seulement cochée remplit sa réponse', async () => {
+    const { lire, valider } = monter(caseSeule);
+    await choisir('Strabisme, Type obligatoire', 'Convergent');
 
-    await cocher('Rougeur');
-    await cocher('Douleur');
-
-    expect(suivi.symptomes).toContain('ROUGEUR');
-    expect(suivi.symptomes).toContain('DOULEUR');
+    expect(lire('strabisme')).toBe(true);
+    expect(lire('strabisme_type')).toBe('convergent');
+    expect(await valider()).toEqual(['strabisme_eye']);
   });
 
-  it('décocher un symptôme ne rétablit pas « Aucun »', async () => {
-    // Une liste vide n'est pas « aucun symptôme constaté » : c'est une saisie
-    // non faite. Les deux ne se valent pas cliniquement.
-    const suivi = monterFormulaire();
-
-    await cocher('Rougeur');
-    await cocher('Rougeur');
-
-    expect(suivi.symptomes).toEqual([]);
+  it.each([
+    { ...VIDE },
+    { ...VIDE, ...caseSeule, ...reponseSeule },
+    { ...VIDE, eye_symptom: ['AUCUN'], autre: 'ancien texte' },
+    { ...VIDE, diplopie: false, strabisme: false },
+    // Ptosis d'avant le type : il se rouvre et s'enregistre sans qu'on l'invente.
+    { ...VIDE, eye_symptom: ['PTOSIS'], ptosis: true, ptosis_eye: 'og' },
+  ])('rouvrir puis enregistrer sans rien changer renvoie %o', async (api) => {
+    const { form, valider } = monter(
+      mapPlaintesApiToForm({ id: 1, ...api } as never) as never,
+    );
+    expect(mapPlaintesFormToApi(form.getValues('plaintes') as never)).toEqual(
+      api,
+    );
+    expect(await valider()).toEqual([]);
   });
 });

@@ -1,310 +1,190 @@
 'use client';
 
+import { type ReactNode, useId } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 
-import {
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  Input,
-  Label,
-} from '@/components/ui/form';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+import { FormField } from '@/components/ui/form';
+import { QuestionOuiNon } from '@/components/ui/segments/question-oui-non';
+import { cn } from '@/lib/utils';
 
-import {
-  STADE_BASSE_VISION_LABELS,
-  STADES_BASSE_VISION,
-} from '../../types/schemas';
+import { avisAcuite } from '../../utils/avis-acuite';
 
-import { AcuityAlerts } from './acuity-alerts';
+import { AcuiteChamp, YEUX } from './acuite-champ';
 
-const PARINAUD_VALUES = [
-  '1.5',
-  '2',
-  '2.5',
-  '3',
-  '4',
-  '5',
-  '6',
-  '8',
-  '10',
-  '12',
-  '14',
-];
+const PARINAUD = [1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 14];
 
-const EYES = [
-  { key: 'od', label: 'OD (Droit)' },
-  { key: 'og', label: 'OG (Gauche)' },
-  { key: 'odg', label: 'ODG (Binoculaire)' },
+const CHAMPS_LUNETTES = [
+  'avac_od',
+  'avac_og',
+  'avac_odg',
+  'avac_od_stade',
+  'avac_og_stade',
 ] as const;
 
 interface VisualAcuityFormProps {
   namePrefix?: string;
 }
 
-/** Parinaud d'un œil : liste P1,5 à P14, effaçable. */
-function ParinaudSelect({ name, label }: { name: string; label: string }) {
-  const form = useFormContext();
+function Groupe({ titre, children }: { titre: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <FormField
-      control={form.control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel className="text-xs">{label}</FormLabel>
-          <Select
-            onValueChange={(val) => field.onChange(val ? Number(val) : null)}
-            value={field.value?.toString() ?? ''}
-          >
-            <FormControl>
-              <SelectTrigger className="w-full px-2 sm:px-3">
-                <SelectValue placeholder="Choisir" />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {PARINAUD_VALUES.map((val) => (
-                <SelectItem key={val} value={val}>
-                  {val}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {field.value != null && (
-            <button
-              type="button"
-              className="text-xs text-muted-foreground underline"
-              aria-label={`Effacer le Parinaud ${label}`}
-              onClick={() => field.onChange(null)}
-            >
-              Effacer
-            </button>
-          )}
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-}
-
-/** Valeur d'acuité (0 à 10). */
-function AcuiteInput({ name, label }: { name: string; label: string }) {
-  const form = useFormContext();
-  return (
-    <FormField
-      control={form.control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel className="text-xs">{label}</FormLabel>
-          <FormControl>
-            <Input
-              type="number"
-              step="0.001"
-              min="0"
-              max="10"
-              placeholder="0 - 10"
-              {...field}
-              value={field.value ?? ''}
-              onChange={(e) =>
-                field.onChange(e.target.value ? Number(e.target.value) : null)
-              }
-            />
-          </FormControl>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-}
-
-/**
- * Stade de basse vision : ce que « 0 » veut dire. N'apparaît que si l'acuité
- * de l'œil vaut 0 (champ conditionnel) ; revenir à une autre valeur le vide.
- */
-function StadeSelect({
-  acuiteName,
-  stadeName,
-  label,
-}: {
-  acuiteName: string;
-  stadeName: string;
-  label: string;
-}) {
-  const form = useFormContext();
-  const acuite = useWatch({ control: form.control, name: acuiteName });
-  if (acuite !== 0) return null;
-  return (
-    <FormField
-      control={form.control}
-      name={stadeName}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel className="text-xs">{label}</FormLabel>
-          <Select
-            onValueChange={(val) => field.onChange(val || null)}
-            value={field.value ?? ''}
-          >
-            <FormControl>
-              <SelectTrigger className="w-full px-2 sm:px-3">
-                <SelectValue placeholder="Stade requis..." />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {STADES_BASSE_VISION.map((stade) => (
-                <SelectItem key={stade} value={stade}>
-                  {STADE_BASSE_VISION_LABELS[stade]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-}
-
-/** Un groupe d'acuité (sans ou avec lunettes) : trois valeurs, deux stades. */
-function AcuiteGroup({
-  title,
-  prefix,
-  fieldPrefix,
-}: {
-  title: string;
-  prefix: string;
-  fieldPrefix: 'avsc' | 'avac';
-}) {
-  return (
-    <div className="space-y-3">
-      <Label className="text-xs font-medium text-muted-foreground">
-        {title}
-      </Label>
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        {EYES.map((eye) => (
-          <AcuiteInput
-            key={eye.key}
-            name={`${prefix}${fieldPrefix}_${eye.key}`}
-            label={eye.label}
-          />
-        ))}
-      </div>
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        <StadeSelect
-          acuiteName={`${prefix}${fieldPrefix}_od`}
-          stadeName={`${prefix}${fieldPrefix}_od_stade`}
-          label="Stade OD (acuité 0)"
-        />
-        <StadeSelect
-          acuiteName={`${prefix}${fieldPrefix}_og`}
-          stadeName={`${prefix}${fieldPrefix}_og_stade`}
-          label="Stade OG (acuité 0)"
-        />
-      </div>
+    <div
+      role="group"
+      aria-labelledby={id}
+      className="space-y-2.5 border-t border-border pt-4"
+    >
+      <h3 id={id} className="text-base font-semibold text-foreground">
+        {titre}
+      </h3>
+      <div className="grid items-start gap-4 md:grid-cols-3">{children}</div>
     </div>
   );
 }
 
+/** Parinaud d'un œil : toucher la pastille choisie la retire. */
+function Parinaud({ name, oeil }: { name: string; oeil: string }) {
+  const form = useFormContext();
+  const id = useId();
+  return (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field, fieldState }) => (
+        <div className="min-w-0 space-y-1.5">
+          <span id={id} className="text-sm font-medium text-foreground">
+            <span className="sr-only">Vision de près, </span>
+            {oeil}
+          </span>
+          <div
+            role="group"
+            aria-labelledby={id}
+            className="flex flex-wrap gap-1"
+          >
+            {PARINAUD.map((p) => {
+              const choisi = field.value === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={choisi}
+                  onClick={() => field.onChange(choisi ? null : p)}
+                  className={cn(
+                    'cible inline-flex h-[30px] min-w-10 items-center justify-center rounded-lg border px-1.5 text-sm font-semibold tabular-nums transition-colors focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-50',
+                    choisi
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-input bg-card text-foreground hover:bg-surface-muted',
+                  )}
+                >
+                  P{String(p).replace('.', ',')}
+                </button>
+              );
+            })}
+          </div>
+          {typeof field.value === 'number' &&
+            !PARINAUD.includes(field.value) && (
+              <p className="text-xs text-muted-foreground">
+                Valeur enregistrée : P{String(field.value).replace('.', ',')}
+              </p>
+            )}
+          {fieldState.error && (
+            <p role="alert" className="text-xs font-medium text-danger">
+              {fieldState.error.message}
+            </p>
+          )}
+        </div>
+      )}
+    />
+  );
+}
+
 /**
- * Visual Acuity Form Component
- * Shared between Child and Adult exams
- *
- * FIELDS (decimal 0–10):
- * - AVSC: OD / OG / ODG (Sans Correction), stade si 0
- * - AVAC: OD / OG / ODG (Avec Correction), stade si 0
- * - Parinaud (vision de près) : OD / OG / ODG
+ * Acuité visuelle, commune à l'adulte et à l'enfant : sans lunettes, avec ses
+ * lunettes si la personne en porte, puis de près. L'acuité avec une nouvelle
+ * correction se mesure à la réfraction.
  */
 export function VisualAcuityForm({ namePrefix = '' }: VisualAcuityFormProps) {
   const form = useFormContext();
   const prefix = namePrefix ? `${namePrefix}.` : '';
-
-  const correction = useWatch({
+  const valeurs = (useWatch({
     control: form.control,
-    name: `${prefix}correction`,
-  });
+    ...(namePrefix && { name: namePrefix }),
+  }) ?? {}) as Record<string, unknown>;
+
+  // Un examen ancien a des acuités avec lunettes sans la réponse : on les montre.
+  const avecLunettes =
+    valeurs.porte_lunettes === true ||
+    YEUX.some(({ cle }) => typeof valeurs[`avac_${cle}`] === 'number');
 
   return (
-    <section className="space-y-6">
-      <div className="border-b border-border pb-2">
-        <h3 className="text-sm font-semibold text-foreground">
-          Acuité Visuelle
-        </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Mesures d&apos;acuité visuelle et de correction
-        </p>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h2 className="text-lg font-semibold text-foreground">
+          Acuité visuelle
+        </h2>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span aria-hidden="true" className="text-sm font-semibold">
+            Porte déjà des lunettes&nbsp;?
+          </span>
+          <FormField
+            control={form.control}
+            name={`${prefix}porte_lunettes`}
+            render={({ field }) => (
+              <QuestionOuiNon
+                libelle="Porte déjà des lunettes ?"
+                nonRenseigne
+                valeur={field.value}
+                onChange={(porte) => {
+                  field.onChange(porte);
+                  if (porte === true) return;
+                  CHAMPS_LUNETTES.forEach((champ) =>
+                    form.setValue(`${prefix}${champ}`, null),
+                  );
+                }}
+              />
+            )}
+          />
+        </div>
       </div>
 
-      {/* Parinaud par œil */}
-      <div className="space-y-3">
-        <Label className="text-xs font-medium text-muted-foreground">
-          Parinaud (Vision de près)
-        </Label>
-        <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          {EYES.map((eye) => (
-            <ParinaudSelect
-              key={eye.key}
-              name={`${prefix}parinaud_${eye.key}`}
-              label={eye.label}
+      <Groupe titre="Sans lunettes">
+        {YEUX.map(({ cle, libelle }) => (
+          <AcuiteChamp
+            key={cle}
+            name={`${prefix}avsc_${cle}`}
+            nameStade={cle === 'odg' ? undefined : `${prefix}avsc_${cle}_stade`}
+            oeil={libelle}
+            groupe="Sans lunettes"
+            avis={avisAcuite(valeurs, 'avsc', cle)}
+          />
+        ))}
+      </Groupe>
+
+      {avecLunettes && (
+        <Groupe titre="Avec ses lunettes actuelles">
+          {YEUX.map(({ cle, libelle }) => (
+            <AcuiteChamp
+              key={cle}
+              name={`${prefix}avac_${cle}`}
+              nameStade={
+                cle === 'odg' ? undefined : `${prefix}avac_${cle}_stade`
+              }
+              oeil={libelle}
+              groupe="Avec ses lunettes actuelles"
+              avis={avisAcuite(valeurs, 'avac', cle)}
             />
           ))}
-        </div>
-      </div>
-
-      <FormField
-        control={form.control}
-        name={`${prefix}correction`}
-        render={({ field }) => (
-          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-            <div className="space-y-0.5">
-              <FormLabel>Avec Correction prescrite&nbsp;?</FormLabel>
-              <FormDescription>
-                Activer pour saisir les valeurs avec surcorrection
-              </FormDescription>
-            </div>
-            <FormControl>
-              <Switch checked={field.value} onCheckedChange={field.onChange} />
-            </FormControl>
-          </FormItem>
-        )}
-      />
-
-      <AcuiteGroup
-        title="Sans Correction (AVSC)"
-        prefix={prefix}
-        fieldPrefix="avsc"
-      />
-      <AcuiteGroup title="Avec Lunettes" prefix={prefix} fieldPrefix="avac" />
-
-      <AcuityAlerts prefix={prefix} />
-
-      {/* CHAMPS AVEC CORRECTION CONDITIONNELS */}
-      {correction && (
-        <div className="border-medical-info/20 bg-medical-info/5 space-y-6 rounded-lg border p-4">
-          <div className="space-y-3">
-            <Label className="text-xs font-semibold text-medical-info">
-              Acuité avec correction prescrite (AVAC)
-            </Label>
-            <div className="grid grid-cols-3 gap-2 sm:gap-4">
-              {EYES.map((eye) => (
-                <AcuiteInput
-                  key={eye.key}
-                  name={`${prefix}avac_${eye.key}_prescrite`}
-                  label={eye.key.toUpperCase()}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
+        </Groupe>
       )}
+
+      <Groupe titre="Vision de près (Parinaud)">
+        {YEUX.map(({ cle, libelle }) => (
+          <Parinaud
+            key={cle}
+            name={`${prefix}parinaud_${cle}`}
+            oeil={libelle}
+          />
+        ))}
+      </Groupe>
     </section>
   );
 }

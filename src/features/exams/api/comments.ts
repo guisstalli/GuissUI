@@ -50,7 +50,7 @@ export const useExamComments = (examenType: ExamenType, examenId: number) =>
   });
 
 /**
- * Les trois mutations invalident le fil entier plutôt que de le rapiécer
+ * Les mutations invalident le fil entier plutôt que de le rapiécer
  * localement : un commentaire peut arriver d'un collègue entre-temps, et un
  * dossier se lit à plusieurs.
  */
@@ -81,17 +81,6 @@ export const useCreateExamComment = (
         `/depistage/examens/${examenType}/${examenId}/comments/`,
         payload,
       ),
-  );
-
-export const useUpdateExamComment = (
-  examenType: ExamenType,
-  examenId: number,
-) =>
-  useThreadMutation(
-    examenType,
-    examenId,
-    ({ commentId, corps }: { commentId: number; corps: string }) =>
-      api.patch(`/depistage/comments/${commentId}/`, { corps }),
   );
 
 export const useDeleteExamComment = (

@@ -16,8 +16,7 @@ const createPrestation = (data: CreatePrestationInput): Promise<Prestation> =>
 
 export const useCreatePrestation = ({
   onSuccess,
-  onError,
-}: { onSuccess?: () => void; onError?: () => void } = {}) => {
+}: { onSuccess?: () => void } = {}) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: createPrestation,
@@ -25,6 +24,5 @@ export const useCreatePrestation = ({
       qc.invalidateQueries({ queryKey: ['prestations'] });
       onSuccess?.();
     },
-    onError,
   });
 };

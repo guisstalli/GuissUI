@@ -25,12 +25,15 @@ export default function DossierPartagePage() {
     };
   }, [data?.blobUrl]);
 
+  // L'API ne dit quel document c'est que par son nom : conclusion-… ou dossier-…
+  const conclusion = data?.filename.startsWith('conclusion-') ?? false;
+
   return (
     <PublicShell>
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <div className="mb-8 text-center">
           <h1 className="mb-2 text-3xl font-extrabold tracking-tight text-slate-900">
-            Dossier médical
+            {conclusion ? "Conclusion de l'examen" : 'Dossier médical'}
           </h1>
           <p className="text-slate-500">Service ophtalmologique — UIDT</p>
         </div>
@@ -77,7 +80,9 @@ export default function DossierPartagePage() {
                     {data.filename}
                   </p>
                   <p className="text-xs text-slate-500">
-                    Votre dossier est prêt.
+                    {conclusion
+                      ? 'Votre conclusion est prête.'
+                      : 'Votre dossier est prêt.'}
                   </p>
                 </div>
               </div>
@@ -95,7 +100,11 @@ export default function DossierPartagePage() {
             <object
               data={data.blobUrl}
               type="application/pdf"
-              aria-label="Aperçu du dossier médical"
+              aria-label={
+                conclusion
+                  ? "Aperçu de la conclusion de l'examen"
+                  : 'Aperçu du dossier médical'
+              }
               className="h-[70vh] w-full rounded-xl border border-slate-200 bg-white"
             >
               <p className="p-6 text-center text-sm text-slate-500">

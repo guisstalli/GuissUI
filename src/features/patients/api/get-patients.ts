@@ -47,64 +47,24 @@ export const usePatients = ({
 };
 
 /**
- * Récupère les patients adultes uniquement
+ * Corbeille : les patients supprimés, conducteurs compris.
  */
-export const getAdultPatients = (): Promise<PaginatedPatientsResponse> => {
-  return api.get<PaginatedPatientsResponse>('/depistage/patients/adults/');
+type ParametresPage = Pick<PatientsQueryParams, 'limit' | 'offset'>;
+
+export const getDeletedPatients = (
+  params?: ParametresPage,
+): Promise<PaginatedPatientsResponse> => {
+  return api.get<PaginatedPatientsResponse>('/depistage/patients/deleted/', {
+    params,
+  });
 };
 
-export const getAdultPatientsQueryOptions = () => {
+export const getDeletedPatientsQueryOptions = (params?: ParametresPage) => {
   return queryOptions({
-    queryKey: ['patients', 'adults'],
-    queryFn: () => getAdultPatients(),
+    queryKey: ['patients', 'deleted', params],
+    queryFn: () => getDeletedPatients(params),
   });
 };
 
-export const useAdultPatients = (enabled = true) => {
-  return useQuery({
-    ...getAdultPatientsQueryOptions(),
-    enabled,
-  });
-};
-
-/**
- * Récupère les patients enfants uniquement
- */
-export const getChildPatients = (): Promise<PaginatedPatientsResponse> => {
-  return api.get<PaginatedPatientsResponse>('/depistage/patients/children/');
-};
-
-export const getChildPatientsQueryOptions = () => {
-  return queryOptions({
-    queryKey: ['patients', 'children'],
-    queryFn: () => getChildPatients(),
-  });
-};
-
-export const useChildPatients = (enabled = true) => {
-  return useQuery({
-    ...getChildPatientsQueryOptions(),
-    enabled,
-  });
-};
-
-/**
- * Récupère les patients supprimés (soft-deleted)
- */
-export const getDeletedPatients = (): Promise<PaginatedPatientsResponse> => {
-  return api.get<PaginatedPatientsResponse>('/depistage/patients/deleted/');
-};
-
-export const getDeletedPatientsQueryOptions = () => {
-  return queryOptions({
-    queryKey: ['patients', 'deleted'],
-    queryFn: () => getDeletedPatients(),
-  });
-};
-
-export const useDeletedPatients = (enabled = true) => {
-  return useQuery({
-    ...getDeletedPatientsQueryOptions(),
-    enabled,
-  });
-};
+export const useDeletedPatients = (params?: ParametresPage) =>
+  useQuery(getDeletedPatientsQueryOptions(params));

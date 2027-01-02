@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -38,7 +39,7 @@ type BoutonSupprimerExamenProps = {
  * Gate par la permission `exams:delete` : sans elle le bouton n'est pas rendu,
  * plutot que rendu puis refuse par le serveur.
  *
- * Place a la couche APPLICATION comme `create-exam-dialog` : il compose deux
+ * Place a la couche APPLICATION : il compose deux
  * features (adulte et enfant), ce qu'un import inter-features interdit.
  */
 export function BoutonSupprimerExamen({
@@ -50,12 +51,18 @@ export function BoutonSupprimerExamen({
   const { user } = useUser();
   const [ouvert, setOuvert] = useState(false);
 
-  const supprimerAdulte = useDeleteAdultExam({
-    mutationConfig: { onSuccess: () => setOuvert(false) },
-  });
-  const supprimerEnfant = useDeleteChildExam({
-    mutationConfig: { onSuccess: () => setOuvert(false) },
-  });
+  const queryClient = useQueryClient();
+  const apres = {
+    mutationConfig: {
+      onSuccess: () => {
+        setOuvert(false);
+        queryClient.invalidateQueries({ queryKey: ['exams'] });
+        queryClient.invalidateQueries({ queryKey: ['patient-exams'] });
+      },
+    },
+  };
+  const supprimerAdulte = useDeleteAdultExam(apres);
+  const supprimerEnfant = useDeleteChildExam(apres);
 
   const enCours = supprimerAdulte.isPending || supprimerEnfant.isPending;
 
@@ -94,7 +101,7 @@ export function BoutonSupprimerExamen({
           {/* Dit explicitement ce qu'aucune corbeille ne rattrapera : les
               examens n'en ont pas, contrairement aux patients et aux
               conducteurs. */}
-          <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          <p className="border-destructive/30 bg-destructive/5 rounded-md border px-3 py-2 text-sm text-destructive">
             Cette suppression est irréversible : les examens ne passent pas par
             la corbeille et ne pourront pas être restaurés.
           </p>

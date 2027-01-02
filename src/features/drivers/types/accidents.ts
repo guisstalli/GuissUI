@@ -37,14 +37,13 @@ export const DriverAccidentsSchema = z.object({
 export type DriverAccidents = z.infer<typeof DriverAccidentsSchema>;
 
 /**
- * Saisie des accidents. Le type d'un dommage n'a de sens que si le dommage est
- * « oui » : l'API refuse l'incohérence, le formulaire l'empêche en amont.
+ * Accidents saisis à l'examen. `null` : non renseigné, jamais « non ». La
+ * précision d'un dommage est exigée, la personne est présente.
  */
 export const DriverAccidentsInputSchema = z
   .object({
     nombre_accidents: z.number().int().min(0).nullable(),
     date_dernier_accident: z.string().nullable(),
-    tranche_horaire: z.string().max(100).nullable(),
     corporel_dommage: z.boolean().nullable(),
     corporel_dommage_type: z.enum(DOMMAGE_CORPOREL_VALUES).nullable(),
     materiel_dommage: z.boolean().nullable(),
@@ -57,6 +56,20 @@ export const DriverAccidentsInputSchema = z
         message:
           'Zéro accident est incompatible avec une date de dernier accident',
         path: ['nombre_accidents'],
+      });
+    }
+    if (data.corporel_dommage && !data.corporel_dommage_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Choisissez la durée de l'ITT.",
+        path: ['corporel_dommage_type'],
+      });
+    }
+    if (data.materiel_dommage && !data.materiel_dommage_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choisissez la gravité.',
+        path: ['materiel_dommage_type'],
       });
     }
   });

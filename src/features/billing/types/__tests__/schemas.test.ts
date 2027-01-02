@@ -25,8 +25,7 @@ const validLigne = {
   description: 'Consultation initiale',
   quantite: 1,
   prix_unitaire: '25000.00',
-  montant_total: '25000.00',
-  montant_total_display: '25 000 FCFA',
+  montant: '25000.00',
 };
 
 const validFacture = {
@@ -80,8 +79,8 @@ describe('LigneFactureSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  test('rejects a ligne with missing montant_total', () => {
-    const { montant_total: _omit, ...without } = validLigne;
+  test('rejects a ligne with missing montant', () => {
+    const { montant: _omit, ...without } = validLigne;
     const result = LigneFactureSchema.safeParse(without);
     expect(result.success).toBe(false);
   });

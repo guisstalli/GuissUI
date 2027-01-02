@@ -65,19 +65,3 @@ export const useMarkAbsent = (
     onError,
   });
 };
-
-export const useReplanifierRdvStaff = (
-  rdvId: number,
-  { onSuccess, onError }: { onSuccess?: () => void; onError?: () => void } = {},
-) => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: { nouvelle_date: string; nouvelle_heure: string }) =>
-      api.post(`/rendez-vous/${rdvId}/replanifier/`, data),
-    onSuccess: () => {
-      invalidateAll(qc);
-      onSuccess?.();
-    },
-    onError,
-  });
-};

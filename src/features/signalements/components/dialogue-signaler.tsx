@@ -41,6 +41,8 @@ type DialogueSignalerProps = {
   examen?: ExamenCible;
   /** Anomalies proposées quand la saisie est libre (écran Qualité). */
   constats?: ConstatPropose[];
+  /** Code de l'anomalie d'où part le signalement, choisie d'avance. */
+  constatInitial?: string;
 };
 
 const formSchema = signalementFormSchema.merge(examenLibreSchema).extend({
@@ -64,6 +66,7 @@ export function DialogueSignaler({
   onOpenChange,
   examen,
   constats,
+  constatInitial = '',
 }: DialogueSignalerProps) {
   const {
     register,
@@ -77,7 +80,7 @@ export function DialogueSignaler({
       examen_id: examen?.examenId,
       profil_destinataire: undefined,
       message: '',
-      constat: '',
+      constat: constatInitial,
     },
   });
 
@@ -90,10 +93,10 @@ export function DialogueSignaler({
         examen_id: examen?.examenId,
         profil_destinataire: undefined,
         message: '',
-        constat: '',
+        constat: constatInitial,
       });
     }
-  }, [open, examen?.typeExamen, examen?.examenId, reset]);
+  }, [open, examen?.typeExamen, examen?.examenId, constatInitial, reset]);
 
   const creation = useCreateSignalement({
     onSuccess: () => onOpenChange(false),

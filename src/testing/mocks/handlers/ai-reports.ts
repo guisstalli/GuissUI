@@ -4,16 +4,7 @@ import { env } from '@/config/env';
 
 import { networkDelay } from '../utils';
 
-export const mockCapabilities = [
-  {
-    key: 'ai_reports',
-    display_name: 'Rapports analytiques IA',
-    risk_tier: 'aggregate',
-    healthy: true,
-  },
-];
-
-export const mockAskResponse = {
+const reponseDeBase = {
   answer_markdown:
     '## Résultat\n\nSur la période analysée, **55 examens** ont été réalisés.',
   sources: { get_overview: { population: { examens_total: 55 } } },
@@ -46,10 +37,10 @@ export const mockConversationListItem = {
 
 /** Réponse du POST /chat/ (agentique) — même contenu, forme trajectoire. */
 export const mockChatResponse = {
-  answer_markdown: mockAskResponse.answer_markdown,
-  tools_used: mockAskResponse.tools_used,
-  conversation_id: mockAskResponse.conversation_id,
-  message_id: mockAskResponse.message_id,
+  answer_markdown: reponseDeBase.answer_markdown,
+  tools_used: reponseDeBase.tools_used,
+  conversation_id: reponseDeBase.conversation_id,
+  message_id: reponseDeBase.message_id,
   trajectory: [
     {
       index: 0,
@@ -82,10 +73,10 @@ export const mockConversationMessages = [
     content: 'Sur la période analysée, **55 examens** ont été réalisés.',
     status: 'SUCCESS',
     error_message: '',
-    sources: mockAskResponse.sources,
-    sources_display: mockAskResponse.sources_display,
-    verification: mockAskResponse.verification,
-    tools_used: mockAskResponse.tools_used,
+    sources: reponseDeBase.sources,
+    sources_display: reponseDeBase.sources_display,
+    verification: reponseDeBase.verification,
+    tools_used: reponseDeBase.tools_used,
     artifacts: [],
     created_at: '2026-07-06T10:05:00Z',
   },
@@ -131,16 +122,6 @@ export const mockReportDetail = {
 };
 
 export const aiReportsHandlers = [
-  http.get(`${env.API_URL}/ai/capabilities/`, async () => {
-    await networkDelay();
-    return HttpResponse.json(mockCapabilities);
-  }),
-
-  http.post(`${env.API_URL}/ai-reports/ask/`, async () => {
-    await networkDelay();
-    return HttpResponse.json(mockAskResponse);
-  }),
-
   http.post(`${env.API_URL}/ai-reports/chat/`, async () => {
     await networkDelay();
     return HttpResponse.json(mockChatResponse);
@@ -197,25 +178,6 @@ export const aiReportsHandlers = [
       );
     },
   ),
-
-  http.patch(
-    `${env.API_URL}/ai-reports/conversations/:id/`,
-    async ({ params, request }) => {
-      await networkDelay();
-      const body = (await request.json()) as { title?: string };
-      return HttpResponse.json({
-        id: Number(params.id),
-        title: body.title ?? mockConversationListItem.title,
-        created_at: mockConversationListItem.created_at,
-        updated_at: '2026-07-06T11:00:00Z',
-      });
-    },
-  ),
-
-  http.delete(`${env.API_URL}/ai-reports/conversations/:id/`, async () => {
-    await networkDelay();
-    return new HttpResponse(null, { status: 204 });
-  }),
 
   http.get(`${env.API_URL}/ai-reports/:id/`, async ({ params }) => {
     await networkDelay();

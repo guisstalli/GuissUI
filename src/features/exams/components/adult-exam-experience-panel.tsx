@@ -1,30 +1,27 @@
-'use client';
-
 import { Car } from 'lucide-react';
+import type { ComponentProps } from 'react';
 
 import { DriverExperienceForm } from '@/features/exams/components/forms/driver-experience-form';
 
-interface AdultExamExperiencePanelProps {
-  numericExamId: number;
-}
-
-export function AdultExamExperiencePanel({
-  numericExamId,
-}: AdultExamExperiencePanelProps) {
+/** Étape « Conduite » d'un conducteur. */
+export function AdultExamExperiencePanel(
+  props: ComponentProps<typeof DriverExperienceForm>,
+) {
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <div className="border-b border-border p-4">
-        <h2 className="flex items-center gap-2 text-lg font-medium text-foreground">
-          <Car className="size-5" aria-hidden="true" />
-          Expérience conduite
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Suivi de l&apos;expérience de conduite pour cette visite
-        </p>
+    <section
+      aria-label="Conduite"
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+    >
+      <div className="flex items-center gap-3 border-b border-border p-4 sm:px-6">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-conducteur-subtle text-conducteur"
+        >
+          <Car className="size-[18px]" />
+        </span>
+        <h2 className="text-lg font-semibold text-foreground">Conduite</h2>
       </div>
-      <div className="p-6">
-        <DriverExperienceForm examId={numericExamId} />
-      </div>
-    </div>
+      <DriverExperienceForm {...props} />
+    </section>
   );
 }

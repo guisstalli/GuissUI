@@ -13,6 +13,7 @@ export const mockAllowedSender = {
   can_chat: true,
   can_trigger_actions: false,
   conversation_id: null,
+  confirmed: true,
   approved_by_email: 'superuser@guiss.sn',
   created_at: '2026-07-22T10:00:00Z',
 };
@@ -42,11 +43,6 @@ export const agentChannelsHandlers = [
     );
   }),
 
-  http.patch(`${env.API_URL}/agent-channels/senders/:id/`, async () => {
-    await networkDelay();
-    return HttpResponse.json({ ...mockAllowedSender, can_chat: false });
-  }),
-
   http.delete(`${env.API_URL}/agent-channels/senders/:id/`, async () => {
     await networkDelay();
     return new HttpResponse(null, { status: 204 });
@@ -54,6 +50,6 @@ export const agentChannelsHandlers = [
 
   http.get(`${env.API_URL}/agent-channels/messages/`, async () => {
     await networkDelay();
-    return HttpResponse.json([mockChannelMessage]);
+    return HttpResponse.json({ count: 1, results: [mockChannelMessage] });
   }),
 ];

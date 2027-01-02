@@ -40,14 +40,14 @@ export const TYPE_ADDICTION_LABELS: Record<
   z.infer<typeof TypeAddictionEnum>,
   string
 > = {
-  TABAGISME: 'Tabagisme',
+  TABAGISME: 'Tabac',
   ALCOOL: 'Alcool',
-  AUTRES: 'Autres',
+  AUTRES: 'Autre',
 };
 
 export const FAMILIAL_LABELS: Record<z.infer<typeof FamilialEnum>, string> = {
   CECITE: 'Cécité',
-  GPAO: 'GPAO',
+  GPAO: 'Glaucome (GPAO)',
   AMETROPIE: 'Amétropie',
   MYOPIE: 'Myopie',
   CATARACTE: 'Cataracte',
@@ -76,7 +76,10 @@ export const PatientListSchema = z.object({
   age: z.number(),
   sex: SexEnum,
   is_adult: z.boolean(),
+  // Vrais aussi quand le statut conducteur a été retiré (dossier archivé).
   has_driver: z.boolean().optional(),
+  driver_id: z.number().nullable().optional(),
+  date_naissance_approximative: z.boolean().optional(),
   phone_number: z.string().nullable().optional(),
   created: z.string().datetime(),
   deleted_at: z.string().nullable().optional(),
@@ -96,7 +99,12 @@ export const PatientSchema = z.object({
   sex: SexEnum,
   is_adult: z.boolean(),
   has_driver: z.boolean().optional(),
+  date_naissance_approximative: z.boolean().optional(),
   phone_number: z.string().max(128).nullable().optional(),
+  /** Téléphone du parent ou tuteur : non unique, partagé entre frères et sœurs. */
+  guardian_phone_number: z.string().max(128).nullable().optional(),
+  site: z.number().nullable().optional(),
+  site_libelle: z.string().nullable().optional(),
   examens_count: z
     .object({
       adult: z.number().optional(),
@@ -114,8 +122,10 @@ export const PatientCreateSchema = z.object({
   last_name: z.string().min(1, 'Le nom est requis').max(100),
   name: z.string().min(1, 'Le prénom est requis').max(100),
   date_de_naissance: z.string().min(1, 'La date de naissance est requise'),
+  date_naissance_approximative: z.boolean().optional(),
   sex: SexEnum,
   phone_number: optionalPhoneSchema,
+  guardian_phone_number: optionalPhoneSchema,
   ...champsSitePatient,
 });
 
@@ -136,16 +146,16 @@ export const AntecedentSchema = z.object({
   patient: z.number(),
   // null = « non renseigné » (C25)
   has_antecedents: z.boolean().nullable().optional(),
-  has_antecedents_medico_chirurgicaux: z.boolean().optional(),
+  has_antecedents_medico_chirurgicaux: z.boolean().nullable().optional(),
   antecedents_medico_chirurgicaux: z.array(z.string().max(255)).optional(),
-  has_pathologie_ophtalmologique: z.boolean().optional(),
+  has_pathologie_ophtalmologique: z.boolean().nullable().optional(),
   pathologie_ophtalmologique: z.array(z.string().max(255)).optional(),
   familial: z.array(FamilialEnum).optional(),
   autre_familial_detail: z.string().max(255).nullable().optional(),
   uses_screen: z.boolean().nullable().optional(),
   screen_time_hours_per_day: z.number().int().min(0).nullable().optional(),
   // Addictions (conducteurs)
-  addiction: z.boolean().optional(),
+  addiction: z.boolean().nullable().optional(),
   type_addiction: z.array(TypeAddictionEnum).optional(),
   autre_addiction_detail: z.string().max(255).nullable().optional(),
   tabagisme_detail: z.string().max(50).nullable().optional(),
@@ -160,16 +170,16 @@ export const AntecedentCreateSchema = z.object({
   patient: z.number(),
   // null = « non renseigné » (C25)
   has_antecedents: z.boolean().nullable().optional(),
-  has_antecedents_medico_chirurgicaux: z.boolean().optional(),
+  has_antecedents_medico_chirurgicaux: z.boolean().nullable().optional(),
   antecedents_medico_chirurgicaux: z.array(z.string().max(255)).optional(),
-  has_pathologie_ophtalmologique: z.boolean().optional(),
+  has_pathologie_ophtalmologique: z.boolean().nullable().optional(),
   pathologie_ophtalmologique: z.array(z.string().max(255)).optional(),
   familial: z.array(FamilialEnum).optional(),
   autre_familial_detail: z.string().max(255).nullable().optional(),
   uses_screen: z.boolean().nullable().optional(),
   screen_time_hours_per_day: z.number().int().min(0).nullable().optional(),
   // Addictions (conducteurs)
-  addiction: z.boolean().optional(),
+  addiction: z.boolean().nullable().optional(),
   type_addiction: z.array(TypeAddictionEnum).optional(),
   autre_addiction_detail: z.string().max(255).nullable().optional(),
   tabagisme_detail: z.string().max(50).nullable().optional(),

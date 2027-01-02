@@ -2,18 +2,25 @@
  * Multi-ordonnance API — un examen peut porter jusqu'à 2 ordonnances
  * distinctes (médicamenteuse + optique). Ce module fournit :
  *
- *   - useExamOrdonnances(examType, examId) — liste les 0/1/2 ordonnances
- *   - useDownloadOrdonnance() — télécharge par ID global
- *
- * Coexiste avec les anciens hooks `useAdult/ChildOrdonnanceStatus` (legacy)
- * qui restent exposés 1 release pour rétro-compat.
+ *   - useExamOrdonnances(type, examId) — liste les 0/1/2 ordonnances
+ *   - useEnregistrerOrdonnance() — écrit l'une des deux
+ *   - useDownloadOrdonnance() / useImprimerOrdonnance() — le PDF, par ID
  */
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 
 import { useNotifications } from '@/components/ui/notifications';
 import { api } from '@/lib/api-client';
-import { downloadPdf, messageEchecPdf } from '@/utils/download-pdf';
+import {
+  downloadPdf,
+  messageEchecPdf,
+  recupererPdf,
+} from '@/utils/download-pdf';
+import { imprimerPdf } from '@/utils/imprimer-pdf';
+
+import type { PrescriptionData } from '../utils/ordonnance-schema';
+
+import type { TypeExamen } from './valider-conclusion';
 
 // ---------------------------------------------------------------------------
 // Schemas
@@ -53,16 +60,17 @@ const OrdonnanceListSchema = z.array(OrdonnanceListItemSchema);
 // Fetchers
 // ---------------------------------------------------------------------------
 
-const buildListUrl = (examType: 'adult' | 'child', examId: number): string =>
-  examType === 'adult'
-    ? `/depistage/examens/adultes/${examId}/ordonnances/`
-    : `/depistage/examens/enfants/${examId}/ordonnances/`;
+const urlExamen = (type: TypeExamen, examId: number): string =>
+  `/depistage/examens/${type === 'adulte' ? 'adultes' : 'enfants'}/${examId}`;
+
+const urlTelechargement = (ordonnanceId: number): string =>
+  `/depistage/ordonnances/${ordonnanceId}/download/`;
 
 const getExamOrdonnances = async (
-  examType: 'adult' | 'child',
+  type: TypeExamen,
   examId: number,
 ): Promise<OrdonnanceListItem[]> => {
-  const raw = await api.get<unknown>(buildListUrl(examType, examId));
+  const raw = await api.get<unknown>(`${urlExamen(type, examId)}/ordonnances/`);
   return OrdonnanceListSchema.parse(raw);
 };
 
@@ -72,13 +80,14 @@ const getExamOrdonnances = async (
 
 /** Liste les ordonnances (0, 1 ou 2) liées à un examen. */
 export const useExamOrdonnances = (
-  examType: 'adult' | 'child',
+  type: TypeExamen,
   examId: number,
+  enabled = true,
 ) =>
   useQuery({
-    queryKey: ['ordonnances', examType, examId] as const,
-    queryFn: () => getExamOrdonnances(examType, examId),
-    enabled: examId > 0,
+    queryKey: ['ordonnances', type, examId] as const,
+    queryFn: () => getExamOrdonnances(type, examId),
+    enabled: enabled && examId > 0,
     retry: false,
   });
 
@@ -88,6 +97,49 @@ export const findOrdonnance = (
   type: TypeOrdonnance,
 ): OrdonnanceListItem | undefined =>
   list?.find((o) => o.type_ordonnance === type);
+
+/**
+ * Écrit une ordonnance. L'API répond par son PDF : il est laissé de côté, il se
+ * télécharge une fois l'examen terminé.
+ */
+export const useEnregistrerOrdonnance = () => {
+  const queryClient = useQueryClient();
+  const { addNotification } = useNotifications();
+
+  return useMutation({
+    mutationFn: ({
+      type,
+      examId,
+      typeOrdonnance,
+      prescriptionData,
+    }: {
+      type: TypeExamen;
+      examId: number;
+      typeOrdonnance: TypeOrdonnance;
+      prescriptionData: PrescriptionData;
+    }) =>
+      recupererPdf(`${urlExamen(type, examId)}/ordonnance/`, {
+        method: 'POST',
+        body: {
+          type_ordonnance: typeOrdonnance,
+          prescription_data: prescriptionData,
+        },
+      }),
+    onSuccess: (_pdf, { type, examId }) =>
+      queryClient.invalidateQueries({
+        queryKey: ['ordonnances', type, examId],
+      }),
+    onError: (error) =>
+      addNotification({
+        type: 'error',
+        title: 'Ordonnance non enregistrée',
+        message: messageEchecPdf(
+          error,
+          "L'ordonnance n'a pas pu être enregistrée. L'examen n'est pas terminé.",
+        ),
+      }),
+  });
+};
 
 /**
  * Télécharge une ordonnance par son ID global. Le nom de fichier renvoyé
@@ -107,7 +159,7 @@ export const useDownloadOrdonnance = () => {
       typeOrdonnance: TypeOrdonnance;
     }) =>
       downloadPdf(
-        `/depistage/ordonnances/${ordonnanceId}/download/`,
+        urlTelechargement(ordonnanceId),
         `ordonnance_${typeOrdonnance.toLowerCase()}_${String(ordonnanceId).padStart(6, '0')}.pdf`,
       ),
     onError: (error) => {
@@ -120,5 +172,21 @@ export const useDownloadOrdonnance = () => {
         ),
       });
     },
+  });
+};
+
+/** Ouvre la fenêtre d'impression du navigateur sur le PDF de l'ordonnance. */
+export const useImprimerOrdonnance = () => {
+  const { addNotification } = useNotifications();
+
+  return useMutation({
+    mutationFn: async (ordonnanceId: number) =>
+      imprimerPdf(await recupererPdf(urlTelechargement(ordonnanceId))),
+    onError: (error) =>
+      addNotification({
+        type: 'error',
+        title: 'Erreur',
+        message: messageEchecPdf(error, "Impossible d'imprimer l'ordonnance."),
+      }),
   });
 };

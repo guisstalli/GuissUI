@@ -1,230 +1,166 @@
 'use client';
 
-import { Plus, Trash2 } from 'lucide-react';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { Plus, ScanLine } from 'lucide-react';
+import { useId } from 'react';
+import { get, useFormContext, useFormState, useWatch } from 'react-hook-form';
 
-import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/form';
+import type { ExamenAdditionel } from '@/features/exams/types/schemas';
+
 import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/form';
+  poserExamen,
+  rangerExamens,
+  TITRE_OCT,
+} from '../../utils/examens-complementaires';
+
+import { CarteExamen } from './carte-examen';
 
 interface ExamensAdditionelsSectionProps {
   namePrefix?: string;
+  lectureSeule?: boolean;
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  text: 'Texte',
-  number: 'Nombre',
-  boolean: 'Oui / Non',
-  select: 'Liste de choix',
+const ecrireValeur = ({ value }: ExamenAdditionel): string => {
+  if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
+  return typeof value === 'number' ? String(value).replace('.', ',') : value;
 };
 
+const CHAMP = 'max-w-xl space-y-1.5';
+
+/** OCT maculaire et un autre examen au choix, chacun avec son résultat écrit. */
 export function ExamensAdditionelsSection({
   namePrefix = 'perimetry',
+  lectureSeule,
 }: ExamensAdditionelsSectionProps) {
   const form = useFormContext();
-  const fieldName = `${namePrefix}.examens_additionnels`;
+  const id = useId();
+  const name = `${namePrefix}.examens_additionnels`;
+  const liste = (useWatch({ control: form.control, name }) ??
+    []) as ExamenAdditionel[];
+  const { errors } = useFormState({ control: form.control });
+  const rangs = rangerExamens(liste);
+  const oct = liste[rangs.oct];
+  const autre = liste[rangs.autre];
+  const erreurTitre = get(errors, `${name}.${rangs.autre}.titre`)?.message;
 
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: fieldName,
-  });
-
-  const addEntry = () => {
-    append({ titre: '', type_valeur: 'text', value: '', options: [] });
+  const changer = (suite: ExamenAdditionel[]) => {
+    form.clearErrors(name);
+    form.setValue(name, suite);
+  };
+  const changerAutre = (modif: { titre?: string; value?: string }) => {
+    const examen = {
+      titre: autre?.titre ?? '',
+      value: String(autre?.value ?? ''),
+      ...modif,
+    };
+    changer(
+      poserExamen(
+        liste,
+        rangs.autre,
+        examen,
+        examen.titre !== '' || examen.value !== '',
+      ),
+    );
   };
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between border-b border-border pb-2">
-        <div>
-          <h3 className="text-sm font-semibold text-foreground">
-            Examens additionnels
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Examens libres complémentaires
-          </p>
+    <div className="space-y-2.5">
+      <CarteExamen
+        titre={TITRE_OCT}
+        icone={ScanLine}
+        classeIcone="bg-info-subtle text-info"
+        renseigne={!!oct}
+        lectureSeule={lectureSeule}
+      >
+        <div className={CHAMP}>
+          <label htmlFor={`${id}-oct`} className="text-sm font-medium">
+            <span className="sr-only">{TITRE_OCT}, </span>Résultat
+          </label>
+          <Input
+            id={`${id}-oct`}
+            value={String(oct?.value ?? '')}
+            onChange={(e) =>
+              changer(
+                poserExamen(
+                  liste,
+                  rangs.oct,
+                  { titre: TITRE_OCT, value: e.target.value },
+                  e.target.value !== '',
+                ),
+              )
+            }
+          />
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={addEntry}>
-          <Plus className="mr-1.5 size-3.5" />
-          Ajouter
-        </Button>
-      </div>
+      </CarteExamen>
 
-      {fields.length === 0 && (
-        <p className="text-xs italic text-muted-foreground">
-          Aucun examen additionnel.
-        </p>
-      )}
-
-      {fields.map((field, index) => {
-        const typeValeur = form.watch(`${fieldName}.${index}.type_valeur`);
-
-        return (
-          <div
-            key={field.id}
-            className="bg-muted/20 space-y-3 rounded-lg border p-4"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">
-                Examen {index + 1}
+      <CarteExamen
+        titre="Autre examen"
+        icone={Plus}
+        classeIcone="bg-surface-muted text-text-secondary"
+        renseigne={!!autre}
+        enErreur={!!erreurTitre}
+        lectureSeule={lectureSeule}
+      >
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+          <div className={CHAMP}>
+            <label htmlFor={`${id}-titre`} className="text-sm font-medium">
+              Nom de l’examen{' '}
+              <span aria-hidden="true" className="text-danger">
+                *
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="size-7 p-0 text-destructive hover:text-destructive"
-                onClick={() => remove(index)}
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name={`${fieldName}.${index}.titre`}
-                render={({ field: f }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">
-                      Titre <span className="text-destructive">*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <Input placeholder="Ex: Tonométrie cornéenne" {...f} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name={`${fieldName}.${index}.type_valeur`}
-                render={({ field: f }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Type de valeur</FormLabel>
-                    <Select
-                      value={f.value}
-                      onValueChange={(v) => {
-                        f.onChange(v);
-                        form.setValue(
-                          `${fieldName}.${index}.value`,
-                          v === 'boolean' ? false : '',
-                        );
-                        if (v !== 'select')
-                          form.setValue(`${fieldName}.${index}.options`, []);
-                      }}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {Object.entries(TYPE_LABELS).map(([val, label]) => (
-                          <SelectItem key={val} value={val}>
-                            {label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <FormField
-              control={form.control}
-              name={`${fieldName}.${index}.value`}
-              render={({ field: f }) => (
-                <FormItem>
-                  <FormLabel className="text-xs">Valeur</FormLabel>
-                  <FormControl>
-                    {typeValeur === 'boolean' ? (
-                      <Select
-                        value={String(f.value)}
-                        onValueChange={(v) => f.onChange(v === 'true')}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="true">Oui</SelectItem>
-                          <SelectItem value="false">Non</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : typeValeur === 'number' ? (
-                      <Input
-                        type="number"
-                        placeholder="Valeur numérique"
-                        value={f.value ?? ''}
-                        onChange={(e) =>
-                          f.onChange(
-                            e.target.value ? Number(e.target.value) : '',
-                          )
-                        }
-                      />
-                    ) : (
-                      <Input
-                        placeholder="Valeur"
-                        {...f}
-                        value={f.value ?? ''}
-                      />
-                    )}
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              <span className="sr-only"> obligatoire</span>
+            </label>
+            <Input
+              id={`${id}-titre`}
+              value={autre?.titre ?? ''}
+              aria-invalid={!!erreurTitre}
+              aria-describedby={`${id}-erreur`}
+              onChange={(e) => changerAutre({ titre: e.target.value })}
             />
-
-            {typeValeur === 'select' && (
-              <FormField
-                control={form.control}
-                name={`${fieldName}.${index}.options`}
-                render={({ field: f }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">
-                      Options{' '}
-                      <span className="text-muted-foreground">
-                        (séparées par des virgules)
-                      </span>
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Option 1, Option 2, Option 3"
-                        value={(f.value ?? []).join(', ')}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          f.onChange(
-                            raw
-                              ? raw
-                                  .split(',')
-                                  .map((s: string) => s.trim())
-                                  .filter(Boolean)
-                              : [],
-                          );
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            {erreurTitre && (
+              <p
+                id={`${id}-erreur`}
+                role="alert"
+                className="text-xs font-medium text-danger"
+              >
+                {erreurTitre}
+              </p>
             )}
           </div>
-        );
-      })}
-    </section>
+          <div className={CHAMP}>
+            <label htmlFor={`${id}-resultat`} className="text-sm font-medium">
+              <span className="sr-only">Autre examen, </span>Résultat
+            </label>
+            <Input
+              id={`${id}-resultat`}
+              value={String(autre?.value ?? '')}
+              onChange={(e) => changerAutre({ value: e.target.value })}
+            />
+          </div>
+        </div>
+      </CarteExamen>
+
+      {rangs.anciens.length > 0 && (
+        <section
+          aria-labelledby={`${id}-anciens`}
+          className="rounded-xl border border-border bg-surface-muted px-4 py-3"
+        >
+          <h4 id={`${id}-anciens`} className="text-sm font-semibold">
+            Autres examens déjà enregistrés
+          </h4>
+          <dl className="mt-2 space-y-1 text-sm">
+            {rangs.anciens.map((examen, i) => (
+              <div
+                key={`${examen.titre}-${i}`}
+                className="flex flex-wrap gap-x-2"
+              >
+                <dt className="text-muted-foreground">{examen.titre}</dt>
+                <dd className="font-medium">{ecrireValeur(examen)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+    </div>
   );
 }

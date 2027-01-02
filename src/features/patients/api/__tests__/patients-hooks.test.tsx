@@ -2,7 +2,7 @@
  * Tests d'intégration — hooks API patients
  *
  * Couvre :
- * - usePatients : liste paginée, filtre is_driver: false, filtre search
+ * - usePatients : liste paginée, filtres is_driver et search
  * - usePatient  : récupération d'un patient par id
  * - useCreatePatient : création avec phone_number optionnel
  * - useDeletePatient : soft-delete
@@ -60,7 +60,7 @@ describe('usePatients', () => {
     expect(result.current.data?.results.length).toBeGreaterThanOrEqual(2);
   });
 
-  test('filtre is_driver: false exclut les conducteurs', async () => {
+  test('transmet le filtre is_driver de la tuile choisie', async () => {
     server.use(...patientsHandlers);
     let capturedUrl = '';
     server.use(

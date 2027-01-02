@@ -12,6 +12,7 @@ import {
 } from '@/lib/brouillons-examen';
 import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 
+import { rattacherBase } from '../utils/base-saisie';
 import type { BlocsServeur } from '../utils/blocs-examen';
 import { estExamenModifie } from '../utils/examen-modifie';
 import { setSectionValues } from '../utils/form-hydration';
@@ -45,8 +46,6 @@ interface Enregistrement<TExamen> {
   toujours?: readonly string[];
   /** Envoyer même si aucun bloc n'a changé (autre donnée à écrire). */
   forcer?: boolean;
-  /** Blocs effacés par cette écriture : la saisie affichée reste, sans être envoyée. */
-  efface?: readonly string[];
   valider?: () => Promise<boolean>;
   envoyer: (
     aEnvoyer: ReadonlySet<string>,
@@ -65,12 +64,6 @@ interface OptionsSaisie<TForm extends FieldValues, TExamen> {
   lireBlocs: (examen: TExamen) => BlocsServeur;
   examen: TExamen | undefined;
   relire: () => Promise<{ data?: TExamen; isError: boolean }>;
-  /** Appelé à chaque examen reçu, avant la fusion. */
-  surExamen?: (examen: TExamen) => void;
-  /** Un bloc masqué à l'écran ne compte pas comme une saisie en cours. */
-  blocVisible?: (bloc: string) => boolean;
-  /** Autre réglage de l'écran non enregistré (hors formulaire). */
-  autreModification?: () => boolean;
 }
 
 const copier = <T>(valeur: T): T => structuredClone(valeur);
@@ -106,6 +99,10 @@ export function useSaisieExamen<
 
   const [conflits, setConflits] = useState<ConflitChamp[]>([]);
 
+  useEffect(() => {
+    rattacherBase(form.control, () => baseRef.current);
+  }, [form.control]);
+
   const valeursDe = useCallback(
     (bloc: string): Valeurs =>
       (form.getValues as (nom: string) => Valeurs | undefined)(bloc) ?? {},
@@ -127,10 +124,8 @@ export function useSaisieExamen<
 
   const blocsModifies = useCallback((): string[] => {
     if (!examenRef.current) return [];
-    const { blocVisible } = optionsRef.current;
     return blocs.filter(
       (bloc) =>
-        (blocVisible?.(bloc) ?? true) &&
         champsModifies(baseRef.current[bloc] ?? {}, valeursDe(bloc)).length > 0,
     );
   }, [blocs, valeursDe]);
@@ -138,10 +133,7 @@ export function useSaisieExamen<
   /** Un examen finalisé est en lecture seule : rien à perdre ni à garder. */
   const estModifie = useCallback((): boolean => {
     if (!examenRef.current || examenRef.current.is_completed) return false;
-    return (
-      blocsModifies().length > 0 ||
-      (optionsRef.current.autreModification?.() ?? false)
-    );
+    return blocsModifies().length > 0;
   }, [blocsModifies]);
 
   useGardeNavigation(estModifie);
@@ -252,21 +244,11 @@ export function useSaisieExamen<
   // =====================================================================
 
   const appliquer = useCallback(
-    (
-      recu: TExamen,
-      {
-        envoyes = {},
-        effaces = [],
-      }: {
-        envoyes?: Record<string, Valeurs>;
-        effaces?: readonly string[];
-      } = {},
-    ) => {
+    (recu: TExamen, envoyes: Record<string, Valeurs> = {}) => {
       viergeRef.current ??= Object.fromEntries(
         blocs.map((bloc) => [bloc, copier(valeursDe(bloc))]),
       );
       const vierge = viergeRef.current;
-      optionsRef.current.surExamen?.(recu);
       const recus = optionsRef.current.lireBlocs(recu);
       const nouveaux: ConflitChamp[] = [];
       const base = { ...baseRef.current };
@@ -278,10 +260,6 @@ export function useSaisieExamen<
         if (serveur) presents.add(bloc);
         const avant = envoye ?? base[bloc] ?? vierge[bloc];
 
-        if (effaces.includes(bloc)) {
-          base[bloc] = vierge[bloc];
-          continue;
-        }
         if (!serveur && !presentsRef.current.has(bloc)) {
           base[bloc] = avant;
           continue;
@@ -505,17 +483,14 @@ export function useSaisieExamen<
         // Seul ce qui a été RETAPÉ remplace le brouillon. Un bloc part aussi
         // sans modification : son brouillon non repris reste alors proposé.
         retirerPropose(
-          (bloc, champ) =>
-            (demande.efface?.includes(bloc) ?? false) ||
-            (retapes[bloc]?.includes(champ) ?? false),
+          (bloc, champ) => retapes[bloc]?.includes(champ) ?? false,
         );
-        appliquer(recu, { envoyes, effaces: demande.efface });
+        appliquer(recu, envoyes);
         return { statut: 'enregistre', examen: recu };
       } catch (erreur) {
         // Les autres erreurs sont déjà affichées par la mutation.
         if (!estExamenModifie(erreur)) return { statut: 'echec' };
-        const surveilles = [...aEnvoyer, ...(demande.efface ?? [])];
-        const peutReessayer = await reprendreApresRefus(surveilles);
+        const peutReessayer = await reprendreApresRefus(aEnvoyer);
         if (!peutReessayer) return { statut: 'echec' };
         if (!dernierEssai) return tenter(demande, true);
         addNotification({
@@ -530,7 +505,6 @@ export function useSaisieExamen<
     [
       addNotification,
       appliquer,
-      examenId,
       reprendreApresRefus,
       retirerPropose,
       valeursDe,
@@ -562,8 +536,14 @@ export function useSaisieExamen<
     [tenter, appliquer],
   );
 
+  const blocModifie = useCallback(
+    (bloc: string): boolean => blocsModifies().includes(bloc),
+    [blocsModifies],
+  );
+
   return {
     abandonner,
+    blocModifie,
     brouillonPropose,
     brouillonsActifs: brouillonsActifs(),
     conflits,
@@ -577,6 +557,7 @@ export function useSaisieExamen<
 
 export type SaisieExamen = Pick<
   ReturnType<typeof useSaisieExamen>,
+  | 'blocModifie'
   | 'brouillonPropose'
   | 'conflits'
   | 'reprendreBrouillon'

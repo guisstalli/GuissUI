@@ -176,23 +176,4 @@ export const driversHandlers = [
     };
     return HttpResponse.json(created, { status: 201 });
   }),
-
-  // DELETE /conducteurs/:id/delete/ (soft-delete)
-  http.delete(`${env.API_URL}/conducteurs/:id/delete/`, ({ params }) => {
-    const id = Number(params.id);
-    if (id === 9999) {
-      return new HttpResponse(null, { status: 404 });
-    }
-    return new HttpResponse(null, { status: 204 });
-  }),
-
-  // GET /conducteurs/deleted/
-  http.get(`${env.API_URL}/conducteurs/deleted/`, () => {
-    return HttpResponse.json({
-      count: 0,
-      next: null,
-      previous: null,
-      results: [],
-    } satisfies PaginatedDrivers);
-  }),
 ];

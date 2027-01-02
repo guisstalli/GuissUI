@@ -25,15 +25,16 @@ export function messageEchecPdf(erreur: unknown, defaut: string): string {
   return causeUtile ? erreur.message : defaut;
 }
 
-export async function downloadPdf(
-  apiPath: string,
-  filename: string,
-  options: { method?: 'GET' | 'POST'; body?: unknown } = {},
-): Promise<void> {
-  const session = await getSession();
-  const { method = 'GET', body } = options;
+type OptionsPdf = { method?: 'GET' | 'POST'; body?: unknown };
 
-  const blob = await avecDelai(DELAIS.PDF_MS, async (signal) => {
+/** Le PDF rendu par l'API, sans l'ouvrir ni le télécharger. */
+export async function recupererPdf(
+  apiPath: string,
+  { method = 'GET', body }: OptionsPdf = {},
+): Promise<Blob> {
+  const session = await getSession();
+
+  return avecDelai(DELAIS.PDF_MS, async (signal) => {
     const response = await fetch(`${env.API_URL}${apiPath}`, {
       method,
       signal,
@@ -64,6 +65,14 @@ export async function downloadPdf(
 
     return response.blob();
   });
+}
+
+export async function downloadPdf(
+  apiPath: string,
+  filename: string,
+  options: OptionsPdf = {},
+): Promise<void> {
+  const blob = await recupererPdf(apiPath, options);
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;

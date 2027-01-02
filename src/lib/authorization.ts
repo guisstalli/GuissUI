@@ -120,6 +120,10 @@ const TABLEAU_DE_BORD: Accueil = {
   href: paths.dashboard.getHref(),
   retour: 'Retour au tableau de bord',
 };
+const MA_JOURNEE: Accueil = {
+  href: paths.maJournee.getHref(),
+  retour: 'Retour à ma journée',
+};
 const VUE_D_ENSEMBLE: Accueil = {
   href: paths.administration.dashboard.getHref(),
   retour: "Retour à la vue d'ensemble",
@@ -128,14 +132,32 @@ const VUE_D_ENSEMBLE: Accueil = {
 /**
  * Page sur laquelle chaque rôle arrive, et où le ramènent un refus, une page
  * introuvable ou le logo. Seule source : ne pas écrire cette adresse ailleurs.
- *
- * Le technicien et l'agent de saisie iront sur « Ma journée » quand cette page
- * existera ; d'ici là, ils restent sur le tableau de bord.
  */
 export function accueilDuRole(role: string | undefined): Accueil {
-  return role === ROLES.ADMIN || role === ROLES.SUPERUSER
-    ? VUE_D_ENSEMBLE
-    : TABLEAU_DE_BORD;
+  switch (role) {
+    case ROLES.ADMIN:
+    case ROLES.SUPERUSER:
+      return VUE_D_ENSEMBLE;
+    case ROLES.TECHNICIEN:
+    case ROLES.DATA_ENTRY:
+      return MA_JOURNEE;
+    default:
+      return TABLEAU_DE_BORD;
+  }
+}
+
+/**
+ * Le tableau de bord n'est plus l'écran de ce rôle : un ancien lien ou un
+ * favori doit mener à « Ma journée ».
+ */
+export function estAncienAccueil(
+  role: string | undefined,
+  pathname: string,
+): boolean {
+  return (
+    pathname === TABLEAU_DE_BORD.href &&
+    accueilDuRole(role).href === MA_JOURNEE.href
+  );
 }
 
 // =============================================================================
@@ -161,6 +183,8 @@ export const PERMISSIONS = {
   'exams:view': 'Voir les examens',
   'exams:create': 'Créer un examen',
   'exams:delete': 'Supprimer un examen',
+  // Miroir de la garde de rôle `access.personnel` (le technicien en est exclu)
+  'exams:edit-site': "Corriger le site d'un examen",
 
   // Examens - Données Techniques
   'exams:technical:view': 'Voir les données techniques',
@@ -202,7 +226,7 @@ export const PERMISSIONS = {
   // Analytics
   'analytics:view': 'Voir les analytics',
 
-  // IA — assistant analytique + rapports (miroir de AI_REPORT_ROLES backend)
+  // IA — assistant analytique + rapports. Rapports : médecin et super-utilisateur (P16)
   'ai-reports:view': 'Voir les rapports IA',
   'ai-reports:generate': 'Poser une question IA et générer des rapports',
   'ai-reports:approve': 'Approuver ou rejeter un rapport IA',
@@ -232,24 +256,17 @@ export const PERMISSIONS = {
 
   // L'endpoint DELETE ne supprime pas : il désactive. Le libellé le dit.
   'sites:delete': 'Désactiver un site',
-  // Irréversible, et le backend la réserve à IsAnyAdmin (ADMIN/SUPERUSER).
-  // ADMIN n'accédant pas à l'application interne, seul SUPERUSER la voit ici.
-  'sites:hard-delete': 'Supprimer définitivement un site',
 
-  // Conducteurs
+  // Conducteurs : lus et écrits avec les droits du patient. Reste pour les
+  // écrans d'analyse et la page de renvoi /conducteurs/[id].
   'drivers:view': 'Voir les conducteurs',
-  'drivers:create': 'Créer un conducteur',
-  'drivers:edit': 'Modifier un conducteur',
-  'drivers:delete': 'Supprimer un conducteur (soft-delete)',
-  'drivers:hard-delete': 'Supprimer définitivement un conducteur',
-  'drivers:restore': 'Restaurer un conducteur supprimé',
-  'drivers:view-deleted': 'Voir les conducteurs supprimés',
-  'drivers:bulk-import': 'Importer des conducteurs en masse',
 
   // Facturation
   'billing:view': 'Voir la facturation',
 
   // Admin
+  // Miroir de la garde de rôle `access.supervision` : l'accueil lit la liste.
+  'users:view': 'Voir la liste des comptes',
   'admin:users': 'Gérer les utilisateurs',
   'admin:agent-channels':
     "Gérer les canaux de l'assistant IA (WhatsApp, email)",
@@ -264,6 +281,7 @@ export type Permission = keyof typeof PERMISSIONS;
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // ADMIN : rôle technique (comptes, paramètres, sites, supervision) — sans accès dossiers patients ni facturation (P6)
   ADMIN: [
+    'users:view',
     'admin:users',
     'admin:agent-channels',
     'appointments:view',
@@ -274,7 +292,6 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sites:create',
     'sites:edit',
     'sites:delete',
-    'sites:hard-delete',
   ],
 
   // SUPERUSER : toutes les permissions sans restriction (pour tests)
@@ -291,6 +308,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'antecedents:edit',
     'exams:view',
     'exams:create',
+    'exams:edit-site',
     'exams:delete',
     'exams:technical:view',
     'exams:technical:edit',
@@ -324,23 +342,12 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'sites:create',
     'sites:edit',
     'sites:delete',
-    'sites:hard-delete',
+    'users:view',
     'admin:users',
     'admin:agent-channels',
-    'drivers:create',
-    'drivers:edit',
-    'drivers:delete',
-    'drivers:hard-delete',
-    'drivers:restore',
-    'drivers:view-deleted',
-    'drivers:bulk-import',
-    'ai-reports:view',
-    'ai-reports:generate',
-    'ai-reports:approve',
-    'ai-reports:deliver',
   ],
 
-  // STAFF : accueil (patients, RDV, facturation, événements) — pas d'écriture d'examens ni de gestion comptes
+  // STAFF : accueil (patients, RDV, facturation, événements) — ouvre un examen sans le remplir, lit la liste des comptes sans la gérer
   // (analytics volontairement exclu — réservé à DOCTEUR / SUPERUSER)
   STAFF: [
     'patients:view',
@@ -353,6 +360,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'antecedents:view',
     'antecedents:edit',
     'exams:view',
+    'exams:create',
+    'exams:edit-site',
     'exams:technical:view',
     'exams:clinical:view',
     'attachments:view',
@@ -371,9 +380,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'billing:view',
     'sites:view',
     'settings:view',
-    // IA : STAFF peut consulter/générer, mais pas approuver ni diffuser
-    // (AI_REPORT_ROLES backend : approve/deliver = ADMIN/SUPERUSER/DOCTEUR)
-    'ai-reports:view',
+    'users:view',
+    // L'assistant seulement : les rapports sont au médecin (P16).
     'ai-reports:generate',
   ],
 
@@ -390,6 +398,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'antecedents:edit',
     'exams:view',
     'exams:create',
+    'exams:edit-site',
     'exams:delete',
     'exams:technical:view',
     'exams:technical:edit',
@@ -431,10 +440,14 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'patients:view',
     'patients:create',
     'patients:edit',
+    'patients:delete',
+    'patients:restore',
+    'patients:view-deleted',
     'antecedents:view',
     'antecedents:edit',
     'exams:view',
     'exams:create',
+    'exams:edit-site',
     'exams:delete',
     'exams:technical:view',
     'exams:technical:edit',
@@ -446,20 +459,17 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'attachments:delete',
     'patient-records:view',
     'quality:view',
-    'drivers:create',
-    'drivers:edit',
-    'drivers:delete',
-    'drivers:restore',
-    'drivers:view-deleted',
-    'drivers:bulk-import',
     'drivers:view',
   ],
 
-  // TECHNICIEN : données techniques uniquement
+  // TECHNICIEN : patients et données techniques (P26 : il ouvre lui-même un examen)
   TECHNICIEN: [
     'patients:view',
+    'patients:create',
+    'patients:edit',
     'antecedents:view',
     'exams:view',
+    'exams:create',
     'exams:technical:view',
     'exams:technical:edit',
     'exams:clinical:view',

@@ -83,12 +83,9 @@ export const useAppliquerNettoyage = ({
         type: 'success',
         title: 'Nettoyage effectué',
         message:
-          run.operation === 'coquilles_enfant'
-            ? `${run.supprimes} examen(s) enfant vide(s) archivé(s) puis ` +
-              'supprimé(s). L’opération reste restaurable.'
-            : `${run.fusions} champ(s) fusionné(s), ${run.supprimes} examen(s) ` +
-              `archivé(s), ${run.arbitrages_crees} valeur(s) à arbitrer. ` +
-              'L’opération reste restaurable.',
+          `${run.fusions} champ(s) recopié(s), ${run.supprimes} examen(s) ` +
+          `archivé(s), ${run.arbitrages_crees} valeur(s) à arbitrer. ` +
+          'Le passage reste restaurable.',
       });
       onSuccess?.();
     },
@@ -104,7 +101,10 @@ export const useAppliquerNettoyage = ({
 };
 
 export const getHistoriqueNettoyage = (): Promise<NettoyageRun[]> =>
-  api.get<NettoyageRun[]>('/analytics/qualite/nettoyage/historique/');
+  api.get<NettoyageRun[]>('/analytics/qualite/nettoyage/historique/', {
+    silentErrors: true,
+    silentForbidden: true,
+  });
 
 export const getHistoriqueNettoyageQueryOptions = () =>
   queryOptions({

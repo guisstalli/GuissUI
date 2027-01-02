@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bell,
   Bot,
+  CalendarCheck,
   CalendarDays,
   CalendarRange,
   ClipboardCheck,
@@ -20,12 +21,9 @@ import {
   Receipt,
   Scale,
   ScrollText,
-  Settings,
   ShieldAlert,
   ShieldCheck,
   Sliders,
-  Trash2,
-  Truck,
   Users,
 } from 'lucide-react';
 
@@ -69,7 +67,7 @@ export type GroupeMenu = { nom: string | null; entrees: EntreeMenu[] };
 
 /**
  * Toutes les entrées, une seule fois. Une entrée n'existe ici que si sa page
- * existe : « Ma journée » et « Revue des droits » s'ajouteront avec la leur.
+ * existe : « Revue des droits » s'ajoutera avec la sienne.
  */
 const ENTREES = {
   vueDEnsemble: {
@@ -83,6 +81,12 @@ const ENTREES = {
     titre: 'Tableau de bord',
     url: paths.dashboard.getHref(),
     icone: LayoutDashboard,
+  },
+  maJournee: {
+    titre: 'Ma journée',
+    url: paths.maJournee.getHref(),
+    icone: CalendarCheck,
+    capacite: CAPABILITY.EXAMS_READ,
   },
   aRelire: {
     // Liste nominative : le serveur exige analytics.read ET patients.read.
@@ -174,8 +178,7 @@ const ENTREES = {
     titre: 'Utilisateurs',
     url: paths.admin.users.getHref(),
     icone: ShieldCheck,
-    capacite: CAPABILITY.USERS_MANAGE,
-    groupe: 'Comptes et droits',
+    permission: 'users:view',
   },
   droits: {
     titre: 'Droits',
@@ -234,48 +237,8 @@ const ENTREES = {
 
   // --- Provisoires : pages que la maquette range ailleurs. Chaque entrée part
   // quand cet « ailleurs » est livré, sinon la page n'aurait plus de chemin. ---
-  // Vers les onglets Conducteurs et Corbeille de Patients et d'Examens.
-  conducteurs: {
-    titre: 'Conducteurs',
-    url: paths.drivers.list.getHref(),
-    icone: Truck,
-    permission: 'drivers:view',
-  },
-  examensConducteurs: {
-    titre: 'Examens des conducteurs',
-    url: paths.drivers.exams.getHref(),
-    icone: ClipboardList,
-    permission: 'drivers:view',
-  },
-  corbeillePatients: {
-    titre: 'Corbeille des patients',
-    url: paths.patients.trash.getHref(),
-    icone: Trash2,
-    capacite: CAPABILITY.PATIENTS_DELETE,
-    groupe: 'Patients',
-  },
-  corbeilleConducteurs: {
-    titre: 'Corbeille des conducteurs',
-    url: paths.drivers.trash.getHref(),
-    icone: Trash2,
-    capacite: CAPABILITY.PATIENTS_DELETE,
-    groupe: 'Patients',
-  },
-  // Vers un bouton de l'écran Rendez-vous.
-  reglagesAgenda: {
-    titre: "Réglages de l'agenda",
-    url: paths.rdv.staff.config.getHref(),
-    icone: Settings,
-    permission: 'appointments:view',
-  },
-  // Vers l'onglet Conducteurs d'Analytiques.
-  analytiquesConducteurs: {
-    titre: 'Analytiques conducteurs',
-    url: paths.drivers.analytics.getHref(),
-    icone: BarChart3,
-    permission: 'analytics:view',
-  },
-  // Vers le tableau de bord du médecin.
+  // Tuile du tableau de bord pour le médecin et le super-utilisateur ; l'entrée
+  // reste pour un autre rôle à qui un groupe accorde ce droit.
   arbitrages: {
     titre: 'Valeurs à arbitrer',
     url: paths.administration.arbitrations.getHref(),
@@ -302,55 +265,27 @@ type MenuDuRole = {
 const MENUS: Record<Role, MenuDuRole> = {
   DOCTEUR: {
     groupes: [
-      [
-        null,
-        [
-          'tableauDeBord',
-          'patients',
-          'examens',
-          'conducteurs',
-          'examensConducteurs',
-          'corbeillePatients',
-          'corbeilleConducteurs',
-        ],
-      ],
+      [null, ['tableauDeBord', 'patients', 'examens']],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       [
         'Analyse',
-        [
-          'analytiques',
-          'analytiquesConducteurs',
-          'qualite',
-          'arbitrages',
-          'signalements',
-          'assistant',
-          'rapports',
-        ],
+        ['analytiques', 'qualite', 'signalements', 'assistant', 'rapports'],
       ],
       ['Réglages', ['sites', 'prestations', 'reglesSaisie', 'parametres']],
     ],
+    horsMenu: ['arbitrages'],
   },
   DATA_ENTRY: {
     groupes: [
       [
         null,
         [
-          'tableauDeBord',
+          'maJournee',
           'patients',
           'examens',
-          'conducteurs',
-          'examensConducteurs',
-          'corbeillePatients',
-          'corbeilleConducteurs',
           'qualite',
           'signalements',
           'notifications',
@@ -364,11 +299,9 @@ const MENUS: Record<Role, MenuDuRole> = {
       [
         null,
         [
-          'tableauDeBord',
+          'maJournee',
           'patients',
           'examens',
-          'conducteurs',
-          'examensConducteurs',
           'rendezVous',
           'signalements',
           'notifications',
@@ -378,27 +311,10 @@ const MENUS: Record<Role, MenuDuRole> = {
   },
   STAFF: {
     groupes: [
-      [
-        null,
-        [
-          'tableauDeBord',
-          'patients',
-          'examens',
-          'conducteurs',
-          'examensConducteurs',
-          'corbeillePatients',
-          'corbeilleConducteurs',
-        ],
-      ],
+      [null, ['tableauDeBord', 'patients', 'examens']],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       ['Analyse', ['signalements', 'assistant']],
       ['Réglages', ['sites', 'prestations', 'parametres', 'utilisateurs']],
@@ -420,45 +336,29 @@ const MENUS: Record<Role, MenuDuRole> = {
           'signalements',
         ],
       ],
-      ['Activité', ['rendezVous', 'reglagesAgenda', 'notifications']],
+      ['Activité', ['rendezVous', 'notifications']],
       ['Assistant IA', ['canaux', 'propositions']],
-      // Sites et Règles de saisie : provisoires ici, Paramètres ne les a pas.
-      ['Réglages', ['sites', 'reglesSaisie', 'parametres']],
+      // Sites : provisoire ici, en attendant de savoir qui les modifie.
+      ['Réglages', ['sites', 'parametres']],
     ],
+    // Rubrique de Paramètres.
+    horsMenu: ['reglesSaisie'],
   },
   SUPERUSER: {
     groupes: [
       [
         null,
-        [
-          'vueDEnsemble',
-          'tableauDeBord',
-          'aRelire',
-          'patients',
-          'examens',
-          'conducteurs',
-          'examensConducteurs',
-          'corbeillePatients',
-          'corbeilleConducteurs',
-        ],
+        ['vueDEnsemble', 'tableauDeBord', 'aRelire', 'patients', 'examens'],
       ],
       [
         'Activité',
-        [
-          'evenements',
-          'rendezVous',
-          'reglagesAgenda',
-          'facturation',
-          'notifications',
-        ],
+        ['evenements', 'rendezVous', 'facturation', 'notifications'],
       ],
       [
         'Analyse',
         [
           'analytiques',
-          'analytiquesConducteurs',
           'qualite',
-          'arbitrages',
           'signalements',
           'assistant',
           'rapports',
@@ -476,9 +376,10 @@ const MENUS: Record<Role, MenuDuRole> = {
           'journalModifications',
         ],
       ],
-      // Règles de saisie : provisoire ici, Paramètres ne l'a pas encore.
-      ['Réglages', ['sites', 'prestations', 'reglesSaisie', 'parametres']],
+      ['Réglages', ['sites', 'prestations', 'parametres']],
     ],
+    // Règles de saisie : rubrique de Paramètres.
+    horsMenu: ['arbitrages', 'reglesSaisie'],
   },
 };
 

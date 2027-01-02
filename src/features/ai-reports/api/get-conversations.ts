@@ -14,7 +14,7 @@ export type ConversationListParams = {
 export const getConversations = (
   params: ConversationListParams = {},
 ): Promise<DjangoPaginatedResponse<ConversationListItem>> =>
-  api.get('/ai-reports/conversations/', { params });
+  api.get('/ai-reports/conversations/', { params, silentErrors: true });
 
 export const getConversationsQueryOptions = (
   params: ConversationListParams = {},

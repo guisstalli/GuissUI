@@ -2,18 +2,15 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-import type { AdminDashboard, DashboardWindow } from '../types/schemas';
+import type { AdminDashboard } from '../types/schemas';
 
-export const getAdminDashboard = (
-  days: DashboardWindow,
-): Promise<AdminDashboard> =>
-  api.get('/analytics/admin-dashboard/', { params: { days } });
-
-export const getAdminDashboardQueryOptions = (days: DashboardWindow) =>
-  queryOptions({
-    queryKey: ['admin-dashboard', days],
-    queryFn: () => getAdminDashboard(days),
+/** Chiffres des 7 derniers jours. */
+export const getAdminDashboardQueryOptions = () =>
+  queryOptions<AdminDashboard>({
+    queryKey: ['admin-dashboard'],
+    queryFn: () =>
+      api.get('/analytics/admin-dashboard/', { params: { days: 7 } }),
   });
 
-export const useAdminDashboard = (days: DashboardWindow) =>
-  useQuery(getAdminDashboardQueryOptions(days));
+export const useAdminDashboard = () =>
+  useQuery(getAdminDashboardQueryOptions());

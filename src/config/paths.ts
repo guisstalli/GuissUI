@@ -1,3 +1,16 @@
+/** Ajoute les paramètres renseignés à l'adresse. */
+function avecParametres(
+  adresse: string,
+  parametres: Record<string, string | number | undefined>,
+): string {
+  const recherche = new URLSearchParams();
+  for (const [cle, valeur] of Object.entries(parametres)) {
+    if (valeur !== undefined) recherche.set(cle, String(valeur));
+  }
+  const suite = recherche.toString();
+  return suite ? `${adresse}?${suite}` : adresse;
+}
+
 export const paths = {
   // Authentication
   auth: {
@@ -23,25 +36,22 @@ export const paths = {
     getHref: () => '/tableau-de-bord',
   },
 
+  // Accueil du technicien et de l'agent de saisie
+  maJournee: {
+    getHref: () => '/ma-journee',
+  },
+
   // Patients
   patients: {
+    /** Adultes, enfants et conducteurs dans une seule liste. */
     list: {
-      getHref: () => '/patients',
+      getHref: (type?: 'adulte' | 'enfant' | 'conducteur') =>
+        type ? `/patients?type=${type}` : '/patients',
     },
+    /** La même fiche pour tous, conducteurs compris. */
     detail: {
-      getHref: (id: number | string) => `/patients/${id}`,
-    },
-    create: {
-      getHref: () => '/patients/new',
-    },
-    edit: {
-      getHref: (id: number | string) => `/patients/${id}/edit`,
-    },
-    adults: {
-      getHref: () => '/patients?type=adult',
-    },
-    children: {
-      getHref: () => '/patients?type=child',
+      getHref: (id: number | string, onglet?: 'exams' | 'identite') =>
+        onglet ? `/patients/${id}?tab=${onglet}` : `/patients/${id}`,
     },
     trash: {
       getHref: () => '/patients/corbeille',
@@ -55,38 +65,31 @@ export const paths = {
     },
   },
 
-  // Drivers (Conducteurs)
+  // Conducteurs : ils vivent dans Patients, leurs chiffres dans Analytiques.
   drivers: {
     list: {
-      getHref: () => '/conducteurs',
-    },
-    detail: {
-      getHref: (id: number | string) => `/conducteurs/${id}`,
-    },
-    trash: {
-      getHref: () => '/conducteurs/corbeille',
-    },
-    exams: {
-      getHref: () => '/conducteurs/examens',
-    },
-    analytics: {
-      getHref: () => '/conducteurs/analytics',
+      getHref: () => '/patients?type=conducteur',
     },
   },
 
   // Exams
   exams: {
-    // Unified list
+    // Adultes, enfants et conducteurs dans une seule liste
     list: {
-      getHref: () => '/exams',
+      getHref: (type?: 'adulte' | 'enfant' | 'conducteur') =>
+        type ? `/exams?type=${type}` : '/exams',
     },
     // Adult Exams
     adult: {
-      list: {
-        getHref: () => '/exams/adult',
-      },
       detail: {
         getHref: (id: number | string) => `/exams/adult/${id}`,
+      },
+      conclusion: {
+        getHref: (id: number | string) =>
+          `/exams/adult/${id}?section=conclusion`,
+      },
+      partager: {
+        getHref: (id: number | string) => `/exams/adult/${id}/partager`,
       },
       create: {
         getHref: (patientId?: number | string) =>
@@ -97,11 +100,15 @@ export const paths = {
     },
     // Child Exams
     child: {
-      list: {
-        getHref: () => '/exams/child',
-      },
       detail: {
         getHref: (id: number | string) => `/exams/child/${id}`,
+      },
+      conclusion: {
+        getHref: (id: number | string) =>
+          `/exams/child/${id}?section=conclusion`,
+      },
+      partager: {
+        getHref: (id: number | string) => `/exams/child/${id}/partager`,
       },
       create: {
         getHref: (patientId?: number | string) =>
@@ -109,10 +116,6 @@ export const paths = {
             ? `/exams/child/new?patient=${patientId}`
             : '/exams/child/new',
       },
-    },
-    // Incomplete Exams
-    incomplete: {
-      getHref: () => '/exams/incomplete',
     },
     // Exams by patient
     byPatient: {
@@ -157,10 +160,9 @@ export const paths = {
   // Billing (Facturation)
   billing: {
     list: {
-      getHref: () => '/facturation',
-    },
-    detail: {
-      getHref: (id: number | string) => `/facturation/${id}`,
+      /** `rdv` ouvre la facture de ce rendez-vous. */
+      getHref: ({ rdv }: { rdv?: number } = {}) =>
+        avecParametres('/facturation', { rdv }),
     },
   },
 
@@ -190,6 +192,13 @@ export const paths = {
     users: {
       getHref: () => '/admin/utilisateurs',
     },
+    /** Procédure de départ, avec le compte déjà choisi si on le donne. */
+    depart: {
+      getHref: (compte?: number | string) =>
+        compte
+          ? `/admin/utilisateurs/depart?compte=${compte}`
+          : '/admin/utilisateurs/depart',
+    },
   },
 
   // Administration (capacités serveur : tableau de bord, sécurité, permissions)
@@ -215,7 +224,11 @@ export const paths = {
       getHref: () => '/administration/journal-lectures',
     },
     permissions: {
-      getHref: () => '/administration/permissions',
+      /** Avec un compte : l'onglet Personnes, ouvert sur lui. */
+      getHref: (compte?: number | string) =>
+        compte
+          ? `/administration/permissions?onglet=personnes&compte=${compte}`
+          : '/administration/permissions',
     },
     aiInsights: {
       getHref: () => '/administration/propositions-ia',
@@ -252,6 +265,8 @@ export const paths = {
   aRelire: {
     getHref: (motif?: string) =>
       motif ? `/a-relire?motif=${encodeURIComponent(motif)}` : '/a-relire',
+    /** Troisième carte de l'écran : tous les motifs. */
+    examens: { getHref: () => '/a-relire#examens' },
   },
   signalements: {
     getHref: () => '/signalements',
@@ -299,7 +314,14 @@ export const paths = {
         `/public/rendez-vous/replanifier/confirmer/${token}`,
     },
     staff: {
-      agenda: { getHref: () => '/gestion/rendez-vous' },
+      agenda: {
+        getHref: ({
+          jour,
+          vue,
+          etat,
+        }: { jour?: string; vue?: 'semaine'; etat?: string } = {}) =>
+          avecParametres('/gestion/rendez-vous', { vue, jour, etat }),
+      },
       config: { getHref: () => '/gestion/rendez-vous/config' },
     },
   },
@@ -319,7 +341,8 @@ export const paths = {
 
   // Paramètres applicatifs
   parametres: {
-    getHref: () => '/parametres',
+    getHref: ({ tab }: { tab?: string } = {}) =>
+      avecParametres('/parametres', { tab }),
   },
 
   // Configuration prestations
@@ -347,6 +370,7 @@ export const paths = {
 // Active paths for the internal application (pages that exist in the App Router)
 export const activePaths = [
   '/',
+  '/ma-journee',
   '/patients',
   '/exams',
   '/conducteurs',

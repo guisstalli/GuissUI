@@ -1,26 +1,9 @@
 'use client';
 
-import { MoreHorizontal, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Can } from '@/components/ui/can/can';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown';
+import { ConfirmationDialog } from '@/components/ui/dialog/confirmation-dialog/confirmation-dialog';
+import { useNotifications } from '@/components/ui/notifications';
 import {
   TableBody,
   TableCell,
@@ -28,252 +11,113 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { useDebounce } from '@/hooks/use-debounce';
+} from '@/components/ui/table/table';
 
 import { useDeleteSite } from '../api/delete-site';
-import { useSites } from '../api/get-sites';
-import { useHardDeleteSite } from '../api/hard-delete-site';
 import { useReactivateSite } from '../api/reactivate-site';
-import { Site } from '../types';
+import type { Site } from '../types';
 
-import { SiteFormModal } from './site-form-modal';
+interface SitesTableProps {
+  sites: readonly Site[];
+  onModifier: (site: Site) => void;
+}
 
-export const SitesTable = ({ search }: { search: string }) => {
-  // La requête API attend 300ms sans frappe (l'input parent reste synchrone)
-  const debouncedSearch = useDebounce(search);
-  const { data, isLoading, refetch } = useSites({
-    params: { search: debouncedSearch || undefined },
+export function SitesTable({ sites, onModifier }: SitesTableProps) {
+  return (
+    <Table>
+      <caption className="sr-only">Sites</caption>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="pl-4">Nom</TableHead>
+          <TableHead>Code</TableHead>
+          <TableHead>État</TableHead>
+          <TableHead className="pr-4 text-right">Action</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {sites.map((site) => (
+          <TableRow key={site.id} className="h-12">
+            <TableCell className="pl-4 font-semibold">{site.libelle}</TableCell>
+            <TableCell className="text-muted-foreground">{site.code}</TableCell>
+            <TableCell>
+              <Badge variant={site.is_active ? 'succes' : 'neutre'}>
+                {site.is_active ? 'Actif' : 'Inactif'}
+              </Badge>
+            </TableCell>
+            <TableCell className="pr-4">
+              <Gestes site={site} onModifier={() => onModifier(site)} />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function Gestes({
+  site: { id, libelle, is_active },
+  onModifier,
+}: {
+  site: Site;
+  onModifier: () => void;
+}) {
+  const { addNotification } = useNotifications();
+  const dire = (title: string) => ({
+    onSuccess: () => addNotification({ type: 'success', title }),
   });
-
-  const [siteToEdit, setSiteToEdit] = useState<Site | null>(null);
-  const [siteToDeactivate, setSiteToDeactivate] = useState<Site | null>(null);
-  const [siteToPurge, setSiteToPurge] = useState<Site | null>(null);
-  // Le backend refuse (409) la suppression d'un site référencé et explique
-  // pourquoi. On affiche son message plutôt qu'un « échec » opaque.
-  const [purgeError, setPurgeError] = useState<string | null>(null);
-
-  const deactivateMutation = useDeleteSite();
-  const reactivateMutation = useReactivateSite();
-  const purgeMutation = useHardDeleteSite();
-
-  const closePurgeDialog = () => {
-    setSiteToPurge(null);
-    setPurgeError(null);
-  };
-
-  const handleDeactivate = () => {
-    if (!siteToDeactivate?.id) return;
-    deactivateMutation.mutate(
-      { siteId: siteToDeactivate.id },
-      {
-        onSuccess: () => {
-          setSiteToDeactivate(null);
-          refetch();
-        },
-      },
-    );
-  };
-
-  const handleReactivate = (site: Site) => {
-    if (!site.id) return;
-    reactivateMutation.mutate(
-      { siteId: site.id },
-      { onSuccess: () => refetch() },
-    );
-  };
-
-  const handlePurge = () => {
-    if (!siteToPurge?.id) return;
-    setPurgeError(null);
-    purgeMutation.mutate(
-      { siteId: siteToPurge.id },
-      {
-        onSuccess: () => {
-          closePurgeDialog();
-          refetch();
-        },
-        onError: (error) =>
-          setPurgeError(
-            error instanceof Error ? error.message : 'La suppression a échoué.',
-          ),
-      },
-    );
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex h-48 items-center justify-center">
-        <p className="text-muted-foreground">Chargement des sites...</p>
-      </div>
-    );
-  }
-
-  const sites = data?.results ?? [];
+  const desactiver = useDeleteSite({
+    mutationConfig: dire(
+      `${libelle} désactivé : il sort des listes, ses examens restent`,
+    ),
+  });
+  const reactiver = useReactivateSite({
+    mutationConfig: dire(`${libelle} réactivé`),
+  });
+  const siteId = id as number;
 
   return (
-    <>
-      <div className="rounded-lg border border-border bg-card">
-        <Table className="bg-card">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Libellé</TableHead>
-              <TableHead>Code</TableHead>
-              <TableHead>Adresse</TableHead>
-              <TableHead>Statut</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sites.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={5}
-                  className="h-24 text-center text-muted-foreground"
-                >
-                  Aucun site trouvé.
-                </TableCell>
-              </TableRow>
-            ) : (
-              sites.map((site) => (
-                <TableRow key={site.id}>
-                  <TableCell className="font-medium">{site.libelle}</TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {site.code}
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {site.adresse || '-'}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={site.is_active ? 'secondary' : 'outline'}>
-                      {site.is_active ? 'Actif' : 'Inactif'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="size-4" />
-                          <span className="sr-only">Actions</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setSiteToEdit(site)}>
-                          <Pencil className="mr-2 size-4" />
-                          Modifier
-                        </DropdownMenuItem>
-                        {site.is_active ? (
-                          <DropdownMenuItem
-                            onClick={() => setSiteToDeactivate(site)}
-                          >
-                            <Power className="mr-2 size-4" />
-                            Désactiver
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem
-                            onClick={() => handleReactivate(site)}
-                            disabled={reactivateMutation.isPending}
-                          >
-                            <RotateCcw className="mr-2 size-4" />
-                            Réactiver
-                          </DropdownMenuItem>
-                        )}
-                        <Can permission="sites:hard-delete">
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setPurgeError(null);
-                              setSiteToPurge(site);
-                            }}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <Trash2 className="mr-2 size-4" />
-                            Supprimer définitivement
-                          </DropdownMenuItem>
-                        </Can>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      <SiteFormModal
-        open={!!siteToEdit}
-        onOpenChange={(open) => !open && setSiteToEdit(null)}
-        site={siteToEdit}
-      />
-
-      <Dialog
-        open={!!siteToDeactivate}
-        onOpenChange={(open) => !open && setSiteToDeactivate(null)}
+    <span className="flex flex-wrap items-center justify-end gap-2">
+      <Button
+        variant="outline"
+        aria-label={`Modifier le site ${libelle}`}
+        onClick={onModifier}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Désactiver le site</DialogTitle>
-            <DialogDescription>
-              <strong>{siteToDeactivate?.libelle}</strong> disparaîtra des
-              listes de sélection, mais l&apos;historique des examens qui y sont
-              rattachés est conservé. Vous pourrez le réactiver à tout moment
-              depuis cette même liste.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSiteToDeactivate(null)}>
-              Annuler
+        Modifier
+      </Button>
+      {is_active ? (
+        <ConfirmationDialog
+          isDone={desactiver.isPending}
+          title="Désactiver ce site ?"
+          body={`« ${libelle} » sort des listes de choix. Ses examens restent, et il peut être réactivé ici.`}
+          cancelButtonText="Non"
+          triggerButton={
+            <Button
+              variant="outline"
+              aria-label={`Désactiver le site ${libelle}`}
+              disabled={desactiver.isPending}
+            >
+              Désactiver
             </Button>
+          }
+          confirmButton={
             <Button
               variant="destructive"
-              onClick={handleDeactivate}
-              disabled={deactivateMutation.isPending}
+              onClick={() => desactiver.mutate({ siteId })}
             >
-              {deactivateMutation.isPending ? 'Désactivation...' : 'Désactiver'}
+              Désactiver
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={!!siteToPurge}
-        onOpenChange={(open) => !open && closePurgeDialog()}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Supprimer définitivement le site</DialogTitle>
-            <DialogDescription>
-              <strong>{siteToPurge?.libelle}</strong> sera effacé de la base et
-              son code <strong>{siteToPurge?.code}</strong> redeviendra
-              disponible. Cette action est irréversible. Elle est refusée si un
-              examen, un événement ou une facture y fait référence.
-            </DialogDescription>
-          </DialogHeader>
-          {purgeError && (
-            <p
-              role="alert"
-              className="bg-destructive/10 rounded-md px-3 py-2 text-sm text-destructive"
-            >
-              {purgeError}
-            </p>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={closePurgeDialog}>
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handlePurge}
-              disabled={purgeMutation.isPending}
-            >
-              {purgeMutation.isPending
-                ? 'Suppression...'
-                : 'Supprimer définitivement'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+          }
+        />
+      ) : (
+        <Button
+          variant="outline"
+          aria-label={`Réactiver le site ${libelle}`}
+          disabled={reactiver.isPending}
+          onClick={() => reactiver.mutate({ siteId })}
+        >
+          Réactiver
+        </Button>
+      )}
+    </span>
   );
-};
+}

@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
 import { api } from '@/lib/api-client';
@@ -47,14 +47,10 @@ export const findCandidats = async (
  * Clé hors de `['patients']` : chaque recherche est inscrite au journal d'audit,
  * l'invalidation qui suit une création ne doit pas la relancer.
  */
-export const candidatsQueryOptions = (recherche: RechercheCandidats | null) =>
+export const candidatsQueryOptions = (recherche: RechercheCandidats) =>
   queryOptions({
     queryKey: ['patient-candidats', recherche],
-    queryFn: () => findCandidats(recherche as RechercheCandidats),
-    enabled: recherche !== null,
+    queryFn: () => findCandidats(recherche),
     staleTime: 60_000,
     retry: false,
   });
-
-export const useCandidats = (recherche: RechercheCandidats | null) =>
-  useQuery(candidatsQueryOptions(recherche));

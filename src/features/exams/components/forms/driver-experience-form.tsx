@@ -1,12 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Save } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import dayjs from 'dayjs';
+import { Loader2 } from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Button } from '@/components/ui/button';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
+import { Button } from '@/components/ui/button/button';
 import {
   FormControl,
   FormField,
@@ -20,6 +22,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/form';
+import { LibelleSection } from '@/components/ui/libelle-section/libelle-section';
+import {
+  PiedEcran,
+  type RetourSaisie,
+  SAISIE_A_CORRIGER,
+} from '@/components/ui/pied-ecran/pied-ecran';
 import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 
 import {
@@ -52,9 +60,9 @@ const ETAT_CONDUCTEUR_OPTIONS = [
 const driverExperienceFormSchema = z.object({
   date_visite: z.string().nullable().optional(),
   etat_conducteur: z.string().nullable().optional(),
-  deces_cause: z.string().nullable().optional(),
-  inactif_cause: z.string().nullable().optional(),
-  km_parcourus: z.string().nullable().optional(),
+  deces_cause: z.string().max(255).nullable().optional(),
+  inactif_cause: z.string().max(255).nullable().optional(),
+  km_parcourus: z.string().max(50).nullable().optional(),
 });
 
 type DriverExperienceFormValues = z.infer<typeof driverExperienceFormSchema>;
@@ -73,39 +81,94 @@ function toFormValues(data: DriverExperience): DriverExperienceFormValues {
   };
 }
 
+const LIBELLES: Record<keyof DriverExperienceFormValues, string> = {
+  km_parcourus: 'Km parcourus',
+  date_visite: 'Date de visite',
+  etat_conducteur: 'État du conducteur',
+  deces_cause: 'Cause du décès',
+  inactif_cause: "Cause d'inactivité",
+};
+
+/** La valeur d'un collègue, telle que l'écran l'aurait montrée. */
+function direValeur(champ: string, valeur: unknown): string {
+  if (!valeur) return 'vidé ailleurs';
+  const texte =
+    champ === 'date_visite'
+      ? dayjs(String(valeur)).format('DD/MM/YYYY')
+      : (ETAT_CONDUCTEUR_OPTIONS.find(({ value }) => value === valeur)?.label ??
+        String(valeur));
+  return `« ${texte} » enregistré ailleurs`;
+}
+
 // =============================================================================
 // COMPONENT
 // =============================================================================
 
 interface DriverExperienceFormProps {
   examId: number;
+  /** Jour de l'examen : proposé comme date de visite sur une fiche vierge. */
+  dateExamen?: string;
+  /** Rappel du permis, lu dans la fiche du conducteur. */
+  permis?: ReactNode;
+  /** Formulaire des accidents de la fiche, ouvert à la demande. */
+  saisieAccidents?: (options: {
+    onDone: (enregistre: boolean) => void;
+  }) => ReactNode;
+  lectureSeule?: boolean;
+  suite: { libelle: string; onContinuer: (retour?: RetourSaisie) => void };
 }
 
-export function DriverExperienceForm({ examId }: DriverExperienceFormProps) {
-  const { data: existing } = useDriverExperience({ examId });
-  const { mutate: upsert, isPending } = useUpsertDriverExperience();
+const CAUSES: Record<
+  string,
+  { champ: 'deces_cause' | 'inactif_cause'; libelle: string }
+> = {
+  DCD: { champ: 'deces_cause', libelle: 'Cause du décès' },
+  INACTIF: { champ: 'inactif_cause', libelle: "Cause d'inactivité" },
+};
 
+export function DriverExperienceForm({
+  examId,
+  dateExamen,
+  permis,
+  saisieAccidents,
+  lectureSeule = false,
+  suite,
+}: DriverExperienceFormProps) {
+  const {
+    data: existing,
+    isLoading,
+    isError,
+    refetch,
+  } = useDriverExperience({ examId });
+  const { mutateAsync: upsert, isPending } = useUpsertDriverExperience();
+  const [retour, setRetour] = useState<RetourSaisie | null>(null);
+  const [accidentsOuverts, setAccidentsOuverts] = useState(false);
+  /** Champs changés ici ET par quelqu'un d'autre depuis l'ouverture. */
+  const [conflits, setConflits] = useState<string[]>([]);
+
+  // Proposée, pas encore enregistrée : elle ne compte pas comme une saisie.
+  const vierge = toFormValues({
+    date_visite:
+      dateExamen && !lectureSeule
+        ? dayjs(dateExamen).format('YYYY-MM-DD')
+        : null,
+  } as DriverExperience);
   const form = useForm<DriverExperienceFormValues>({
     resolver: zodResolver(driverExperienceFormSchema),
-    defaultValues: {
-      date_visite: null,
-      etat_conducteur: null,
-      deces_cause: null,
-      inactif_cause: null,
-      km_parcourus: null,
-    },
+    defaultValues: vierge,
   });
 
   const { setValue } = form;
   const etatConducteur = form.watch('etat_conducteur');
+  const cause = CAUSES[etatConducteur ?? ''];
 
   // Rechargée après CHAQUE enregistrement de l'examen : `reset` effaçait la
   // saisie en cours. Seuls les champs non modifiés suivent le serveur.
-  const baseRef = useRef<Valeurs>(toFormValues({} as DriverExperience));
+  const baseRef = useRef<Valeurs>(vierge);
   useEffect(() => {
     if (!existing) return;
     const serveur = toFormValues(existing);
-    const { aMettreAJour } = fusionnerBloc(
+    const { aMettreAJour, enConflit } = fusionnerBloc(
       baseRef.current,
       form.getValues(),
       serveur,
@@ -117,6 +180,14 @@ export function DriverExperienceForm({ examId }: DriverExperienceFormProps) {
       ),
     );
     baseRef.current = serveur;
+    if (enConflit.length > 0) {
+      setConflits(
+        enConflit.map(
+          (champ) =>
+            `${LIBELLES[champ as keyof typeof LIBELLES]} : ${direValeur(champ, (serveur as Valeurs)[champ])}`,
+        ),
+      );
+    }
   }, [existing, form, setValue]);
 
   useEffect(
@@ -129,36 +200,123 @@ export function DriverExperienceForm({ examId }: DriverExperienceFormProps) {
     [form],
   );
 
-  const handleSubmit = form.handleSubmit((values) => {
-    upsert(
-      { examId, data: values },
-      {
-        onSuccess: () => {
-          baseRef.current = { ...values };
-        },
-      },
+  const enregistrer = form.handleSubmit(
+    async (values) => {
+      if (accidentsOuverts) {
+        setRetour({
+          ton: 'erreur',
+          texte: 'Enregistrez ou annulez d’abord les accidents.',
+        });
+        return;
+      }
+      try {
+        // L'API n'a pas de version pour cette fiche : on la relit avant
+        // d'écrire, et seuls les champs changés ici partent.
+        const avant = baseRef.current;
+        const relue = await refetch();
+        if (relue.isError) throw relue.error;
+        const fiche = relue.data ?? null;
+        const serveur = fiche && toFormValues(fiche);
+        if (
+          serveur &&
+          fusionnerBloc(avant, values, serveur).enConflit.length > 0
+        ) {
+          setRetour({
+            ton: 'erreur',
+            texte:
+              "Modifiée ailleurs entre-temps : rien n'a été enregistré. Vérifiez, puis enregistrez de nouveau.",
+          });
+          return;
+        }
+        const changes = new Set(
+          serveur
+            ? champsModifies(avant, values).filter((champ) =>
+                champsModifies(serveur, values).includes(champ),
+              )
+            : Object.keys(values),
+        );
+        // L'API refuse un état `null` : sans réponse, on ne l'envoie pas.
+        if (!values.etat_conducteur) changes.delete('etat_conducteur');
+        if (changes.size > 0) {
+          const data = Object.fromEntries(
+            Object.entries(values).filter(([champ]) => changes.has(champ)),
+          );
+          await upsert({ examId, data });
+          baseRef.current = { ...baseRef.current, ...data };
+        }
+      } catch {
+        setRetour({ ton: 'erreur', texte: "Rien n'a été enregistré." });
+        return;
+      }
+      setConflits([]);
+      const bilan: RetourSaisie = { ton: 'succes', texte: 'Enregistré' };
+      setRetour(bilan);
+      suite.onContinuer(bilan);
+    },
+    () => setRetour(SAISIE_A_CORRIGER),
+  );
+
+  if (isLoading) {
+    return (
+      <div role="status" className="flex h-40 items-center justify-center">
+        <Loader2
+          className="size-6 text-muted-foreground motion-safe:animate-spin"
+          aria-hidden="true"
+        />
+        <span className="sr-only">Chargement de la fiche de conduite…</span>
+      </div>
     );
-  });
+  }
+
+  // Un formulaire vierge, ici, effacerait la fiche existante à l'enregistrement.
+  if (isError) {
+    return (
+      <Bandeau
+        ton="anormal"
+        className="m-4 sm:m-6"
+        action={
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            Réessayer
+          </Button>
+        }
+      >
+        La fiche de conduite n&apos;a pas pu être chargée.
+      </Bandeau>
+    );
+  }
 
   return (
     <FormProvider {...form}>
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Visit info header */}
-        {existing && (
-          <div className="bg-muted/40 rounded-md px-4 py-2 text-sm text-muted-foreground">
-            Visite n°{existing.visit_number}
-          </div>
+      <div className="space-y-4 p-4 sm:p-6">
+        {permis}
+
+        {conflits.length > 0 && (
+          <Bandeau>
+            {conflits.join(' · ')}. Votre saisie remplacera cette valeur.
+          </Bandeau>
         )}
 
-        {/* Status & Date */}
-        <section className="space-y-4">
-          <div className="border-b border-border pb-2">
-            <h3 className="text-sm font-semibold text-foreground">
-              Statut du conducteur
-            </h3>
-          </div>
+        <fieldset disabled={lectureSeule} className="min-w-0 space-y-3">
+          <LibelleSection>Habitudes de conduite</LibelleSection>
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+            <FormField
+              control={form.control}
+              name="km_parcourus"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Km parcourus</FormLabel>
+                  <FormControl>
+                    <Input
+                      value={field.value ?? ''}
+                      maxLength={50}
+                      onChange={(e) => field.onChange(e.target.value || null)}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField
               control={form.control}
               name="date_visite"
@@ -192,14 +350,13 @@ export function DriverExperienceForm({ examId }: DriverExperienceFormProps) {
                       // `handleSubmit` soumet TOUTES les valeurs : sans ce
                       // nettoyage, une cause de décès saisie puis abandonnée
                       // partait en base pour un conducteur vivant.
-                      // (Les accidents ne sont plus saisis ici : voir la fiche conducteur.)
                       if (etat !== 'DCD') setValue('deces_cause', null);
                       if (etat !== 'INACTIF') setValue('inactif_cause', null);
                     }}
                   >
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Sélectionner..." />
+                        <SelectValue placeholder="Choisir…" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -214,93 +371,50 @@ export function DriverExperienceForm({ examId }: DriverExperienceFormProps) {
                 </FormItem>
               )}
             />
-          </div>
 
-          {etatConducteur === 'DCD' && (
-            <FormField
-              control={form.control}
-              name="deces_cause"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cause du décès</FormLabel>
-                  <FormControl>
-                    <Input
-                      value={field.value ?? ''}
-                      onChange={(e) => field.onChange(e.target.value || null)}
-                      placeholder="Préciser la cause..."
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-
-          {etatConducteur === 'INACTIF' && (
-            <FormField
-              control={form.control}
-              name="inactif_cause"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cause d&apos;inactivité</FormLabel>
-                  <FormControl>
-                    <Input
-                      value={field.value ?? ''}
-                      onChange={(e) => field.onChange(e.target.value || null)}
-                      placeholder="Préciser la cause..."
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-        </section>
-
-        {/* Driving info */}
-        <section className="space-y-4">
-          <div className="border-b border-border pb-2">
-            <h3 className="text-sm font-semibold text-foreground">
-              Informations de conduite
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="km_parcourus"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Km parcourus</FormLabel>
-                  <FormControl>
-                    <Input
-                      value={field.value ?? ''}
-                      onChange={(e) => field.onChange(e.target.value || null)}
-                      placeholder="ex: 50 000"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-        </section>
-
-        {/* Accidents : portés par la fiche du conducteur, ici on confirme */}
-        <AccidentsRecall examId={examId} />
-
-        {/* Save */}
-        <div className="flex justify-end border-t border-border pt-4">
-          <Button type="submit" disabled={isPending}>
-            {isPending ? (
-              <Loader2 className="mr-1.5 size-4 animate-spin" />
-            ) : (
-              <Save className="mr-1.5 size-4" aria-hidden="true" />
+            {cause && (
+              <FormField
+                key={cause.champ}
+                control={form.control}
+                name={cause.champ}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{cause.libelle}</FormLabel>
+                    <FormControl>
+                      <Input
+                        value={field.value ?? ''}
+                        maxLength={255}
+                        onChange={(e) => field.onChange(e.target.value || null)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             )}
-            Sauvegarder
-          </Button>
-        </div>
-      </form>
+          </div>
+        </fieldset>
+
+        <AccidentsRecall
+          examId={examId}
+          lectureSeule={lectureSeule}
+          saisie={saisieAccidents}
+          ouverte={accidentsOuverts}
+          onOuvrir={(ouverte) => {
+            setRetour(null);
+            setAccidentsOuverts(ouverte);
+          }}
+        />
+      </div>
+
+      {!lectureSeule && (
+        <PiedEcran
+          libelle={suite.libelle}
+          onContinuer={enregistrer}
+          enCours={isPending}
+          retour={retour}
+        />
+      )}
     </FormProvider>
   );
 }

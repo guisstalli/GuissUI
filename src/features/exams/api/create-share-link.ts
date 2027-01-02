@@ -48,6 +48,9 @@ export const shareCreateInputSchema = z.object({
 
 export type ShareCreateInput = z.infer<typeof shareCreateInputSchema>;
 
+/** `en_file` : l'envoi est parti, rien ne dit encore qu'il est reçu. */
+export type EtatEnvoi = 'en_file' | 'ignore' | 'echec';
+
 export interface ShareLink {
   token: string;
   url: string;
@@ -57,6 +60,11 @@ export interface ShareLink {
   access_count: number;
   max_access: number | null;
   created_at: string;
+  notification?: {
+    whatsapp?: EtatEnvoi;
+    email?: EtatEnvoi;
+    detail?: string;
+  } | null;
 }
 
 /**

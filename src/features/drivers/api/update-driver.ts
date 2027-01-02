@@ -1,28 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-
 import { api } from '@/lib/api-client';
 
-import type { Driver, DriverUpdate } from '../types/schemas';
+import type { PermisPourApi } from '../types/permis';
+import type { Driver } from '../types/schemas';
 
-const updateDriver = ({
+/** Tous les champs sont facultatifs : seuls ceux qui ont changé partent. */
+export const updateDriver = ({
   id,
   data,
 }: {
   id: number;
-  data: DriverUpdate;
+  data: Partial<PermisPourApi>;
 }): Promise<Driver> => api.put(`/conducteurs/${id}/edit/`, data);
-
-export const useUpdateDriver = ({
-  mutationConfig,
-}: {
-  mutationConfig?: { onSuccess?: (driver: Driver) => void };
-} = {}) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: updateDriver,
-    onSuccess: (driver) => {
-      queryClient.invalidateQueries({ queryKey: ['drivers'] });
-      mutationConfig?.onSuccess?.(driver);
-    },
-  });
-};

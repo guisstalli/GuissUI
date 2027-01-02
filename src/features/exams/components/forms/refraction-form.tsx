@@ -1,636 +1,409 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useFormContext } from 'react-hook-form';
+import { ChevronRight } from 'lucide-react';
+import { type ReactNode, useId, useState } from 'react';
+import { useFormContext, useWatch } from 'react-hook-form';
 
 import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  Input,
-  Label,
-  TriState,
-} from '@/components/ui/form';
-import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { usePersistentLocalTabState } from '@/hooks/use-persistent-tab-state';
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { FormField } from '@/components/ui/form';
+import { QuestionOuiNon } from '@/components/ui/segments/question-oui-non';
+import { cn } from '@/lib/utils';
 
 import { useBornesSaisie } from '../../api/regles-saisie';
+import {
+  avisAnisometropie,
+  avisMyopie,
+  noteDioptries,
+} from '../../utils/avis-refraction';
+
+import { AcuiteChamp, YEUX } from './acuite-champ';
+import { ecrireAcuite } from './echelle-monoyer';
+import { MesureChamp } from './mesure-champ';
 
 interface RefractionFormProps {
   namePrefix?: string;
-  /**
-   * Scope localStorage namespacé à l'examen (ex. l'examId). Passé par la page
-   * parente pour éviter de coupler ce composant partagé à la structure d'URL.
-   */
-  scope?: string;
+  /** Bloc de l'acuité, où s'enregistre aussi l'acuité avec la nouvelle correction. */
+  prefixeAcuite?: string;
+  /** Chez l'enfant, une myopie peut venir de l'accommodation : l'avis le dit. */
+  enfant?: boolean;
+}
+
+type Valeurs = Record<string, unknown>;
+
+const DEUX_YEUX = YEUX.filter(({ cle }) => cle !== 'odg') as ReadonlyArray<{
+  cle: 'od' | 'og';
+  libelle: string;
+}>;
+
+const PRESCRIPTION = [
+  ...(['od', 'og'] as const).flatMap((oeil) =>
+    ['sphere', 'cylinder', 'axis', 'visual_acuity'].map(
+      (mesure) => `${oeil}_${mesure}_avec_correction`,
+    ),
+  ),
+  'odg_visual_acuity_avec_correction',
+  'addition_od',
+  'addition_og',
+];
+const ACUITES_PRESCRITES = YEUX.map(({ cle }) => `avac_${cle}_prescrite`);
+
+const RETINOSCOPIE = [
+  { cle: 'retino', libelle: 'Sans cycloplégie' },
+  { cle: 'cyclo', libelle: 'Avec cycloplégie' },
+] as const;
+
+const renseigne = (valeurs: Valeurs, champs: readonly string[]): boolean =>
+  champs.some((champ) => typeof valeurs[champ] === 'number');
+
+function Groupe({ titre, children }: { titre: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div
+      role="group"
+      aria-labelledby={id}
+      className="space-y-4 border-t border-border pt-4"
+    >
+      <h3 id={id} className="text-base font-semibold text-foreground">
+        {titre}
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+const RANG_MESUREE =
+  'grid gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-[112px_repeat(3,minmax(0,1fr))_minmax(0,1.2fr)]';
+const RANG_PRESCRITE =
+  'grid gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-[112px_repeat(3,minmax(0,1fr))]';
+
+function EnTetes({ acuite }: { acuite?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        acuite ? RANG_MESUREE : RANG_PRESCRITE,
+        'text-sm font-medium max-lg:hidden',
+      )}
+    >
+      <span />
+      <span>Sphère (D)</span>
+      <span>Cylindre (D)</span>
+      <span>Axe (°)</span>
+      {acuite && <span>Acuité avec cette réfraction</span>}
+    </div>
+  );
+}
+
+/** Sphère, cylindre et axe d'un œil, mesurés ou prescrits. */
+function Mesures({
+  prefix,
+  oeil,
+  libelle,
+  suffixe = '',
+  valeurs,
+  avisSphere,
+  avisCylindre,
+}: {
+  prefix: string;
+  oeil: 'od' | 'og';
+  libelle: string;
+  suffixe?: '' | '_avec_correction';
+  valeurs: Valeurs;
+  avisSphere?: string | null;
+  avisCylindre?: string | null;
+}) {
+  const nom = (mesure: string) =>
+    `${libelle}, ${mesure}${suffixe && ' prescrit'}${suffixe && mesure === 'sphère' ? 'e' : ''}`;
+  const sphere = `${oeil}_sphere${suffixe}`;
+  const cylindre = `${oeil}_cylinder${suffixe}`;
+  return (
+    <>
+      <span className="text-sm font-semibold sm:col-span-3 lg:col-span-1 lg:pt-2">
+        {libelle}
+      </span>
+      <MesureChamp
+        enTete
+        signe
+        name={prefix + sphere}
+        nom={nom('sphère')}
+        libelle="Sphère (D)"
+        avis={avisSphere}
+        note={noteDioptries(valeurs[sphere], 'sphere')}
+      />
+      <MesureChamp
+        enTete
+        signe
+        name={prefix + cylindre}
+        nom={nom('cylindre')}
+        libelle="Cylindre (D)"
+        avis={avisCylindre}
+        note={noteDioptries(valeurs[cylindre], 'cylindre')}
+      />
+      <MesureChamp
+        enTete
+        name={`${prefix}${oeil}_axis${suffixe}`}
+        nom={nom('axe')}
+        libelle="Axe (°)"
+      />
+    </>
+  );
 }
 
 /**
- * Refraction Form Component
- * Shared between Child and Adult exams
- *
- * FIELDS (per eye OD / OG):
- * - Sphere (-30 to +30)
- * - Cylinder (-10 to +10)
- * - Axis (0–180)
- * - Visual Acuity
- * - Avec Correction: same fields (conditional on correction toggle)
- *
- * RETINOSCOPY:
- * - Standard: Sphere / Cylinder / Axis
- * - Cycloplegic: Sphere / Cylinder / Axis
- *
- * GLOBAL:
- * - Pupillary Distance (DP)
- *
- * DESIGN: Grouped by eye, correction toggle, Tabs for Retinoscopy
+ * Réfraction, commune à l'adulte et à l'enfant : mesurée œil par œil, puis la
+ * correction prescrite si la réponse est « Oui ». L'acuité avec la nouvelle
+ * correction se lit une fois et s'enregistre aux deux endroits de l'API.
  */
 export function RefractionForm({
   namePrefix = '',
-  scope,
+  prefixeAcuite = 'visualAcuity',
+  enfant = false,
 }: RefractionFormProps) {
   const form = useFormContext();
-  const bornes = useBornesSaisie();
+  // Tient à jour les bornes lues par les règles de saisie.
+  useBornesSaisie();
   const prefix = namePrefix ? `${namePrefix}.` : '';
-  const correction = form.watch(`${prefix}correction`);
+  const prefixAcuite = `${prefixeAcuite}.`;
+  const valeurs = (useWatch({
+    control: form.control,
+    ...(namePrefix && { name: namePrefix }),
+  }) ?? {}) as Valeurs;
+  const acuite = (useWatch({ control: form.control, name: prefixeAcuite }) ??
+    {}) as Valeurs;
 
-  // Persiste l'onglet rétinoscopie (localStorage uniquement, scopé à l'examen).
-  const [retinoTab, setRetinoTab] = usePersistentLocalTabState({
-    storageKey: `guiss.tab.refraction.${scope ?? 'x'}.retino`,
-    defaultValue: 'standard',
-    allowed: ['standard', 'cycloplegic'],
-  });
+  // Un dossier ancien peut porter une prescription sans la réponse : on la montre.
+  const prescrite =
+    valeurs.correction === true ||
+    renseigne(valeurs, PRESCRIPTION) ||
+    renseigne(acuite, ACUITES_PRESCRITES);
 
-  useEffect(() => {
-    if (!correction) {
-      const fieldsToReset = [
-        'od_sphere_avec_correction',
-        'od_cylinder_avec_correction',
-        'od_axis_avec_correction',
-        'od_visual_acuity_avec_correction',
-        'og_sphere_avec_correction',
-        'og_cylinder_avec_correction',
-        'og_axis_avec_correction',
-        'og_visual_acuity_avec_correction',
-        'odg_visual_acuity_avec_correction',
-      ];
-      fieldsToReset.forEach((field) =>
-        form.setValue(`${prefix}${field}`, null),
-      );
+  const [retinoOuverte, setRetinoOuverte] = useState(() =>
+    Object.keys(valeurs).some(
+      (champ) =>
+        /^(retino|cyclo)_/.test(champ) && typeof valeurs[champ] === 'number',
+    ),
+  );
+
+  const repondre = (oui: boolean | null) => {
+    // Sans prescription, l'acuité n'a pas de réponse à porter : on ne fait que
+    // retirer celle qu'un « Oui » y avait mise.
+    if (oui === true || acuite.correction === true) {
+      form.setValue(`${prefixAcuite}correction`, oui);
     }
-  }, [correction, prefix, form]);
+    if (oui === true) return;
+    PRESCRIPTION.forEach((champ) => form.setValue(prefix + champ, null));
+    ACUITES_PRESCRITES.forEach((champ) =>
+      form.setValue(prefixAcuite + champ, null),
+    );
+  };
 
-  const EyeRefractionFields = ({
-    eye,
-    label,
-    withCorrection = false,
-  }: {
-    eye: 'od' | 'og';
-    label: string;
-    withCorrection?: boolean;
-  }) => (
-    <div className="space-y-3 rounded-md border border-border p-4">
-      <Label className="text-sm font-medium">{label}</Label>
+  /** Copie dans la réfraction ce qui vient d'être lu dans l'acuité. */
+  const copierAcuite = (oeil: string, valeur: number | null) => {
+    const copie = `${prefix}${oeil}_visual_acuity_avec_correction`;
+    form.setValue(copie, valeur);
+    form.clearErrors(copie);
+    // L'API vide cette acuité tant qu'aucune correction n'est dite prescrite.
+    if (valeurs.correction === true || valeur !== null) {
+      form.setValue(`${prefixAcuite}correction`, true);
+    }
+  };
 
-      {/* Base Refraction (Sans Correction) */}
-      <div>
-        <p className="mb-3 text-xs font-semibold text-muted-foreground">
-          Sans Correction
-        </p>
-        <div className="grid grid-cols-4 gap-3">
-          <FormField
-            control={form.control}
-            name={`${prefix}${eye}_sphere`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Sphère (D)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.25"
-                    min={bornes.sphere_prescrite.min}
-                    max={bornes.sphere_prescrite.max}
-                    placeholder={`${bornes.sphere_prescrite.min} à +${bornes.sphere_prescrite.max}`}
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}${eye}_cylinder`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Cylindre (D)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.25"
-                    min="-10"
-                    max="10"
-                    placeholder="-10 à +10"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}${eye}_axis`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Axe (°)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="180"
-                    placeholder="0-180"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}${eye}_visual_acuity`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">AV</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="10"
-                    placeholder="0-10"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-      </div>
-
-      {/* Avec Correction Fields (conditional) */}
-      {withCorrection && (
-        <div className="border-t border-border pt-3">
-          <p className="mb-3 text-xs font-semibold text-muted-foreground">
-            Avec Correction
-          </p>
-          <div className="grid grid-cols-4 gap-3">
-            <FormField
-              control={form.control}
-              name={`${prefix}${eye}_sphere_avec_correction`}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs">Sphère (D)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.25"
-                      min={bornes.sphere_prescrite.min}
-                      max={bornes.sphere_prescrite.max}
-                      placeholder={`${bornes.sphere_prescrite.min} à +${bornes.sphere_prescrite.max}`}
-                      {...field}
-                      value={field.value ?? ''}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value ? Number(e.target.value) : null,
-                        )
-                      }
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name={`${prefix}${eye}_cylinder_avec_correction`}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs">Cylindre (D)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.25"
-                      min="-10"
-                      max="10"
-                      placeholder="-10 à +10"
-                      {...field}
-                      value={field.value ?? ''}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value ? Number(e.target.value) : null,
-                        )
-                      }
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name={`${prefix}${eye}_axis_avec_correction`}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs">Axe (°)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      min="0"
-                      max="180"
-                      placeholder="0-180"
-                      {...field}
-                      value={field.value ?? ''}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value ? Number(e.target.value) : null,
-                        )
-                      }
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name={`${prefix}${eye}_visual_acuity_avec_correction`}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs">AV</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max="10"
-                      placeholder="0-10"
-                      {...field}
-                      value={field.value ?? ''}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value ? Number(e.target.value) : null,
-                        )
-                      }
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  const RetinoscopyFields = ({
-    type,
-    label,
-  }: {
-    type: 'retino' | 'cyclo';
-    label: string;
-  }) => (
-    <div className="space-y-4">
-      <Label className="text-sm font-medium text-muted-foreground">
-        {label}
-      </Label>
-
-      <div className="space-y-2">
-        <div className="grid grid-cols-3 gap-3">
-          <FormField
-            control={form.control}
-            name={`${prefix}${type}_focale_h`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Focale H</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.25"
-                    min={bornes.retinoscopie_focale.min}
-                    max={bornes.retinoscopie_focale.max}
-                    placeholder="Focale H"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}${type}_focale_v`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Focale V</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    step="0.25"
-                    min={bornes.retinoscopie_focale.min}
-                    max={bornes.retinoscopie_focale.max}
-                    placeholder="Focale V"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}${type}_axe`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Axe H (°)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="180"
-                    placeholder="Axe H"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-      </div>
-    </div>
-  );
+  const avisCopie = (oeil: string): string | null => {
+    const copie = valeurs[`${oeil}_visual_acuity_avec_correction`];
+    const lue = acuite[`avac_${oeil}_prescrite`] ?? null;
+    return typeof copie === 'number' && copie !== lue
+      ? `Enregistrée avec la réfraction : ${ecrireAcuite(copie)}. Choisissez la ligne lue pour n'en garder qu'une.`
+      : null;
+  };
 
   return (
     <section className="space-y-4">
-      <div className="border-b border-border pb-2">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">
-              Réfraction
-            </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Sphère (-30 à +30 D), Cylindre (-10 à +10 D), Axe (0-180°)
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Label htmlFor="correction" className="text-xs font-medium">
-              Correction Prescrite
-            </Label>
-            <FormField
-              control={form.control}
-              name={`${prefix}correction`}
-              render={({ field }) => (
-                <FormControl>
-                  <Switch
-                    id="correction"
-                    checked={field.value ?? false}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              )}
-            />
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">Réfraction</h2>
+          <p className="text-sm text-muted-foreground">
+            Œil par œil, en dioptries
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span aria-hidden="true" className="text-sm font-semibold">
+            Nouvelle correction prescrite aujourd’hui&nbsp;?
+          </span>
+          <FormField
+            control={form.control}
+            name={`${prefix}correction`}
+            render={({ field }) => (
+              <QuestionOuiNon
+                libelle="Nouvelle correction prescrite aujourd’hui ?"
+                valeur={field.value}
+                onChange={(oui) => {
+                  field.onChange(oui);
+                  repondre(oui);
+                }}
+              />
+            )}
+          />
         </div>
       </div>
 
-      {/* Cycloplégie : oui / non / non renseigné, sans défaut */}
-      <FormField
-        control={form.control}
-        name={`${prefix}cycloplegie`}
-        render={({ field }) => (
-          <FormItem className="space-y-2 rounded-md border border-border p-3">
-            <span className="text-sm font-medium">
-              Réfraction faite sous cycloplégie
-            </span>
-            <TriState
-              aria-label="Réfraction faite sous cycloplégie"
-              value={field.value}
-              onChange={field.onChange}
+      <Groupe titre="Réfraction mesurée">
+        <EnTetes acuite />
+        {DEUX_YEUX.map(({ cle, libelle }) => (
+          <div key={cle} className={RANG_MESUREE}>
+            <Mesures
+              prefix={prefix}
+              oeil={cle}
+              libelle={libelle}
+              valeurs={valeurs}
+              avisSphere={avisMyopie(valeurs, acuite, cle, enfant)}
+              avisCylindre={cle === 'og' ? avisAnisometropie(valeurs) : null}
             />
-          </FormItem>
-        )}
-      />
-
-      {/* Main Refraction by Eye */}
-      <div className="space-y-4">
-        <EyeRefractionFields
-          eye="od"
-          label="OD (Oeil Droit)"
-          withCorrection={correction}
-        />
-        <EyeRefractionFields
-          eye="og"
-          label="OG (Oeil Gauche)"
-          withCorrection={correction}
-        />
-      </div>
-
-      {/* Binocular Visual Acuity (Avec Correction if applicable) */}
-      {correction && (
-        <div className="rounded-md border border-border p-4">
-          <Label className="text-sm font-medium text-muted-foreground">
-            Acuité Visuelle Binoculaire
-          </Label>
-          <div className="mt-3 grid grid-cols-2 gap-4">
-            <FormField
-              control={form.control}
-              name={`${prefix}odg_visual_acuity_avec_correction`}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs">
-                    OD + OG Avec Correction
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max="10"
-                      placeholder="0-10"
-                      {...field}
-                      value={field.value ?? ''}
-                      onChange={(e) =>
-                        field.onChange(
-                          e.target.value ? Number(e.target.value) : null,
-                        )
-                      }
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-
-          {/* Addition (vision de près) */}
-          <div className="mt-4">
-            <Label className="text-sm font-medium text-muted-foreground">
-              Addition (vision de près)
-            </Label>
-            <div className="mt-3 grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name={`${prefix}addition_od`}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Addition OD</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.25"
-                        min="0"
-                        max="5"
-                        placeholder="0-5 D"
-                        {...field}
-                        value={field.value ?? ''}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value ? Number(e.target.value) : null,
-                          )
-                        }
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name={`${prefix}addition_og`}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Addition OG</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.25"
-                        min="0"
-                        max="5"
-                        placeholder="0-5 D"
-                        {...field}
-                        value={field.value ?? ''}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value ? Number(e.target.value) : null,
-                          )
-                        }
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+            <div className="sm:col-span-3 lg:col-span-1">
+              <AcuiteChamp
+                name={`${prefix}${cle}_visual_acuity`}
+                oeil={libelle}
+                groupe="Acuité avec cette réfraction"
               />
             </div>
           </div>
+        ))}
+        <div className={RANG_MESUREE}>
+          <span className="text-sm font-semibold sm:col-span-3 lg:col-span-1 lg:pt-2">
+            Les deux yeux (ODG)
+          </span>
+          <MesureChamp
+            name={`${prefix}dp`}
+            nom="Distance pupillaire (mm)"
+            libelle="Distance pupillaire (mm)"
+            className="sm:col-span-3"
+          />
+          <div className="sm:col-span-3 lg:col-span-1">
+            <AcuiteChamp
+              name={`${prefix}odg_visual_acuity`}
+              oeil="Les deux yeux (ODG)"
+              groupe="Acuité avec cette réfraction"
+            />
+          </div>
         </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span aria-hidden="true" className="text-sm font-medium">
+            Réfraction faite sous cycloplégie
+          </span>
+          <FormField
+            control={form.control}
+            name={`${prefix}cycloplegie`}
+            render={({ field }) => (
+              <QuestionOuiNon
+                libelle="Réfraction faite sous cycloplégie"
+                nonRenseigne
+                valeur={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        </div>
+      </Groupe>
+
+      {prescrite && (
+        <>
+          <Groupe titre="Correction prescrite">
+            <EnTetes />
+            {DEUX_YEUX.map(({ cle, libelle }) => (
+              <div key={cle} className={RANG_PRESCRITE}>
+                <Mesures
+                  prefix={prefix}
+                  oeil={cle}
+                  libelle={libelle}
+                  suffixe="_avec_correction"
+                  valeurs={valeurs}
+                />
+              </div>
+            ))}
+            <div className={RANG_PRESCRITE}>
+              <span className="text-sm font-medium sm:col-span-3 lg:col-span-1 lg:pt-8">
+                Addition
+              </span>
+              <MesureChamp
+                name={`${prefix}addition_od`}
+                nom="Addition OD (D)"
+                libelle="OD (D)"
+              />
+              <MesureChamp
+                name={`${prefix}addition_og`}
+                nom="Addition OG (D)"
+                libelle="OG (D)"
+              />
+            </div>
+          </Groupe>
+
+          <Groupe titre="Acuité avec la nouvelle correction">
+            <div className="grid items-start gap-4 md:grid-cols-3">
+              {YEUX.map(({ cle, libelle }) => (
+                <AcuiteChamp
+                  key={cle}
+                  name={`${prefixAcuite}avac_${cle}_prescrite`}
+                  nameCopie={`${prefix}${cle}_visual_acuity_avec_correction`}
+                  oeil={libelle}
+                  groupe="Acuité avec la nouvelle correction"
+                  avis={avisCopie(cle)}
+                  onPoser={(valeur) => copierAcuite(cle, valeur)}
+                />
+              ))}
+            </div>
+          </Groupe>
+        </>
       )}
 
-      {/* Retinoscopy Tabs */}
-      <Tabs value={retinoTab} onValueChange={setRetinoTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="standard">Rétinoscopie Standard</TabsTrigger>
-          <TabsTrigger value="cycloplegic">
-            Rétinoscopie Cycloplégique
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="standard" className="mt-4">
-          <RetinoscopyFields type="retino" label="Standard" />
-        </TabsContent>
-        <TabsContent value="cycloplegic" className="mt-4">
-          <RetinoscopyFields type="cyclo" label="Cycloplégique" />
-        </TabsContent>
-      </Tabs>
-
-      {/* Pupillary Distance */}
-      <div className="max-w-xs">
-        <FormField
-          control={form.control}
-          name={`${prefix}dp`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-sm">
-                Distance Pupillaire (DP)
-              </FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  step="0.5"
-                  min="40"
-                  max="80"
-                  placeholder="40-80 mm"
-                  {...field}
-                  value={field.value ?? ''}
-                  onChange={(e) =>
-                    field.onChange(
-                      e.target.value ? Number(e.target.value) : null,
-                    )
-                  }
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </div>
+      <Collapsible
+        open={retinoOuverte}
+        onOpenChange={setRetinoOuverte}
+        className="space-y-3 border-t border-border pt-4"
+      >
+        <CollapsibleTrigger className="cible inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium transition-colors hover:bg-surface-muted aria-expanded:border-info aria-expanded:bg-info-subtle">
+          <ChevronRight
+            aria-hidden="true"
+            className={cn(
+              'size-4 text-muted-foreground transition-transform motion-reduce:transition-none',
+              retinoOuverte && 'rotate-90',
+            )}
+          />
+          Rétinoscopie
+        </CollapsibleTrigger>
+        <CollapsibleContent
+          role="group"
+          aria-label="Rétinoscopie"
+          className="space-y-4 rounded-lg border border-border p-4"
+        >
+          {RETINOSCOPIE.map(({ cle, libelle }) => (
+            <div key={cle} className={RANG_PRESCRITE}>
+              <span className="text-sm font-medium sm:col-span-3 lg:col-span-1 lg:pt-8">
+                {libelle}
+              </span>
+              <MesureChamp
+                signe
+                name={`${prefix}${cle}_focale_h`}
+                nom={`${libelle}, focale H (D)`}
+                libelle="Focale H (D)"
+              />
+              <MesureChamp
+                signe
+                name={`${prefix}${cle}_focale_v`}
+                nom={`${libelle}, focale V (D)`}
+                libelle="Focale V (D)"
+              />
+              <MesureChamp
+                name={`${prefix}${cle}_axe`}
+                nom={`${libelle}, axe H (°)`}
+                libelle="Axe H (°)"
+              />
+            </div>
+          ))}
+        </CollapsibleContent>
+      </Collapsible>
     </section>
   );
 }

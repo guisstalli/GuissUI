@@ -1,54 +1,22 @@
 'use client';
 
-import {
-  Baby,
-  CalendarIcon,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Filter,
-  Loader2,
-  MoreHorizontal,
-  Truck,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  User,
-  Users,
-  X,
-} from 'lucide-react';
+import { Loader2, Plus, Search, Trash2, User } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
-import { Badge } from '@/components/ui/badge';
+import { NouveauPatientDialog } from '@/app/nouveau-patient-dialog';
+import { Badge } from '@/components/ui/badge/badge';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown';
-import {
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/form';
-import { KpiCard } from '@/components/ui/kpi-card/kpi-card';
+import { Can } from '@/components/ui/can/can';
+import { Chiffre } from '@/components/ui/chiffre/chiffre';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { Initiales } from '@/components/ui/initiales/initiales';
+import { Input } from '@/components/ui/input';
+import { PiedPages } from '@/components/ui/pied-pages/pied-pages';
 import {
   TableBody,
   TableCell,
@@ -56,689 +24,377 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { DriverRecordDialog } from '@/features/drivers/components/driver-record-dialog';
-import { useCreateAdultExam } from '@/features/exams/api/adult/mutations';
-import { useCreateChildExam } from '@/features/exams/api/child/mutations';
+} from '@/components/ui/table/table';
+import { paths } from '@/config/paths';
 import { useDeletePatient } from '@/features/patients/api/delete-patient';
 import { usePatients } from '@/features/patients/api/get-patients';
-import { NewPatientModal } from '@/features/patients/components/new-patient-modal';
 import { SEX_LABELS } from '@/features/patients/types/schemas';
-import type { Sex } from '@/features/patients/types/types';
-import { SiteSelector } from '@/features/sites/components/site-selector';
+import type { PatientsQueryParams } from '@/features/patients/types/types';
 import { useDebounce } from '@/hooks/use-debounce';
-import { useDialogCleanup } from '@/hooks/use-dialog-cleanup';
+import {
+  AGE_FORMULAIRE_ADULTE,
+  jourEnClair,
+  LIBELLE_TYPE,
+  masquerTelephone,
+  typePatient,
+  type TypePatient,
+} from '@/utils/fiche-patient';
+import { prendreFocus } from '@/utils/prendre-focus';
 
-const ITEMS_PER_PAGE = 10;
+const PAR_PAGE = 12;
+
+const TUILES: {
+  type: TypePatient;
+  titre: string;
+  sousTexte: string;
+  filtre: PatientsQueryParams;
+}[] = [
+  {
+    type: 'adulte',
+    titre: 'Adultes',
+    sousTexte: `${AGE_FORMULAIRE_ADULTE} ans et plus`,
+    filtre: { is_adult: true, is_driver: false },
+  },
+  {
+    type: 'enfant',
+    titre: 'Enfants',
+    sousTexte: `moins de ${AGE_FORMULAIRE_ADULTE} ans`,
+    filtre: { is_adult: false },
+  },
+  {
+    type: 'conducteur',
+    titre: 'Conducteurs',
+    sousTexte: 'avec un permis enregistré',
+    filtre: { is_driver: true },
+  },
+];
+
+/** `adult` et `child` : anciennes adresses, gardées dans des favoris. */
+const TYPE_DEPUIS_ADRESSE: Record<string, TypePatient> = {
+  adulte: 'adulte',
+  enfant: 'enfant',
+  conducteur: 'conducteur',
+  adult: 'adulte',
+  child: 'enfant',
+};
 
 export default function PatientsPage() {
+  return (
+    <PageGardee
+      titre="Patients"
+      permission="patients:view"
+      droit="patients.read"
+    >
+      <ListePatients />
+    </PageGardee>
+  );
+}
+
+function ListePatients() {
   const router = useRouter();
-  const [showNewPatientModal, setShowNewPatientModal] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<string>('all');
-  const [sexFilter, setSexFilter] = useState<string>('all');
-  const [createdAfter, setCreatedAfter] = useState<string>('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [showFilters, setShowFilters] = useState(false);
-
-  // État pour la confirmation de suppression
-  const [patientToDelete, setPatientToDelete] = useState<{
-    id: number;
-    name: string;
-  } | null>(null);
-
-  // État pour le patient en cours de création d'examen et les données associées
-  const [examCreationModal, setExamCreationModal] = useState<{
-    isOpen: boolean;
-    patientId: number | null;
-    isAdult: boolean | null;
-  }>({ isOpen: false, patientId: null, isAdult: null });
-
-  // Patient adulte que l'on rattache a un dossier conducteur.
-  const [patientVersConducteur, setPatientVersConducteur] = useState<{
+  const type =
+    TYPE_DEPUIS_ADRESSE[useSearchParams().get('type') ?? ''] ?? 'adulte';
+  const [nouveau, setNouveau] = useState(false);
+  const [saisie, setSaisie] = useState('');
+  const [page, setPage] = useState(1);
+  const [aSupprimer, setASupprimer] = useState<{
     id: number;
     nom: string;
   } | null>(null);
 
-  useDialogCleanup([
-    !!patientToDelete,
-    examCreationModal.isOpen,
-    !!patientVersConducteur,
-  ]);
-  const [selectedSite, setSelectedSite] = useState<number | null>(null);
+  const recherche = useDebounce(saisie.trim());
+  // Une recherche porte sur les trois types à la fois : le type se lit alors
+  // sur la ligne, et aucune tuile n'est choisie.
+  const partout = saisie.trim() !== '';
+  const tuile = TUILES.find((t) => t.type === type) ?? TUILES[0];
 
-  // Construire les paramètres de requête
-  const getIsAdultFilter = () => {
-    if (typeFilter === 'adult') return true;
-    if (typeFilter === 'child') return false;
-    return undefined;
-  };
-
-  const getSexFilter = (): Sex | undefined => {
-    if (sexFilter === 'all') return undefined;
-    return sexFilter as Sex;
-  };
-
-  // Ne déclenche la requête API qu'après 300ms sans frappe
-  const debouncedSearch = useDebounce(searchQuery);
-
-  const queryParams = {
-    search: debouncedSearch || undefined,
-    is_adult: getIsAdultFilter(),
-    is_driver: false as const,
-    sex: getSexFilter(),
-    created_after: createdAfter || undefined,
-    limit: ITEMS_PER_PAGE,
-    offset: (currentPage - 1) * ITEMS_PER_PAGE,
-  };
-
-  const { data, isLoading, error, refetch } = usePatients({
-    params: queryParams,
-  });
-
-  const { data: totalPatientsData, isPending: totalEnCours } = usePatients({
-    params: { is_driver: false, limit: 1, offset: 0 },
-  });
-  const { data: adultPatientsData, isPending: adultesEnCours } = usePatients({
-    params: { is_driver: false, is_adult: true, limit: 1, offset: 0 },
-  });
-  const { data: childPatientsData, isPending: enfantsEnCours } = usePatients({
-    params: { is_driver: false, is_adult: false, limit: 1, offset: 0 },
-  });
-
-  // Pas de « ?? 0 » : un échec de chargement n'est pas un effectif nul. La
-  // carte affiche alors « — » (indisponible).
-  const totalPatients = totalPatientsData?.count;
-  const adultPatients = adultPatientsData?.count;
-  const childPatients = childPatientsData?.count;
-  // Pendant le chargement : « … » (pas « indisponible », qui serait annoncé à tort).
-  const valeur = (effectif: number | undefined, enCours: boolean) =>
-    effectif ?? (enCours ? '…' : undefined);
-  const partDuTotal = (effectif: number | undefined) =>
-    effectif === undefined || !totalPatients
-      ? '—'
-      : `${Math.round((effectif / totalPatients) * 100)}% du total`;
-
-  const deletePatientMutation = useDeletePatient({
-    mutationConfig: {
-      onSuccess: () => {
-        setPatientToDelete(null);
-      },
+  const { data, isLoading, isError, isFetching, refetch } = usePatients({
+    params: {
+      ...(recherche ? { search: recherche } : tuile.filtre),
+      limit: PAR_PAGE,
+      offset: (page - 1) * PAR_PAGE,
     },
   });
-
-  // Mutations pour créer un examen
-  const createAdultExamMutation = useCreateAdultExam({
-    mutationConfig: {
-      onSuccess: (data) => {
-        const examId = data.id;
-        setExamCreationModal({ isOpen: false, patientId: null, isAdult: null });
-        requestAnimationFrame(() => router.push(`/exams/adult/${examId}`));
-      },
-    },
-  });
-
-  const createChildExamMutation = useCreateChildExam({
-    mutationConfig: {
-      onSuccess: (data) => {
-        const examId = data.id;
-        setExamCreationModal({ isOpen: false, patientId: null, isAdult: null });
-        requestAnimationFrame(() => router.push(`/exams/child/${examId}`));
-      },
-    },
+  const supprimer = useDeletePatient({
+    mutationConfig: { onSuccess: () => setASupprimer(null) },
   });
 
   const patients = data?.results ?? [];
-  const totalCount = data?.count ?? 0;
-  const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
+  const total = data?.count;
+  const pages = Math.ceil((total ?? 0) / PAR_PAGE);
+  // La dernière fiche d'une page vient de partir : on recule d'une page.
+  if (page > 1 && data && patients.length === 0) setPage(page - 1);
 
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    setCurrentPage(1); // Reset to first page on search
+  const choisirType = (suivant: TypePatient) => {
+    setSaisie('');
+    setPage(1);
+    setASupprimer(null);
+    router.replace(paths.patients.list.getHref(suivant), { scroll: false });
   };
-
-  const handleTypeFilterChange = (value: string) => {
-    setTypeFilter(value);
-    setCurrentPage(1); // Reset to first page on filter change
-  };
-
-  const handleSexFilterChange = (value: string) => {
-    setSexFilter(value);
-    setCurrentPage(1); // Reset to first page on filter change
-  };
-
-  const handleCreatedAfterChange = (value: string) => {
-    setCreatedAfter(value);
-    setCurrentPage(1); // Reset to first page on filter change
-  };
-
-  const handlePatientCreated = () => {
-    // L'invalidation du cache est gérée par useCreatePatient.onSuccess
-  };
-
-  const handlePreviousPage = () => {
-    setCurrentPage((prev) => Math.max(1, prev - 1));
-  };
-
-  const handleNextPage = () => {
-    setCurrentPage((prev) => Math.min(totalPages, prev + 1));
-  };
-
-  const handleViewPatient = (patientId: number) => {
-    router.push(`/patients/${patientId}`);
-  };
-
-  const handleEditPatient = (patientId: number) => {
-    router.push(`/patients/${patientId}?edit=true`);
-  };
-
-  const handleDeletePatient = () => {
-    if (patientToDelete) {
-      deletePatientMutation.mutate(patientToDelete.id);
-    }
-  };
-
-  // Handler pour lancer la création d'un examen (ouvre le modal)
-  const handleOpenCreateExamModal = (patientId: number, isAdult: boolean) => {
-    setExamCreationModal({ isOpen: true, patientId, isAdult });
-    setSelectedSite(null); // Reset
-  };
-
-  // Handler de confirmation
-  const handleConfirmCreateExam = () => {
-    if (!examCreationModal.patientId || !selectedSite) return;
-
-    if (examCreationModal.isAdult) {
-      createAdultExamMutation.mutate({
-        patient_id: examCreationModal.patientId,
-        site_id: selectedSite,
-      });
-    } else {
-      createChildExamMutation.mutate({
-        patient_id: examCreationModal.patientId,
-        site_id: selectedSite,
-      });
-    }
-  };
-
-  const handleClearFilters = () => {
-    setTypeFilter('all');
-    setSexFilter('all');
-    setCreatedAfter('');
-    setCurrentPage(1);
-  };
-
-  const hasActiveFilters =
-    typeFilter !== 'all' || sexFilter !== 'all' || createdAfter !== '';
 
   return (
     <Shell
       title="Patients"
       headerActions={
-        <Button size="sm" onClick={() => setShowNewPatientModal(true)}>
-          <Plus className="size-4 sm:mr-1.5" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Nouveau patient</span>
-        </Button>
+        <Can permission="patients:create">
+          <Button onClick={() => setNouveau(true)}>
+            <Plus aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Nouveau patient</span>
+          </Button>
+        </Can>
       }
     >
-      {/* KPI Cards */}
-      <div
-        role="group"
-        aria-label="Effectifs des patients"
-        className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3"
-      >
-        <KpiCard
-          title="Total patients"
-          value={valeur(totalPatients, totalEnCours)}
-          subtitle="hors conducteurs"
-          icon={Users}
-        />
-        <KpiCard
-          title="Adultes"
-          value={valeur(adultPatients, adultesEnCours)}
-          subtitle={partDuTotal(adultPatients)}
-          icon={User}
-          className="border-blue-200 dark:border-blue-900/40"
-        />
-        <KpiCard
-          title="Enfants"
-          value={valeur(childPatients, enfantsEnCours)}
-          subtitle={partDuTotal(childPatients)}
-          icon={Baby}
-          className="border-purple-200 dark:border-purple-900/40"
-        />
-      </div>
+      <div className="flex flex-col gap-4">
+        <div
+          role="group"
+          aria-label="Type de patient"
+          className="grid grid-cols-3 gap-2 sm:gap-5"
+        >
+          {TUILES.map((t) => (
+            <TuileType
+              key={t.type}
+              tuile={t}
+              actif={!partout && t.type === type}
+              onClick={() => choisirType(t.type)}
+            />
+          ))}
+        </div>
 
-      {/* Filters */}
-      <div className="mb-6 space-y-4">
-        {/* Search and Toggle Filters */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative max-w-sm flex-1">
+          <div className="relative w-full sm:w-[360px]">
             <Search
-              className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
               type="search"
-              placeholder="Rechercher par nom ou ID..."
-              className="pl-9"
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              aria-label="Rechercher des patients"
+              aria-label="Nom ou téléphone"
+              placeholder="Nom ou téléphone"
+              className="pl-8"
+              value={saisie}
+              onChange={(e) => {
+                setSaisie(e.target.value);
+                setPage(1);
+                setASupprimer(null);
+              }}
             />
           </div>
-
-          <Button
-            variant={showFilters ? 'secondary' : 'outline'}
-            size="sm"
-            onClick={() => setShowFilters(!showFilters)}
-            className="gap-2"
+          <span
+            role="status"
+            className="text-[13px] tabular-nums text-muted-foreground"
           >
-            <Filter className="size-4" />
-            Filtres
-            {hasActiveFilters && (
-              <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
-                !
-              </span>
-            )}
-          </Button>
-
-          {hasActiveFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleClearFilters}
-              className="gap-2 text-muted-foreground"
+            {total !== undefined &&
+              `${total} ${total > 1 ? 'patients' : 'patient'}`}
+          </span>
+          <Can permission="patients:delete">
+            <Link
+              href={paths.patients.trash.getHref()}
+              className="ml-auto inline-flex min-h-6 items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground hover:underline"
             >
-              <X className="size-4" />
-              Effacer
-            </Button>
-          )}
+              <Trash2 className="size-4" aria-hidden="true" />
+              Corbeille
+            </Link>
+          </Can>
         </div>
 
-        {/* Extended Filters */}
-        {showFilters && (
-          <div className="bg-muted/30 flex flex-wrap gap-4 rounded-lg border border-border p-4">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                Type :
-              </span>
-              <Select value={typeFilter} onValueChange={handleTypeFilterChange}>
-                <SelectTrigger className="w-32" aria-label="Filtrer par type">
-                  <SelectValue placeholder="Tous" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tous</SelectItem>
-                  <SelectItem value="adult">Adulte</SelectItem>
-                  <SelectItem value="child">Enfant</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                Sexe :
-              </span>
-              <Select value={sexFilter} onValueChange={handleSexFilterChange}>
-                <SelectTrigger className="w-32" aria-label="Filtrer par sexe">
-                  <SelectValue placeholder="Tous" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tous</SelectItem>
-                  <SelectItem value="H">{SEX_LABELS.H}</SelectItem>
-                  <SelectItem value="F">{SEX_LABELS.F}</SelectItem>
-                  <SelectItem value="A">{SEX_LABELS.A}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                Créé après :
-              </span>
-              <div className="relative">
-                <Input
-                  type="date"
-                  value={createdAfter}
-                  onChange={(e) => handleCreatedAfterChange(e.target.value)}
-                  className="w-40 pl-9"
-                  aria-label="Filtrer par date de création"
-                />
-                <CalendarIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Loading State */}
-      {isLoading && (
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="size-8 animate-spin text-muted-foreground" />
-        </div>
-      )}
-
-      {/* Error State */}
-      {error && (
-        <div className="flex h-64 flex-col items-center justify-center gap-4">
-          <p className="text-destructive">
-            Erreur lors du chargement des patients
-          </p>
-          <Button variant="outline" onClick={() => refetch()}>
-            Réessayer
-          </Button>
-        </div>
-      )}
-
-      {/* Patients Table */}
-      {!isLoading && !error && (
-        <>
-          <div className="overflow-x-auto rounded-lg border border-border bg-card">
-            <Table className="bg-card">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="hidden sm:table-cell">
-                    ID Patient
-                  </TableHead>
-                  <TableHead>Nom complet</TableHead>
-                  <TableHead className="hidden sm:table-cell">Âge</TableHead>
-                  <TableHead className="hidden md:table-cell">Sexe</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead className="hidden sm:table-cell">
-                    Date de création
-                  </TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {patients.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="h-24 text-center text-muted-foreground"
-                    >
-                      Aucun patient trouvé.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  patients.map((patient) => (
-                    <TableRow key={patient.id}>
-                      <TableCell className="hidden font-mono text-sm text-muted-foreground sm:table-cell">
-                        {patient.numero_identifiant}
-                      </TableCell>
-                      <TableCell>
-                        <Link
-                          href={`/patients/${patient.id}`}
-                          className="text-sm font-medium text-foreground hover:text-primary hover:underline"
-                        >
-                          {patient.full_name}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">
-                        {patient.age} ans
-                      </TableCell>
-                      <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                        {SEX_LABELS[patient.sex] || patient.sex}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="secondary"
-                          className={
-                            patient.is_adult
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
-                              : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400'
-                          }
-                        >
-                          {patient.is_adult ? 'Adulte' : 'Enfant'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">
-                        {new Date(patient.created).toLocaleDateString('fr-FR', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                        })}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="size-4" />
-                              <span className="sr-only">Actions</span>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onClick={() => handleViewPatient(patient.id)}
-                            >
-                              <Eye className="mr-2 size-4" />
-                              Voir
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleEditPatient(patient.id)}
-                            >
-                              <Pencil className="mr-2 size-4" />
-                              Modifier
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                handleOpenCreateExamModal(
-                                  patient.id,
-                                  patient.is_adult,
-                                )
-                              }
-                            >
-                              <Plus className="mr-2 size-4" />
-                              Créer un examen
-                            </DropdownMenuItem>
-                            {/* Un patient adulte deja enregistre peut devenir
-                                conducteur : seuls les champs du permis
-                                manquent. Propose uniquement quand il n'a pas
-                                deja de dossier — sans quoi l'API creerait un
-                                doublon. Masque pour les enfants, qui ne
-                                conduisent pas. */}
-                            {patient.is_adult && !patient.has_driver && (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  setPatientVersConducteur({
-                                    id: patient.id,
-                                    nom: patient.full_name,
-                                  })
-                                }
-                              >
-                                <Truck className="mr-2 size-4" />
-                                Convertir en conducteur
-                              </DropdownMenuItem>
-                            )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() =>
-                                setPatientToDelete({
-                                  id: patient.id,
-                                  name: patient.full_name,
-                                })
-                              }
-                              className="text-destructive focus:text-destructive"
-                            >
-                              <Trash2 className="mr-2 size-4" />
-                              Supprimer
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-y-3">
-            <p className="text-sm text-muted-foreground">
-              {totalCount > 0 ? (
-                <>
-                  Affichage de{' '}
-                  {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalCount)}{' '}
-                  à {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)} sur{' '}
-                  {totalCount} patients
-                </>
-              ) : (
-                'Aucun patient'
-              )}
+        {aSupprimer && (
+          <div
+            role="alertdialog"
+            aria-labelledby="titre-suppression"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-danger bg-card px-4 py-3 shadow-sm"
+          >
+            <p
+              id="titre-suppression"
+              className="min-w-0 flex-1 text-sm font-medium"
+            >
+              Mettre la fiche de {aSupprimer.nom} à la corbeille ?
             </p>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handlePreviousPage}
-                disabled={currentPage <= 1}
-              >
-                <ChevronLeft className="mr-1 size-4" aria-hidden="true" />
-                Précédent
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Page {currentPage} sur {totalPages || 1}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleNextPage}
-                disabled={currentPage >= totalPages}
-              >
-                Suivant
-                <ChevronRight className="ml-1 size-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* New Patient Modal */}
-      <NewPatientModal
-        open={showNewPatientModal}
-        onOpenChange={setShowNewPatientModal}
-        onPatientCreated={handlePatientCreated}
-        selecteurSite={(site, changer) => (
-          <SiteSelector value={site} onChange={changer} />
-        )}
-      />
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog
-        open={!!patientToDelete}
-        onOpenChange={(open) => !open && setPatientToDelete(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Supprimer le patient</DialogTitle>
-            <DialogDescription>
-              Êtes-vous sûr de vouloir supprimer le patient{' '}
-              <strong>{patientToDelete?.name}</strong> ? Cette action peut être
-              annulée.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPatientToDelete(null)}>
+            <Button
+              variant="outline"
+              ref={prendreFocus}
+              onClick={() => setASupprimer(null)}
+            >
               Annuler
             </Button>
             <Button
               variant="destructive"
-              onClick={handleDeletePatient}
-              disabled={deletePatientMutation.isPending}
+              isLoading={supprimer.isPending}
+              disabled={supprimer.isPending}
+              onClick={() => supprimer.mutate(aSupprimer.id)}
             >
-              {deletePatientMutation.isPending ? 'Suppression...' : 'Supprimer'}
+              Mettre à la corbeille
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Exam Creation Dialog */}
-      <Dialog
-        open={examCreationModal.isOpen}
-        onOpenChange={(open) =>
-          !open &&
-          setExamCreationModal({
-            isOpen: false,
-            patientId: null,
-            isAdult: null,
-          })
-        }
-      >
-        <DialogContent
-          className="sm:max-w-[425px]"
-          onPointerDownOutside={(e) => e.preventDefault()}
-          onInteractOutside={(e) => e.preventDefault()}
-        >
-          <DialogHeader>
-            <DialogTitle>Créer un nouvel examen</DialogTitle>
-            <DialogDescription>
-              Veuillez sélectionner le site de dépistage avant de poursuivre
-              vers l&apos;examen.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <span className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                Site de dépistage
-              </span>
-              <SiteSelector
-                value={selectedSite}
-                onChange={(id: number | null) => setSelectedSite(id)}
-              />
-            </div>
           </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() =>
-                setExamCreationModal({
-                  isOpen: false,
-                  patientId: null,
-                  isAdult: null,
-                })
-              }
-            >
-              Annuler
-            </Button>
-            <Button
-              onClick={handleConfirmCreateExam}
-              disabled={
-                !selectedSite ||
-                createAdultExamMutation.isPending ||
-                createChildExamMutation.isPending
-              }
-            >
-              {createAdultExamMutation.isPending ||
-              createChildExamMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                  Création...
-                </>
-              ) : (
-                'Créer'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
 
-      {/* Rattache un dossier conducteur a un patient DEJA cree : le dialogue
-        existait pour le check-in d'evenement, ou il resout le meme probleme
-        (le patient existe, seuls les champs du permis manquent). Le reutiliser
-        evite un second formulaire a maintenir — et evite surtout de repasser
-        par la creation classique, qui exige un patient imbrique et produirait
-        donc un DOUBLON. `driverData` est nul : rien n'a ete saisi en ligne. */}
-      {patientVersConducteur && (
-        <DriverRecordDialog
-          open
-          onOpenChange={(ouvert) => !ouvert && setPatientVersConducteur(null)}
-          patientId={patientVersConducteur.id}
-          patientNom={patientVersConducteur.nom}
-          driverData={null}
-          onCreated={() => setPatientVersConducteur(null)}
-        />
-      )}
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          {isLoading ? (
+            <div
+              role="status"
+              className="flex h-64 items-center justify-center"
+            >
+              <Loader2
+                className="size-8 animate-spin text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="sr-only">Chargement des patients</span>
+            </div>
+          ) : isError ? (
+            <Bandeau
+              ton="anormal"
+              className="m-4"
+              action={
+                <Button variant="outline" onClick={() => void refetch()}>
+                  Réessayer
+                </Button>
+              }
+            >
+              Les patients n&apos;ont pas pu être chargés.
+            </Bandeau>
+          ) : patients.length === 0 ? (
+            <EtatVide icone={User}>
+              {partout
+                ? `Aucun patient ne correspond à « ${saisie.trim()} ».`
+                : 'Aucune fiche dans cette liste.'}
+            </EtatVide>
+          ) : (
+            <Table>
+              <caption className="sr-only">
+                Patients — {partout ? 'résultats de la recherche' : tuile.titre}
+              </caption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4 sm:pl-5">Nom complet</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    Téléphone
+                  </TableHead>
+                  <TableHead className="hidden sm:table-cell">Âge</TableHead>
+                  <TableHead className="hidden md:table-cell">Sexe</TableHead>
+                  <TableHead className="hidden lg:table-cell">
+                    Date de création
+                  </TableHead>
+                  <TableHead className="pr-4 text-right sm:pr-5">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {patients.map((patient) => {
+                  const typeLigne = typePatient(patient);
+                  const fiche = paths.patients.detail.getHref(patient.id);
+                  return (
+                    <TableRow key={patient.id} className="h-[52px]">
+                      <TableCell className="pl-4 sm:pl-5">
+                        <Link
+                          href={fiche}
+                          className="inline-flex items-center gap-2.5 font-medium hover:underline"
+                        >
+                          <Initiales
+                            nom={patient.full_name}
+                            type={typeLigne}
+                            className="hidden sm:inline-flex"
+                          />
+                          {patient.full_name}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={typeLigne}>
+                          {LIBELLE_TYPE[typeLigne]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden whitespace-nowrap tabular-nums text-muted-foreground md:table-cell">
+                        {masquerTelephone(patient.phone_number)}
+                      </TableCell>
+                      <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
+                        {patient.date_naissance_approximative && 'environ '}
+                        {patient.age} ans
+                      </TableCell>
+                      <TableCell className="hidden text-muted-foreground md:table-cell">
+                        {SEX_LABELS[patient.sex]}
+                      </TableCell>
+                      <TableCell className="hidden tabular-nums text-muted-foreground lg:table-cell">
+                        {jourEnClair(patient.created)}
+                      </TableCell>
+                      <TableCell className="pr-4 text-right sm:pr-5">
+                        <span className="inline-flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            asChild
+                            className="hidden w-24 sm:inline-flex"
+                          >
+                            <Link
+                              href={fiche}
+                              aria-label={`Ouvrir la fiche de ${patient.full_name}`}
+                            >
+                              Ouvrir
+                            </Link>
+                          </Button>
+                          <Can permission="patients:delete">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Mettre la fiche de ${patient.full_name} à la corbeille`}
+                              onClick={() =>
+                                setASupprimer({
+                                  id: patient.id,
+                                  nom: patient.full_name,
+                                })
+                              }
+                            >
+                              <Trash2
+                                className="text-danger"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </Can>
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+          <PiedPages
+            page={page}
+            pages={pages}
+            enCours={isFetching}
+            onPrecedent={() => setPage((p) => p - 1)}
+            onSuivant={() => setPage((p) => p + 1)}
+          />
+        </div>
+      </div>
+
+      <NouveauPatientDialog open={nouveau} onOpenChange={setNouveau} />
     </Shell>
+  );
+}
+
+/**
+ * Le chiffre compte toute la base : l'API ne sait pas encore compter les
+ * patients « vus en 4 semaines ». Un échec affiche « — », jamais zéro.
+ */
+function TuileType({
+  tuile,
+  actif,
+  onClick,
+}: {
+  tuile: (typeof TUILES)[number];
+  actif: boolean;
+  onClick: () => void;
+}) {
+  const { data, isPending } = usePatients({
+    params: { ...tuile.filtre, limit: 1, offset: 0 },
+  });
+  return (
+    <Chiffre
+      valeur={data?.count ?? (isPending ? '…' : undefined)}
+      libelle={tuile.titre}
+      sousTexte={tuile.sousTexte}
+      actif={actif}
+      onClick={onClick}
+      className="px-3 sm:px-5"
+    />
   );
 }

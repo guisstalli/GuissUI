@@ -92,12 +92,14 @@ export function HistoriqueNettoyages({
         <TableHeader>
           <TableRow>
             <TableHead>Journée</TableHead>
-            <TableHead>Déclenché par</TableHead>
+            <TableHead>Passage</TableHead>
             <TableHead className="text-right">Fusions</TableHead>
             <TableHead className="text-right">Supprimés</TableHead>
             <TableHead className="text-right">À arbitrer</TableHead>
-            <TableHead>Statut</TableHead>
-            <TableHead />
+            <TableHead>État</TableHead>
+            <TableHead>
+              <span className="sr-only">Action</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

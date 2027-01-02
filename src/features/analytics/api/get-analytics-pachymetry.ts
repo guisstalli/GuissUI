@@ -21,7 +21,7 @@ export const getAnalyticsPachymetry = (
   const normalizedFilters = normalizeAnalyticsFilters(filters);
   const endpoint = buildPachymetryUrl(normalizedFilters);
 
-  return api.get<AnalyticsPachymetry>(endpoint);
+  return api.get<AnalyticsPachymetry>(endpoint, { silentErrors: true });
 };
 
 export const getAnalyticsPachymetryQueryOptions = (

@@ -10,24 +10,32 @@ phone_number: z.string().min(8, 'Numéro invalide').optional().or(z.literal(''))
 
 Ne jamais mettre `required` sur le label "Téléphone" dans les formulaires conducteur.
 
+Une exception : la création d'un compte du **personnel** (`CreateUserSchema`) exige le téléphone, comme la maquette v15.
+
 ## DriverExperience — gérer `null`
 
 Le backend retourne `200 + null` si aucune expérience n'existe encore.
 Initialiser le formulaire avec des valeurs vides quand `data === null`.
 
-## Patients — exclure les conducteurs
+## Patients — un conducteur est un patient
 
-Toujours passer `is_driver: false` dans les queryParams de `usePatients()` sur la page liste patients.
+Une seule liste. `is_driver` sert à la tuile choisie dans `src/app/patients/page.tsx` : Adultes `is_adult: true, is_driver: false`, Conducteurs `is_driver: true`. Enfants : `is_adult: false` seul. Pendant une recherche, aucun de ces filtres : elle porte sur les trois types.
 
-```typescript
-const queryParams = { ..., is_driver: false as const };
-```
+Un statut retiré laisse `has_driver` vrai : sur la fiche, c'est `useDossierConducteur` qui dit si le dossier est actif ou archivé.
 
 ## Biomicroscopie — champs PRESENCE_LESION optionnels
 
 - `BiomicroscopyAnteriorSchema` et `BiomicroscopyPosteriorSchema` : tous les champs détaillés en `optional().nullable()`
-- `RequiredIndicator = () => null` dans les deux formulaires (anterior et posterior)
-- Label : "Champs **optionnels** en cas de présence de lésion" (pas "obligatoires")
+- Aucun astérisque sur les structures (`forms/biomicroscopie-oeil.tsx`) ; une lésion sans structure donne un simple avis
+- « Normal » vide les structures au clic, jamais à l'ouverture d'un dossier
+
+## Saisie d'examen — rouvrir ne change rien
+
+- Une valeur non mesurée reste `null` ; aucune réponse n'est choisie d'avance
+- Vider un champ dépendant se fait dans le `onChange` de la question, jamais dans un `useEffect` : un effet modifie un dossier ancien dès son ouverture
+- Une question jamais posée s'enregistre `null`, jamais « non » : plaintes précisées, correction, cycloplégie, lunettes, antécédents. Seul « Aucune » répond « non » aux quatre plaintes suivies à part
+- Une mesure n'est jamais recopiée dans une prescription. L'ordonnance de lunettes reprend la correction prescrite seule ; sans prescription, l'écran dit que les valeurs sont mesurées
+- Chaque écran a son test d'aller-retour (`rouvrir puis enregistrer sans rien changer`)
 
 ## Toast z-index — au-dessus des dialogs
 
@@ -41,23 +49,60 @@ Fichier : `src/components/ui/notifications/notifications.tsx`
 Il gère les erreurs comme `{patient: {phone_number: ['Ce champ est requis']}}`.
 Ne jamais utiliser `String(value)` directement sur un objet d'erreurs.
 
-## Boutons PDF adulte — guard correct
+## Documents PDF — examen terminé seulement
 
-```tsx
-{examId !== 'new' && (   // ✅ correct
-{isComplete && (          // ❌ masque les boutons sur examens non finalisés
-```
+Règle en vigueur, décision de la maquette v15 : pas de PDF tant que l'examen n'est pas terminé. L'ancienne règle « boutons toujours visibles » ne vaut plus. Dossier PDF, Conclusion PDF, ordonnance et partage n'apparaissent qu'une fois l'examen terminé, dans l'étape Conclusion (`documents-examen.tsx`). PDF et partage : capacité `patients.egress`. Conducteur : ni dossier complet ni partage. Une conclusion « à valider » ne sort jamais.
 
-## Filtre site — examens adulte
+## Conclusion — ce qu'il ne faut pas casser
 
-`useSites()` vient de `src/features/sites/api/get-sites.ts`.
-Afficher `site.libelle` comme label dans le `<Select>`.
-Passer `site: Number(siteFilter)` dans queryParams si sélectionné.
+- L'étape Conclusion est rendue HORS du `<fieldset disabled>` de l'examen : sinon « Rouvrir l'examen » et les PDF ne répondent plus.
+- La conclusion ne part que de son étape : un médecin la signe en l'enregistrant, elle ne doit pas suivre une plainte ou une biomicroscopie.
+- Terminer ne renvoie pas une conclusion que personne n'a touchée, sauf si un médecin termine une conclusion « à valider » : c'est cet enregistrement qui la valide.
+- Aucun seuil clinique dans l'écran : l'ambre et les lignes rouges suivent `/analytics/rappels/`.
+- Acuité affichée en dixièmes, sauf 0,05 qui se lit 1/20.
+
+## Examen enfant — volet clinique
+
+Ne jamais envoyer `simplified_clinical_exam: false` quand un volet existe : l'API efface plaintes, biomicroscopie et conclusion. Le bouton qui le faisait est retiré, et la conclusion est toujours là.
+
+Le reflet pupillaire se saisit une fois. Les deux champs de l'API se remplissent au clic, jamais à l'affichage : rouvrir un ancien dossier ne doit rien changer.
+
+## Ordonnance — œil
+
+Aucun œil choisi d'avance. « Aucun (traitement général) » part en `oeil: 'NA'` : `null` ou une chaîne vide seraient enregistrés « les deux yeux ».
+
+## Liste des examens — fusion de deux listes
+
+L'API a une liste d'adultes et une d'enfants, et celle des enfants ne rend pas `is_completed`. `liste-examens.ts` lit un flux par type et par état, puis les fusionne par date. Si un flux échoue, la page entière est en erreur : jamais de liste partielle.
+
+Après une écriture sur un examen, invalider `['exams']` et `['patient-exams']`. `['exams', 'adult', undefined]` ne touche pas les listes filtrées.
 
 ## Accueil du rôle — une seule source
 
-`accueilDuRole(role)` (`src/lib/authorization.ts`). Ne jamais écrire `/tableau-de-bord` ou `/administration` en dur pour un « retour à l'accueil » : l'ADMIN n'ouvre pas le tableau de bord, il serait renvoyé.
+`accueilDuRole(role)` (`src/lib/authorization.ts`). Ne jamais écrire `/tableau-de-bord` ou `/administration` en dur pour un « retour à l'accueil » : l'ADMIN n'ouvre pas le tableau de bord, il serait renvoyé. Le technicien et l'agent de saisie arrivent sur `/ma-journee` ; `/tableau-de-bord` les y renvoie.
 
 ## Refus et panne — ne pas les confondre
 
 Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas.
+
+Un écran permis au rôle peut aussi répondre 403 : c'est `EtatFerme`, pas une erreur ni un droit qui manque.
+
+## Comptes — un droit ne s'élargit jamais d'un seul geste
+
+Réactiver un compte, changer un rôle, donner l'accès à une autre application ou ajouter un droit à un groupe passe toujours par une question qui dit ce qui change. Le rang (`src/lib/comptes.ts`) est un miroir de l'API, pour ne pas proposer un geste inutile ; seule l'API décide.
+
+## Analytiques et qualité — ce qu'un chiffre doit dire
+
+L'effectif est toujours affiché. Sous `min_display_n` (réglage clinique, 10 par défaut), écrire « < 10 » et taire la part. Un calcul sur une partie des examens le dit sur la carte.
+
+L'acuité se demande par examen (`unite=examen`), jamais par œil. Couleurs fixes : adulte, enfant, conducteur (`COULEUR_SERIE`).
+
+Qualité et arbitrages n'écrivent jamais le nom du patient. Seule la décision `remplacee` modifie le dossier, et le serveur refuse d'y revenir (409).
+
+## Facture d'un rendez-vous — un seul brouillon
+
+Confirmer un rendez-vous crée dans l'API un brouillon de facture vide. Le compléter par `PATCH /billing/factures/{id}/` (`useEnregistrerFacture`), jamais par un second `POST`. Si le paiement échoue après la création, reprendre à l'encaissement.
+
+## Menu qui ouvre une fenêtre — `modal={false}`
+
+`<DropdownMenu modal={false}>` quand un de ses choix ouvre un `Dialog` : sinon les deux se disputent le focus sans fin et la page se bloque.

@@ -15,7 +15,10 @@ const construireUrl = (filtres: FiltresQualite) => {
 };
 
 export const getDoublons = (filtres: FiltresQualite): Promise<Doublon[]> =>
-  api.get<Doublon[]>(construireUrl(filtres));
+  api.get<Doublon[]>(construireUrl(filtres), {
+    silentErrors: true,
+    silentForbidden: true,
+  });
 
 export const getDoublonsQueryOptions = (filtres: FiltresQualite) =>
   queryOptions({
@@ -23,5 +26,5 @@ export const getDoublonsQueryOptions = (filtres: FiltresQualite) =>
     queryFn: () => getDoublons(filtres),
   });
 
-export const useDoublons = (filtres: FiltresQualite = {}, enabled = true) =>
-  useQuery({ ...getDoublonsQueryOptions(filtres), enabled });
+export const useDoublons = (filtres: FiltresQualite = {}) =>
+  useQuery(getDoublonsQueryOptions(filtres));

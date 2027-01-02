@@ -80,7 +80,7 @@ export function ConclusionValidationBandeau({
   return (
     <div
       role="status"
-      className="border-warning/40 bg-warning/10 mb-4 flex items-start gap-3 rounded-md border p-3"
+      className="mb-4 flex items-start gap-3 rounded-md border border-warning bg-warning-subtle p-3"
     >
       <ShieldAlert
         className="mt-0.5 size-4 shrink-0 text-warning"

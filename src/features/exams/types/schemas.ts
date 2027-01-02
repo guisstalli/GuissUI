@@ -268,6 +268,25 @@ export const PAPILLE_VALUES = [
 ] as const;
 export const PapilleEnum = z.enum(PAPILLE_VALUES);
 
+/** Papille dite normale avec un C/D élevé : ce que le médecin en pense. */
+export const PAPILLE_EXPLICATIONS = [
+  'physiologique',
+  'isnt_normal',
+  'isnt_anormal',
+] as const;
+export const PapilleExplicationEnum = z.enum(PAPILLE_EXPLICATIONS);
+
+/** C/D à partir duquel l'API exige l'explication (glaucome suspect). */
+export const SEUIL_CD_EXPLICATION = 0.4;
+
+export const explicationPapilleRequise = (
+  papille: string | null | undefined,
+  cd: number | null | undefined,
+): boolean =>
+  papille === 'NORMALE' &&
+  typeof cd === 'number' &&
+  cd >= SEUIL_CD_EXPLICATION - 1e-9;
+
 /** Macula values - Aligné avec Macula Python */
 export const MACULA_VALUES = ['NORMAL', 'CICATRICE', 'OEDEME', 'DMLA'] as const;
 export const MaculaEnum = z.enum(MACULA_VALUES);
@@ -341,6 +360,10 @@ export const STADE_BASSE_VISION_LABELS: Record<
   pl_moins: 'Ne perçoit pas la lumière',
 };
 
+/** L'API refuse « porte des lunettes » sans aucune acuité avec lunettes. */
+export const MESSAGE_LUNETTES_SANS_ACUITE =
+  'Avec ses lunettes : saisissez au moins une acuité, ou répondez Non.';
+
 /** Parinaud (P1,5 à P14), saisi par œil comme l'acuité. */
 const parinaudSchema = z.coerce.number().min(1.5).max(14).optional().nullable();
 
@@ -353,7 +376,9 @@ export const VisualAcuitySchema = z
     parinaud_od: parinaudSchema,
     parinaud_og: parinaudSchema,
     parinaud_odg: parinaudSchema,
-    correction: z.boolean().default(false).optional(),
+    correction: z.boolean().optional().nullable(),
+    /** Porte ses lunettes actuelles : oui / non / non renseigné (null), sans défaut. */
+    porte_lunettes: z.boolean().optional().nullable(),
     avsc_od: z.coerce.number().min(0).max(10).optional().nullable(),
     avsc_og: z.coerce.number().min(0).max(10).optional().nullable(),
     avsc_odg: z.coerce.number().min(0).max(10).optional().nullable(),
@@ -386,6 +411,18 @@ export const VisualAcuitySchema = z
         }
       }
     }
+    if (
+      data.porte_lunettes === true &&
+      (['avac_od', 'avac_og', 'avac_odg'] as const).every(
+        (champ) => data[champ] === null || data[champ] === undefined,
+      )
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: MESSAGE_LUNETTES_SANS_ACUITE,
+        path: ['avac_od'],
+      });
+    }
     if (data.correction) {
       const requiredFields = [
         'avac_od_prescrite',
@@ -397,7 +434,7 @@ export const VisualAcuitySchema = z
         if (data[field] === null || data[field] === undefined) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'Requis si correction sélectionnée',
+            message: 'À compléter : une correction est prescrite.',
             path: [field],
           });
         }
@@ -441,20 +478,49 @@ const spherePrescrite = () =>
     .optional()
     .nullable();
 
+const MESSAGE_CYLINDRE = 'Le cylindre doit être entre −10 et +10 D.';
+const MESSAGE_AXE = "L'axe doit être entre 0 et 180°.";
+const MESSAGE_ADDITION = "L'addition doit être entre 0 et 5 D.";
+const MESSAGE_DP = 'La distance pupillaire doit être entre 40 et 80 mm.';
+
+const estVide = (valeur: unknown): boolean =>
+  valeur === null || valeur === undefined;
+
 /** Réfraction - Sphere (-30 to +30), Cylinder (-10 to +10), Axis (0-180) */
 export const RefractionSchema = z
   .object({
     id: z.number().optional(),
-    correction: z.boolean().default(false).optional(),
+    /** Nouvelle correction prescrite : oui / non / pas encore répondu (null). */
+    correction: z.boolean().optional().nullable(),
     // Per eye OD
     od_sphere: spherePrescrite(),
-    od_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(),
-    od_axis: z.coerce.number().min(0).max(180).optional().nullable(),
+    od_cylinder: z.coerce
+      .number()
+      .min(-10, MESSAGE_CYLINDRE)
+      .max(10, MESSAGE_CYLINDRE)
+      .optional()
+      .nullable(),
+    od_axis: z.coerce
+      .number()
+      .min(0, MESSAGE_AXE)
+      .max(180, MESSAGE_AXE)
+      .optional()
+      .nullable(),
     od_visual_acuity: z.coerce.number().min(0).max(10).optional().nullable(),
     // Per eye OG
     og_sphere: spherePrescrite(),
-    og_cylinder: z.coerce.number().min(-10).max(10).optional().nullable(),
-    og_axis: z.coerce.number().min(0).max(180).optional().nullable(),
+    og_cylinder: z.coerce
+      .number()
+      .min(-10, MESSAGE_CYLINDRE)
+      .max(10, MESSAGE_CYLINDRE)
+      .optional()
+      .nullable(),
+    og_axis: z.coerce
+      .number()
+      .min(0, MESSAGE_AXE)
+      .max(180, MESSAGE_AXE)
+      .optional()
+      .nullable(),
     og_visual_acuity: z.coerce.number().min(0).max(10).optional().nullable(),
     // Binoculaire
     odg_visual_acuity: z.coerce.number().min(0).max(10).optional().nullable(),
@@ -462,27 +528,27 @@ export const RefractionSchema = z
     od_sphere_avec_correction: spherePrescrite(),
     od_cylinder_avec_correction: z.coerce
       .number()
-      .min(-10)
-      .max(10)
+      .min(-10, MESSAGE_CYLINDRE)
+      .max(10, MESSAGE_CYLINDRE)
       .optional()
       .nullable(),
     od_axis_avec_correction: z.coerce
       .number()
-      .min(0)
-      .max(180)
+      .min(0, MESSAGE_AXE)
+      .max(180, MESSAGE_AXE)
       .optional()
       .nullable(),
     og_sphere_avec_correction: spherePrescrite(),
     og_cylinder_avec_correction: z.coerce
       .number()
-      .min(-10)
-      .max(10)
+      .min(-10, MESSAGE_CYLINDRE)
+      .max(10, MESSAGE_CYLINDRE)
       .optional()
       .nullable(),
     og_axis_avec_correction: z.coerce
       .number()
-      .min(0)
-      .max(180)
+      .min(0, MESSAGE_AXE)
+      .max(180, MESSAGE_AXE)
       .optional()
       .nullable(),
     od_visual_acuity_avec_correction: z.coerce
@@ -506,22 +572,67 @@ export const RefractionSchema = z
     // Rétinoscopie sans cycloplégie : une mesure par examen, comme l'API
     retino_focale_h: focaleRetinoscopie(), // Focale Horizontale
     retino_focale_v: focaleRetinoscopie(), // Focale Verticale
-    retino_axe: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
+    retino_axe: z.coerce
+      .number()
+      .min(0, MESSAGE_AXE)
+      .max(180, MESSAGE_AXE)
+      .optional()
+      .nullable(), // Axe Horizontal
     // Rétinoscopie avec cycloplégie
     cyclo_focale_h: focaleRetinoscopie(), // Focale Horizontale
     cyclo_focale_v: focaleRetinoscopie(), // Focale Verticale
-    cyclo_axe: z.coerce.number().min(0).max(180).optional().nullable(), // Axe Horizontal
+    cyclo_axe: z.coerce
+      .number()
+      .min(0, MESSAGE_AXE)
+      .max(180, MESSAGE_AXE)
+      .optional()
+      .nullable(), // Axe Horizontal
     // Addition (vision de près)
-    addition_od: z.coerce.number().min(0).max(5).optional().nullable(),
-    addition_og: z.coerce.number().min(0).max(5).optional().nullable(),
+    addition_od: z.coerce
+      .number()
+      .min(0, MESSAGE_ADDITION)
+      .max(5, MESSAGE_ADDITION)
+      .optional()
+      .nullable(),
+    addition_og: z.coerce
+      .number()
+      .min(0, MESSAGE_ADDITION)
+      .max(5, MESSAGE_ADDITION)
+      .optional()
+      .nullable(),
     // Pupillary Distance
-    dp: z.coerce.number().min(40).max(80).optional().nullable(),
+    dp: z.coerce
+      .number()
+      .min(40, MESSAGE_DP)
+      .max(80, MESSAGE_DP)
+      .optional()
+      .nullable(),
     /** Réfraction sous cycloplégie : oui / non / non renseigné (null), sans défaut, non bloquant. */
     cycloplegie: z.boolean().optional().nullable(),
     created: z.string().datetime().optional(),
     modified: z.string().datetime().optional(),
   })
   .superRefine((data, ctx) => {
+    // Mêmes règles que l'API : sphère et cylindre vont ensemble, l'axe suit un
+    // cylindre non nul.
+    for (const oeil of ['od', 'og'] as const) {
+      const sphere = data[`${oeil}_sphere`];
+      const cylindre = data[`${oeil}_cylinder`];
+      if (estVide(sphere) !== estVide(cylindre)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "Sphère et cylindre vont ensemble : saisissez les deux (0 si l'un est nul).",
+          path: [estVide(cylindre) ? `${oeil}_cylinder` : `${oeil}_sphere`],
+        });
+      } else if (cylindre && estVide(data[`${oeil}_axis`])) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "L'axe est obligatoire quand le cylindre n'est pas nul.",
+          path: [`${oeil}_axis`],
+        });
+      }
+    }
     if (data.correction) {
       const requiredFields = [
         'od_sphere_avec_correction',
@@ -539,7 +650,7 @@ export const RefractionSchema = z
         if (data[field] === null || data[field] === undefined) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'Requis si correction sélectionnée',
+            message: 'À compléter : une correction est prescrite.',
             path: [field],
           });
         }
@@ -547,49 +658,61 @@ export const RefractionSchema = z
     }
   });
 
-/** Tension Oculaire - mmHg (0-100) */
+const MESSAGE_ZERO_TENSION =
+  "Un zéro n'est pas une tension : laissez vide si la mesure n'a pas été faite.";
+const MESSAGE_TENSION = 'La tension doit être entre 5 et 60 mmHg.';
+const MESSAGE_EPAISSEUR =
+  "C'est une épaisseur en µm : elle va dans la pachymétrie.";
+const MESSAGE_PACHYMETRIE = 'La pachymétrie doit être entre 400 et 700 µm.';
+
+/** Une tension en mmHg : 5 à 60, comme l'API. Vide si elle n'a pas été mesurée. */
+const tensionSchema = (entiere = false) =>
+  z.coerce
+    .number()
+    .superRefine((valeur, ctx) => {
+      const message =
+        valeur === 0
+          ? MESSAGE_ZERO_TENSION
+          : valeur >= 100
+            ? MESSAGE_EPAISSEUR
+            : valeur < 5 || valeur > 60
+              ? MESSAGE_TENSION
+              : entiere && !Number.isInteger(valeur)
+                ? 'Saisissez un nombre entier.'
+                : null;
+      if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+    })
+    .optional()
+    .nullable();
+
+const pachymetrieSchema = () =>
+  z.coerce
+    .number()
+    .min(400, MESSAGE_PACHYMETRIE)
+    .max(700, MESSAGE_PACHYMETRIE)
+    .optional()
+    .nullable();
+
+/** Tension oculaire (mmHg) */
 export const OcularTensionSchema = z.object({
   id: z.number().optional(),
-  od: z.coerce.number().min(0).max(100).optional().nullable(),
-  og: z.coerce.number().min(0).max(100).optional().nullable(),
+  od: tensionSchema(),
+  og: tensionSchema(),
   ttt_hypotonisant: z.boolean().default(false).optional(),
   ttt_hypotonisant_value: z.array(TttHypotonisantEnum).optional().nullable(),
   created: z.string().datetime().optional(),
   modified: z.string().datetime().optional(),
 });
 
-/** Pachymétrie (Adult only) - épaisseur cornéenne centrale : 300-800 microns */
+/** Pachymétrie : épaisseur cornéenne centrale (µm) et tension (mmHg) du même appareil. */
 export const PachymetrySchema = z.object({
   id: z.number().optional(),
-  od: z.coerce
-    .number()
-    .min(300, 'Valeur hors plage plausible (300-800 µm)')
-    .max(800, 'Valeur hors plage plausible (300-800 µm)')
-    .optional()
-    .nullable(),
-  og: z.coerce
-    .number()
-    .min(300, 'Valeur hors plage plausible (300-800 µm)')
-    .max(800, 'Valeur hors plage plausible (300-800 µm)')
-    .optional()
-    .nullable(),
-  // TO = Tension Oculaire, en mmHg — PAS une épaisseur. Les colonnes gardent
-  // leur nom historique `cto_od`/`cto_og` : les renommer imposerait une
-  // migration pour un gain cosmétique, l'interface affiche « TO OD / TO OG ».
-  // Les bornes 300-800 µm héritées de `od`/`og` rendaient le champ inutilisable
-  // pour ce qu'il mesure.
-  cto_od: z.coerce
-    .number()
-    .min(0, 'Tension oculaire hors plage (0-100 mmHg)')
-    .max(100, 'Tension oculaire hors plage (0-100 mmHg)')
-    .optional()
-    .nullable(),
-  cto_og: z.coerce
-    .number()
-    .min(0, 'Tension oculaire hors plage (0-100 mmHg)')
-    .max(100, 'Tension oculaire hors plage (0-100 mmHg)')
-    .optional()
-    .nullable(),
+  od: pachymetrieSchema(),
+  og: pachymetrieSchema(),
+  // Une TENSION en mmHg, entière côté API, malgré le nom de la colonne :
+  // jamais une épaisseur.
+  cto_od: tensionSchema(true),
+  cto_og: tensionSchema(true),
   created: z.string().datetime().optional(),
   modified: z.string().datetime().optional(),
 });
@@ -746,14 +869,14 @@ export const PlaintesSchema = z
     /** Rien de coché = pas demandé. « Aucun » est une réponse, à cocher. */
     eye_symptom: z.array(EyeSymptomEnum),
     autre: z.string().optional().nullable(),
-    diplopie: z.boolean().default(false),
+    diplopie: z.boolean().optional().nullable(),
     diplopie_type: DiplopieTypeEnum.optional().nullable(),
-    strabisme: z.boolean().default(false),
+    strabisme: z.boolean().optional().nullable(),
     strabisme_type: StrabismeTypeEnum.optional().nullable(),
     strabisme_eye: EyeEnum.optional().nullable(),
-    nystagmus: z.boolean().default(false),
+    nystagmus: z.boolean().optional().nullable(),
     nystagmus_eye: EyeEnum.optional().nullable(),
-    ptosis: z.boolean().default(false),
+    ptosis: z.boolean().optional().nullable(),
     ptosis_eye: EyeEnum.optional().nullable(),
     ptosis_type: PtosisTypeEnum.optional().nullable(),
     /**
@@ -773,7 +896,7 @@ export const PlaintesSchema = z
       return true;
     },
     {
-      message: "Veuillez préciser le symptôme dans le champ 'Autre'",
+      message: 'Précisez la plainte « Autres ».',
       path: ['autre'],
     },
   )
@@ -792,13 +915,25 @@ export const PlaintesSchema = z
   .refine(
     (data) => {
       if (data.strabisme) {
-        return !!data.strabisme_type && !!data.strabisme_eye;
+        return !!data.strabisme_type;
       }
       return true;
     },
     {
-      message: 'Type et œil requis si strabisme sélectionné',
+      message: 'Veuillez préciser le type de strabisme',
       path: ['strabisme_type'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.strabisme) {
+        return !!data.strabisme_eye;
+      }
+      return true;
+    },
+    {
+      message: "Veuillez préciser l'œil concerné",
+      path: ['strabisme_eye'],
     },
   )
   .refine(
@@ -840,28 +975,6 @@ export const PlaintesSchema = z
     },
   );
 
-/** Antécédents médicaux / Medical History */
-export const MedicalHistorySchema = z.object({
-  id: z.number().optional(),
-  patient: z.number().optional(),
-  has_antecedents: z.boolean().nullable().optional(),
-  has_antecedents_medico_chirurgicaux: z.boolean().default(false),
-  antecedents_medico_chirurgicaux: z.array(z.string()).default([]),
-  has_pathologie_ophtalmologique: z.boolean().default(false),
-  pathologie_ophtalmologique: z.array(z.string()).default([]),
-  familial: z.array(FamilialEnum).default([]),
-  autre_familial_detail: z.string().optional().nullable(),
-  uses_screen: z.boolean().default(false),
-  screen_time_hours_per_day: z.coerce
-    .number()
-    .min(0)
-    .max(24)
-    .optional()
-    .nullable(),
-  created: z.string().datetime().optional(),
-  modified: z.string().datetime().optional(),
-});
-
 /** Périmétrie */
 export const ExamenAdditionelTypeEnum = z.enum([
   'text',
@@ -872,7 +985,7 @@ export const ExamenAdditionelTypeEnum = z.enum([
 
 export const ExamenAdditionelSchema = z
   .object({
-    titre: z.string().min(1, 'Le titre est requis'),
+    titre: z.string().trim().min(1, "Donnez le nom de l'autre examen."),
     type_valeur: ExamenAdditionelTypeEnum,
     value: z.union([z.string(), z.number(), z.boolean()]),
     options: z.array(z.string()).optional(),
@@ -914,6 +1027,9 @@ export const ExamenAdditionelSchema = z
 
 export type ExamenAdditionel = z.infer<typeof ExamenAdditionelSchema>;
 
+const horsBornes = (min: number, max: number): string =>
+  `Valeur impossible : de ${min} à ${max}.`;
+
 export const PerimetrySchema = z.object({
   id: z.number().optional(),
   // Aucune case cochée par défaut, et le vide est valide : le modèle backend
@@ -921,22 +1037,42 @@ export const PerimetrySchema = z.object({
   // ici rendait le front PLUS strict que la base et bloquait l'enregistrement
   // d'un examen complémentaire dont la périmétrie n'a pas été réalisée.
   pbo: z.array(PboEnum),
-  limite_superieure: z.coerce.number().min(0).max(90).optional().nullable(),
-  limite_inferieure: z.coerce.number().min(0).max(90).optional().nullable(),
+  limite_superieure: z.coerce
+    .number()
+    .min(0, horsBornes(0, 90))
+    .max(90, horsBornes(0, 90))
+    .optional()
+    .nullable(),
+  limite_inferieure: z.coerce
+    .number()
+    .min(0, horsBornes(0, 90))
+    .max(90, horsBornes(0, 90))
+    .optional()
+    .nullable(),
   limite_temporale_droit: z.coerce
     .number()
-    .min(0)
-    .max(120)
+    .min(0, horsBornes(0, 120))
+    .max(120, horsBornes(0, 120))
     .optional()
     .nullable(),
   limite_temporale_gauche: z.coerce
     .number()
-    .min(0)
-    .max(120)
+    .min(0, horsBornes(0, 120))
+    .max(120, horsBornes(0, 120))
     .optional()
     .nullable(),
-  etendue_horizontal: z.coerce.number().min(0).max(180).optional().nullable(),
-  score_esternmen: z.coerce.number().min(0).max(100).optional().nullable(),
+  etendue_horizontal: z.coerce
+    .number()
+    .min(0, horsBornes(0, 180))
+    .max(180, horsBornes(0, 180))
+    .optional()
+    .nullable(),
+  score_esternmen: z.coerce
+    .number()
+    .min(0, horsBornes(0, 100))
+    .max(100, horsBornes(0, 100))
+    .optional()
+    .nullable(),
   examens_additionnels: z.array(ExamenAdditionelSchema).optional().default([]),
   image: z
     .union([z.string().url(), z.instanceof(File)])
@@ -1046,11 +1182,36 @@ export const BiomicroscopyPosteriorSchema = z
     retine_peripherique: RetinePeripheriqueEnum.optional().nullable(),
     retine_peripherique_autre: z.string().optional().nullable(),
     vaissaux_retinien: VaissauxEnum.optional().nullable(),
-    cd: z.coerce.number().min(0).max(1).optional().nullable(),
+    cd: z.coerce
+      .number()
+      .superRefine((valeur, ctx) => {
+        if (valeur !== 0 && valeur >= 0 && valeur <= 1) return;
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            valeur === 0
+              ? "0 n'est pas une mesure : laissez vide si le C/D n'est pas mesuré."
+              : 'Le rapport C/D doit être entre 0,1 et 1.',
+        });
+      })
+      .optional()
+      .nullable(),
+    /** Exigée par l'API quand la papille est dite normale avec un C/D élevé. */
+    papille_explication: PapilleExplicationEnum.optional().nullable(),
     observation: z.string().optional().nullable(),
     created: z.string().datetime().optional(),
     modified: z.string().datetime().optional(),
   })
+  .refine(
+    (data) =>
+      !explicationPapilleRequise(data.papille, data.cd) ||
+      !!data.papille_explication,
+    {
+      message:
+        'Papille normale avec un C/D de 0,4 ou plus : choisissez une explication.',
+      path: ['papille_explication'],
+    },
+  )
   .refine(
     (data) => {
       if (data.vitre === 'AUTRES') {
@@ -1107,6 +1268,8 @@ export const BpSupSchema = z.object({
     .nullable(),
 });
 
+export const MAX_DIAGNOSTICS = 3;
+
 /** Conclusion */
 export const ConclusionSchema = z.object({
   id: z.number().optional(),
@@ -1116,7 +1279,12 @@ export const ConclusionSchema = z.object({
   observation: z.string().optional().nullable(),
   //rv: z.boolean().default(false),
   //  date_prochain_rendez_vous: z.string().optional().nullable(),
-  diagnostic_cim_11: z.array(z.string().max(100)).max(10).optional().nullable(),
+  // Mêmes limites que l'API : trois diagnostics, 500 caractères chacun.
+  diagnostic_cim_11: z
+    .array(z.string().max(500))
+    .max(MAX_DIAGNOSTICS, '3 diagnostics au plus : retirez-en un.')
+    .optional()
+    .nullable(),
   created: z.string().datetime().optional(),
   modified: z.string().datetime().optional(),
 });
@@ -1124,7 +1292,6 @@ export const ConclusionSchema = z.object({
 /** Clinical Exam complet */
 export const ClinicalExamSchema = z.object({
   plaintes: PlaintesSchema,
-  medical_history: MedicalHistorySchema,
   perimetry: PerimetrySchema.optional(),
   bp_sup: BpSupSchema.optional(),
   od: z.object({
@@ -1156,19 +1323,6 @@ export const ExamenAdultSchema = z.object({
   is_completed: z.boolean(),
   created: z.string().datetime(),
   modified: z.string().datetime(),
-});
-
-/** Examen adulte création */
-export const ExamenAdultCreateSchema = z.object({
-  patient_id: z.number(),
-  site_id: z.number().optional(),
-  /** Examen auquel celui-ci fait suite. Le backend vérifie qu'il appartient
-   *  au même patient. */
-  examen_precedent_id: z.number().optional(),
-  /** Raison d'un second examen le même jour — reprise après dilatation,
-   *  contrôle de fin de séance. Renseigné, il lève le refus du serveur, sort
-   *  l'examen du compte des doublons et l'exclut du nettoyage automatique. */
-  motif_reprise: z.string().optional(),
 });
 
 /** Patient nested schema */
@@ -1216,14 +1370,6 @@ export const ExamenAdultCompleteSchema = z.object({
   ...DicteeRelecturePayloadShape,
 });
 
-/** Réponse paginée examens adulte */
-export const PaginatedExamenAdultListSchema = z.object({
-  count: z.number(),
-  next: z.string().nullable(),
-  previous: z.string().nullable(),
-  results: z.array(ExamenAdultSchema),
-});
-
 // =============================================================================
 // EXAMEN ENFANT SCHEMAS
 // =============================================================================
@@ -1248,54 +1394,6 @@ export const ExamenChildSchema = z.object({
   modified: z.string().datetime(),
 });
 
-/** Examen enfant création - avec validations conditionnelles */
-export const ExamenChildCreateSchema = z
-  .object({
-    patient_id: z.number(),
-    site_id: z.number().optional(),
-    simplified_clinical_exam: z.boolean().optional(),
-    clinical_examen: ClinicalExamSchema.optional().nullable(),
-    reflet_pupillaire: ClinicalCheckEnum.optional().nullable(),
-    reflet_pupillaire_detail: z.string().max(255).optional().nullable(),
-    fo: ClinicalCheckEnum.optional().nullable(),
-    fo_detail: z.string().max(255).optional().nullable(),
-    technical_data: TechnicalExamSchema.optional(),
-    clinical_data: ClinicalExamSchema.optional(),
-    /** Raison d'un second examen le même jour. Renseigné, il lève le refus du
-     *  serveur et sort l'examen du compte des doublons (campagne du
-     *  17/09/2026 : 189 examens pour 139 enfants). */
-    motif_reprise: z.string().optional(),
-  })
-  .refine(
-    (data) => {
-      // reflet_pupillaire_detail requis si reflet_pupillaire === 'anormal'
-      if (data.reflet_pupillaire === 'anormal') {
-        return (
-          data.reflet_pupillaire_detail &&
-          data.reflet_pupillaire_detail.trim().length > 0
-        );
-      }
-      return true;
-    },
-    {
-      message: 'Détail requis si le reflet pupillaire est anormal',
-      path: ['reflet_pupillaire_detail'],
-    },
-  )
-  .refine(
-    (data) => {
-      // fo_detail requis si fo === 'anormal'
-      if (data.fo === 'anormal') {
-        return data.fo_detail && data.fo_detail.trim().length > 0;
-      }
-      return true;
-    },
-    {
-      message: "Détail requis si le fond d'œil est anormal",
-      path: ['fo_detail'],
-    },
-  );
-
 /** Examen enfant détail */
 export const ExamenChildDetailSchema = z.object({
   id: z.number(),
@@ -1314,14 +1412,6 @@ export const ExamenChildDetailSchema = z.object({
   is_completed: z.boolean(),
   created: z.string().datetime(),
   modified: z.string().datetime(),
-});
-
-/** Réponse paginée examens enfant */
-export const PaginatedExamenChildListSchema = z.object({
-  count: z.number(),
-  next: z.string().nullable(),
-  previous: z.string().nullable(),
-  results: z.array(ExamenChildSchema),
 });
 
 // =============================================================================
@@ -1430,7 +1520,6 @@ export type BiomicroscopyPosteriorFormValues = z.infer<
   typeof BiomicroscopyPosteriorSchema
 >;
 export type ConclusionFormValues = z.infer<typeof ConclusionSchema>;
-export type MedicalHistoryFormValues = z.infer<typeof MedicalHistorySchema>;
 export type ClinicalExamFormValues = z.infer<typeof ClinicalExamSchema>;
 
 // =============================================================================
@@ -1449,22 +1538,14 @@ export type ClinicalCheckChildFormValues = z.infer<
 // =============================================================================
 
 export type ExamenAdult = z.infer<typeof ExamenAdultSchema>;
-export type ExamenAdultCreate = z.infer<typeof ExamenAdultCreateSchema>;
 export type ExamenAdultDetail = z.infer<typeof ExamenAdultDetailSchema>;
 export type ExamenAdultProgressive = z.infer<
   typeof ExamenAdultProgressiveSchema
 >;
 export type ExamenAdultComplete = z.infer<typeof ExamenAdultCompleteSchema>;
-export type PaginatedExamenAdultList = z.infer<
-  typeof PaginatedExamenAdultListSchema
->;
 
 export type ExamenChild = z.infer<typeof ExamenChildSchema>;
-export type ExamenChildCreate = z.infer<typeof ExamenChildCreateSchema>;
 export type ExamenChildDetail = z.infer<typeof ExamenChildDetailSchema>;
-export type PaginatedExamenChildList = z.infer<
-  typeof PaginatedExamenChildListSchema
->;
 
 // =============================================================================
 // TYPES EXPORTÉS - PIÈCES JOINTES
@@ -1477,12 +1558,9 @@ export type ExamenSupplementaire = z.infer<typeof ExamenSupplementaireSchema>;
 export type ExamenSupplementaireCreate = z.infer<
   typeof ExamenSupplementaireCreateSchema
 >;
-export type PaginatedExamenSupplementaireList = z.infer<
-  typeof PaginatedExamenSupplementaireListSchema
->;
 
 export const EYE_LABELS: Record<(typeof EYE_OPTIONS)[number], string> = {
-  od: 'Œil Droit (OD)',
-  og: 'Œil Gauche (OG)',
-  odg: 'Les deux yeux (ODG)',
+  od: 'Œil droit (OD)',
+  og: 'Œil gauche (OG)',
+  odg: 'Les deux yeux',
 };

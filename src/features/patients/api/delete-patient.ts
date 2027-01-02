@@ -6,10 +6,8 @@ import { MutationConfig } from '@/lib/react-query';
 
 import type { Patient } from '../types/types';
 
-import {
-  getPatientsQueryOptions,
-  getDeletedPatientsQueryOptions,
-} from './get-patients';
+/** Toutes les listes, filtrées ou paginées, et la corbeille. */
+const LISTES = { queryKey: ['patients'] };
 
 /**
  * Soft-delete un patient (le marque comme supprimé)
@@ -50,16 +48,11 @@ export const useDeletePatient = ({
   return useMutation({
     mutationFn: deletePatient,
     onSuccess: (data, id, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getPatientsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getDeletedPatientsQueryOptions().queryKey,
-      });
+      queryClient.invalidateQueries(LISTES);
       addNotification({
         type: 'success',
-        title: 'Patient supprimé',
-        message: 'Le patient a été supprimé. Il peut être restauré.',
+        title: 'Fiche mise à la corbeille',
+        message: 'Elle peut être restaurée depuis la corbeille.',
       });
       onSuccess?.(data, id, ...args);
     },
@@ -67,8 +60,7 @@ export const useDeletePatient = ({
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message:
-          "Impossible de supprimer le patient. Vérifiez qu'il n'a pas d'examens.",
+        message: "La fiche n'a pas pu être mise à la corbeille.",
       });
     },
     ...restConfig,
@@ -93,12 +85,7 @@ export const useHardDeletePatient = ({
   return useMutation({
     mutationFn: hardDeletePatient,
     onSuccess: (data, id, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getPatientsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getDeletedPatientsQueryOptions().queryKey,
-      });
+      queryClient.invalidateQueries(LISTES);
       addNotification({
         type: 'warning',
         title: 'Patient supprimé définitivement',
@@ -135,16 +122,11 @@ export const useRestorePatient = ({
   return useMutation({
     mutationFn: restorePatient,
     onSuccess: (data, id, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getPatientsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getDeletedPatientsQueryOptions().queryKey,
-      });
+      queryClient.invalidateQueries(LISTES);
       addNotification({
         type: 'success',
-        title: 'Patient restauré',
-        message: `Le patient ${data.full_name} a été restauré.`,
+        title: 'Fiche restaurée',
+        message: `La fiche de ${data.full_name} est de retour dans la liste.`,
       });
       onSuccess?.(data, id, ...args);
     },
@@ -152,7 +134,7 @@ export const useRestorePatient = ({
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: 'Impossible de restaurer le patient.',
+        message: "La fiche n'a pas pu être restaurée.",
       });
     },
     ...restConfig,

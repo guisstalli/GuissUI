@@ -63,7 +63,7 @@ src/features/<module>/
 └── utils/
 ```
 
-Les adresses des pages se prennent dans `src/config/paths.ts`, pas dans des chaînes écrites à la main. Ce fichier déclare aussi quelques adresses sans page (par exemple `/patients/new`) : vérifier dans [ECRANS.md](ECRANS.md) qu'une route existe.
+Les adresses des pages se prennent dans `src/config/paths.ts`, pas dans des chaînes écrites à la main. Ce fichier déclare aussi quelques adresses sans page : vérifier dans [ECRANS.md](ECRANS.md) qu'une route existe.
 
 ## Règle d'import
 
@@ -117,7 +117,7 @@ Ce premier contrôle dépend du rôle :
 - `ADMIN` est un rôle technique, sans accès aux dossiers. Il n'ouvre que `/administration`, `/admin`, `/parametres`, `/sites`, `/signalements`, `/gestion/rendez-vous`, `/notifications` et `/profil`.
 - `DATA_ENTRY` n'ouvre pas `/gestion`, `/facturation`, `/configuration/prestations`, `/assistant-ia` et `/rapports-ia`. L'adresse du refus porte le code du droit qui manque (`/unauthorized?droit=…`) ; la page l'écrit en mots, avec `src/lib/libelles-droits.ts`.
 
-`accueilDuRole()` donne la page d'arrivée de chaque rôle : vue d'ensemble pour `ADMIN` et `SUPERUSER`, tableau de bord pour les autres. La connexion, la racine, le logo, le refus et la page introuvable s'en servent tous.
+`accueilDuRole()` donne la page d'arrivée de chaque rôle : vue d'ensemble pour `ADMIN` et `SUPERUSER`, « Ma journée » pour `TECHNICIEN` et `DATA_ENTRY`, tableau de bord pour les autres. La connexion, la racine, le logo, le refus et la page introuvable s'en servent tous.
 - `STAFF`, `DOCTEUR`, `TECHNICIEN` et `SUPERUSER` passent partout ; chaque écran applique ensuite ses permissions.
 
 ## Connexion et session
@@ -272,7 +272,7 @@ Deux systèmes cohabitent :
 | Forme | `patients:view` | `patients.read` |
 | Origine | Liste fixe par rôle, dans le code | `GET /users/me/capabilities/`, réglable dans l'écran Permissions |
 
-`src/lib/permission-capability-map.ts` relie les deux. Quand une permission y figure, c'est la capacité du serveur qui compte dès qu'elle est chargée. Les permissions absentes de ce fichier, par exemple celles des conducteurs, de la facturation et des rendez-vous, suivent encore le rôle.
+`src/lib/permission-capability-map.ts` relie les deux. Quand une permission y figure, c'est la capacité du serveur qui compte dès qu'elle est chargée. Les permissions absentes de ce fichier, par exemple celles de la facturation et des rendez-vous, suivent encore le rôle.
 
 Trois façons de tester :
 
@@ -311,7 +311,11 @@ Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` l
 | `Bandeau` | `bandeau/bandeau` | Message qui reste dans la page : `alerte`, `anormal` (échec de chargement), `info` |
 | `PhraseLecture` | `phrase-lecture/phrase-lecture` | Phrase qui explique les chiffres ou le graphique |
 | `EtatVide` | `etat-vide/etat-vide` | Liste vide et suite possible. Jamais pour une erreur |
+| `EtatFerme` | `etat-ferme/etat-ferme` | Écran que le serveur n'ouvre pas, avec `estFerme(erreur)` |
 | `Segments` | `segments/segments` | Choix court : `usage="filtre"`, ou `usage="reponse"` pour une question. `valeur={null}` : rien n'est choisi |
+| `QuestionOuiNon` | `segments/question-oui-non` | Question d'un formulaire clinique : Oui, Non, et « Non renseigné » si besoin. Aucune réponse d'avance |
+| `ChampNombre` | `champ-nombre/champ-nombre` | Mesure tapée avec virgule ou point, effaçable ; vide vaut `null`, jamais 0 |
+| `PiedEcran` | `pied-ecran/pied-ecran` | Bas d'un écran de saisie : « Enregistrer et continuer » et le retour de l'envoi |
 | `TabsList` | `tabs/tabs` | Onglets d'une page : cadre gris, ou soulignés avec `variant="ligne"` |
 | `OngletsLiens`, `PastilleFait` | `onglets-liens/onglets-liens` | Onglets soulignés qui changent d'adresse ; pastille « fait » |
 | `PuceFiltre`, `PuceRetirable` | `puce-filtre/puce-filtre` | Filtre à bascule ; filtre choisi, avec sa croix |
@@ -322,6 +326,10 @@ Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` l
 | `LibelleSection` | `libelle-section/libelle-section` | Petit titre gris en capitales |
 | `Button` | `button` | Bouton de 32 px ; `isLoading`, `icon`, `variant="saved"` |
 | `Input`, `Checkbox` | `input`, `checkbox/checkbox` | Les mêmes que dans `form` |
+| `ChampSaisie`, `LigneLue` | `champ-saisie/champ-saisie` | Champ avec libellé, refus et avis, en pile ou en ligne ; la même ligne en lecture, dans une `<dl>` |
+| `CarteReglage` | `carte-reglage/carte-reglage` | Carte d'un groupe de réglages : titre, étiquette, champs, bande d'enregistrement ; `classeLectureSeule` garde les valeurs lisibles sans droit de modifier |
+| `Initiales` | `initiales/initiales` | Pastille d'initiales, colorée par type de patient |
+| `PiedPages` | `pied-pages/pied-pages` | « Page 1 sur 3 », Précédent et Suivant ; rien s'il n'y a qu'une page |
 
 L'en-tête se règle sur `AppShell` : `fil` (écrans parents), `info` (à droite du titre), `headerActions` (boutons, puis « Site du jour »), `soleil` et `theme`.
 

@@ -2,10 +2,9 @@
  * Tests d'intégration — hooks API drivers
  *
  * Couvre :
- * - useDrivers : liste paginée, filtre at_risk
  * - useDriver  : récupération d'un conducteur par id, 404
  * - useCreateDriver : création avec phone_number optionnel
- * - useDeleteDriver : soft-delete
+ * - getDossierConducteur : actif, archivé, aucun, panne
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
@@ -26,9 +25,8 @@ vi.mock('next-auth/react', async () => {
 });
 
 import { useCreateDriver } from '../create-driver';
-import { useDeleteDriver } from '../delete-driver';
+import { getDossierConducteur } from '../get-dossier-conducteur';
 import { useDriver } from '../get-driver';
-import { useDrivers } from '../get-drivers';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -45,79 +43,6 @@ function createWrapper() {
     );
   };
 }
-
-// ─── useDrivers ───────────────────────────────────────────────────────────────
-
-describe('useDrivers', () => {
-  test('retourne la liste paginée avec count, next, previous, results', async () => {
-    server.use(...driversHandlers);
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDrivers(), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toMatchObject({
-      count: 2,
-      next: null,
-      previous: null,
-      results: expect.arrayContaining([
-        expect.objectContaining({ numero_permis: 'SN-00001' }),
-        expect.objectContaining({ numero_permis: 'SN-00002' }),
-      ]),
-    });
-  });
-
-  test('démarre en état loading', () => {
-    server.use(...driversHandlers);
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDrivers(), { wrapper });
-    expect(result.current.isLoading).toBe(true);
-  });
-
-  test("filtre at_risk=true est transmis à l'API", async () => {
-    server.use(...driversHandlers);
-    let capturedUrl = '';
-    server.use(
-      http.get('http://localhost:8000/conducteurs/', ({ request }) => {
-        capturedUrl = request.url;
-        return HttpResponse.json({
-          count: 1,
-          next: null,
-          previous: null,
-          results: [],
-        });
-      }),
-    );
-
-    const wrapper = createWrapper();
-    renderHook(() => useDrivers({ params: { at_risk: true } }), { wrapper });
-
-    await waitFor(() => expect(capturedUrl).toContain('at_risk=true'));
-  });
-
-  test("retourne une erreur quand l'API échoue", async () => {
-    server.use(
-      http.get('http://localhost:8000/conducteurs/', () =>
-        HttpResponse.error(),
-      ),
-    );
-
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDrivers(), { wrapper });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-  });
-
-  test('chaque conducteur a un patient imbriqué avec full_name', async () => {
-    server.use(...driversHandlers);
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDrivers(), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const driver = result.current.data?.results[0];
-    expect(driver?.patient.full_name).toBe('Oumar Ndiaye');
-    expect(driver?.patient.is_adult).toBe(true);
-  });
-});
 
 // ─── useDriver (single) ───────────────────────────────────────────────────────
 
@@ -284,59 +209,59 @@ describe('useCreateDriver', () => {
   });
 });
 
-// ─── useDeleteDriver ──────────────────────────────────────────────────────────
+// ─── Dossier conducteur d'un patient ─────────────────────────────────────────
 
-describe('useDeleteDriver', () => {
-  test('soft-delete réussit et appelle onSuccess', async () => {
-    server.use(...driversHandlers);
-    const onSuccess = vi.fn();
-    const wrapper = createWrapper();
-    const { result } = renderHook(
-      () => useDeleteDriver({ mutationConfig: { onSuccess } }),
-      { wrapper },
+describe("dossier conducteur d'un patient", () => {
+  const patient = {
+    id: 2,
+    numero_identifiant: 'PAT-2026-002',
+    has_driver: true,
+  };
+  const liste = (driver_id: number | null) =>
+    http.get('http://localhost:8000/depistage/patients/', () =>
+      HttpResponse.json({
+        count: 2,
+        next: null,
+        previous: null,
+        // La recherche peut rendre un autre patient : seul l'id fait foi.
+        results: [
+          { id: 9, driver_id: 77 },
+          { id: 2, driver_id },
+        ],
+      }),
     );
 
-    result.current.mutate(1);
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(onSuccess).toHaveBeenCalledOnce();
+  test('actif : rend la fiche du conducteur', async () => {
+    server.use(...driversHandlers, liste(1));
+    await expect(getDossierConducteur(patient)).resolves.toMatchObject({
+      etat: 'actif',
+      driver: { numero_permis: 'SN-00001' },
+    });
   });
 
-  test("appelle l'endpoint correct DELETE /conducteurs/:id/delete/", async () => {
-    server.use(...driversHandlers);
-    let capturedUrl = '';
-    server.use(
-      http.delete(
-        'http://localhost:8000/conducteurs/:id/delete/',
-        ({ request }) => {
-          capturedUrl = request.url;
-          return new HttpResponse(null, { status: 204 });
-        },
-      ),
-    );
-
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDeleteDriver(), { wrapper });
-
-    result.current.mutate(3);
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(capturedUrl).toContain('/conducteurs/3/delete/');
+  test('archivé : le 404 dit que le statut a été retiré', async () => {
+    server.use(...driversHandlers, liste(555));
+    await expect(getDossierConducteur(patient)).resolves.toEqual({
+      etat: 'archive',
+      driverId: 555,
+    });
   });
 
-  test("entre en état error si l'API retourne 500", async () => {
+  test('aucun dossier', async () => {
+    server.use(...driversHandlers, liste(null));
+    await expect(getDossierConducteur(patient)).resolves.toEqual({
+      etat: 'aucun',
+    });
+  });
+
+  test("une panne n'est pas prise pour un statut retiré", async () => {
     server.use(
-      http.delete(
-        'http://localhost:8000/conducteurs/:id/delete/',
+      liste(1),
+      http.get(
+        'http://localhost:8000/conducteurs/1/',
         () => new HttpResponse(null, { status: 500 }),
       ),
     );
-
-    const wrapper = createWrapper();
-    const { result } = renderHook(() => useDeleteDriver(), { wrapper });
-
-    result.current.mutate(1);
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    await expect(getDossierConducteur(patient)).rejects.toBeTruthy();
   });
 });

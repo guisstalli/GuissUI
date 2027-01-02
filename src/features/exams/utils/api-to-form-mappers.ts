@@ -9,9 +9,9 @@ import type {
   PerimetryApi,
   ConclusionApi,
   VisionBinoculaireApi,
-  MedicalHistoryApi,
 } from '../types/api-schemas';
 import {
+  PAPILLE_EXPLICATIONS,
   PTOSIS_TYPES,
   STADES_BASSE_VISION,
   type ExamenAdditionel,
@@ -27,7 +27,6 @@ import type {
   Perimetry,
   Conclusion,
   VisionBinoculaire,
-  MedicalHistory,
   ClinicalCheckChild,
   Segment,
   Pbo,
@@ -90,7 +89,8 @@ export const mapVisualAcuityApiToForm = (
     parinaud_og: toNumber(data.parinaud_og),
     // Dossier ancien : seul l'ancien champ unique existe, il se lit comme « deux yeux ».
     parinaud_odg: toNumber(data.parinaud_odg ?? data.parinaud),
-    correction: data.correction ?? false,
+    correction: data.correction ?? null,
+    porte_lunettes: data.porte_lunettes ?? null,
     avsc_od: toNumber(data.avsc_od),
     avsc_og: toNumber(data.avsc_og),
     avsc_odg: toNumber(data.avsc_odg),
@@ -134,7 +134,7 @@ export const mapRefractionApiToForm = (
 ): Refraction | undefined => {
   if (!data) return undefined;
   return {
-    correction: data.correction_prescrite ?? false,
+    correction: data.correction_prescrite ?? null,
     cycloplegie: data.cycloplegie ?? null,
     // Réfraction standard OD
     od_sphere: toNumber(data.od_s),
@@ -223,14 +223,14 @@ export const mapPlaintesApiToForm = (
   return {
     eye_symptom: (data.eye_symptom || []) as EyeSymptom[],
     autre: data.autre ?? null,
-    diplopie: data.diplopie ?? false,
+    diplopie: data.diplopie ?? null,
     diplopie_type: data.diplopie_type as DiplopieType | null,
-    strabisme: data.strabisme ?? false,
+    strabisme: data.strabisme ?? null,
     strabisme_type: data.strabisme_type as StrabismeType | null,
     strabisme_eye: data.strabisme_eye as Eye | null,
-    nystagmus: data.nystagmus ?? false,
+    nystagmus: data.nystagmus ?? null,
     nystagmus_eye: data.nystagmus_eye as Eye | null,
-    ptosis: data.ptosis ?? false,
+    ptosis: data.ptosis ?? null,
     ptosis_eye: data.ptosis_eye as Eye | null,
     // Un type inconnu (ancienne liste) se lit comme « pas de type » : il est facultatif.
     ptosis_type: (PTOSIS_TYPES.find((t) => t === data.ptosis_type) ??
@@ -280,6 +280,8 @@ export const mapBiomicroscopyPosteriorApiToForm = (
     vitre_autres: data.vitre_autres ?? null,
     papille: data.papille as BiomicroscopyPosterior['papille'],
     papille_autres: data.papille_autres ?? null,
+    papille_explication:
+      PAPILLE_EXPLICATIONS.find((e) => e === data.papille_explication) ?? null,
     macula: data.macula as BiomicroscopyPosterior['macula'],
     retine_peripherique:
       data.retine_peripherique as BiomicroscopyPosterior['retine_peripherique'],
@@ -379,29 +381,5 @@ export const mapClinicalCheckChildApiToForm = (data: {
     reflet_pupillaire_detail: data.reflet_pupillaire_detail ?? null,
     fond_oeil: data.fo as ClinicalCheckChild['fond_oeil'],
     fo_detail: data.fo_detail ?? null,
-  };
-};
-
-/**
- * Mappe les données API de Medical History vers les données de formulaire
- */
-export const mapMedicalHistoryApiToForm = (
-  data: MedicalHistoryApi | null | undefined,
-): MedicalHistory | undefined => {
-  if (!data) return undefined;
-  return {
-    id: data.id,
-    patient: data.patient,
-    has_antecedents: data.has_antecedents ?? null,
-    has_antecedents_medico_chirurgicaux:
-      data.has_antecedents_medico_chirurgicaux ?? false,
-    antecedents_medico_chirurgicaux: data.antecedents_medico_chirurgicaux || [],
-    has_pathologie_ophtalmologique:
-      data.has_pathologie_ophtalmologique ?? false,
-    pathologie_ophtalmologique: data.pathologie_ophtalmologique || [],
-    familial: (data.familial || []) as MedicalHistory['familial'],
-    autre_familial_detail: data.autre_familial_detail ?? null,
-    uses_screen: data.uses_screen ?? false,
-    screen_time_hours_per_day: data.screen_time_hours_per_day ?? null,
   };
 };

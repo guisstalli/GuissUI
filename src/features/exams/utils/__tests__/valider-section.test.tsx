@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
 import * as z from 'zod';
 
+import { rattacherBase } from '../base-saisie';
 import { validerSection } from '../valider-section';
 
 /**
@@ -80,7 +81,36 @@ describe('validerSection', () => {
     });
 
     expect(ok).toBe(false);
-    expect(signaler).toHaveBeenCalledWith("Précisez l'œil affecté");
+    expect(signaler).toHaveBeenCalledWith("Plaintes : Précisez l'œil affecté");
+  });
+
+  it("ne juge pas une valeur ancienne que la personne n'a pas touchée", async () => {
+    const form = monterFormulaire({
+      refraction: { og_cylinder: 12 },
+      plaintes: { nystagmus: true, nystagmus_eye: null },
+    });
+    rattacherBase(form.current.control, () => ({
+      refraction: { og_cylinder: '12.000' },
+      plaintes: { nystagmus: true, nystagmus_eye: null },
+    }));
+    const signaler = vi.fn();
+    const valider = () =>
+      validerSection(form.current, ['refraction', 'plaintes'], signaler);
+
+    let ok = false;
+    await act(async () => {
+      ok = await valider();
+    });
+    expect(ok).toBe(true);
+
+    act(() => form.current.setValue('refraction.og_cylinder', 11));
+    await act(async () => {
+      ok = await valider();
+    });
+    expect(ok).toBe(false);
+    expect(form.current.getFieldState('refraction.og_cylinder').error).toEqual(
+      expect.objectContaining({ message: expect.stringMatching(/8/) }),
+    );
   });
 
   it("ne bloque pas sur une section qu'on n'enregistre pas", async () => {

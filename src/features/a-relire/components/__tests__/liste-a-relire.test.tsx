@@ -12,7 +12,6 @@ import {
   within,
 } from '@/testing/test-utils';
 
-import { CompteurARelire } from '../compteur-a-relire';
 import { ListeARelire } from '../liste-a-relire';
 
 const comptes = {
@@ -36,7 +35,10 @@ const ligne = (surcharge: Record<string, unknown> = {}) => ({
   examen_id: 12,
   numero_examen: 'EX-0012',
   patient_id: 4,
+  patient_nom: 'DIOP',
+  patient_prenom: 'Awa',
   site_id: 1,
+  site_nom: 'Site A',
   date: '2026-12-10',
   motifs: ['sans_conclusion'],
   ...surcharge,
@@ -82,21 +84,37 @@ describe('Liste « À relire »', () => {
 
     rendre();
 
-    const lien = await screen.findByRole('link', { name: 'Examen EX-0012' });
+    const lien = await screen.findByRole('link', { name: /DIOP Awa/ });
     expect(lien).toHaveAttribute('href', '/exams/adult/12');
-    expect(screen.getAllByRole('row')).toHaveLength(2); // en-tête + 1 examen
-    // Les pastilles de la ligne, hors onglets (qui portent les mêmes libellés).
-    const rangee = screen.getAllByRole('row')[1];
-    expect(rangee).toHaveTextContent(
-      'Mesures faites, sans conclusion médicale',
+    expect(lien).toHaveTextContent('Adulte');
+    expect(lien).toHaveTextContent('Site A · 10/12/2026');
+    expect(lien).toHaveTextContent('Mesures faites, sans conclusion médicale');
+    expect(lien).toHaveTextContent("Drapeau rouge qu'aucun médecin n'a ouvert");
+    expect(
+      within(
+        screen.getByRole('list', { name: 'Examens à relire' }),
+      ).getAllByRole('listitem'),
+    ).toHaveLength(1);
+  });
+
+  test('sans identité dans la réponse, la ligne garde le numéro de dossier', async () => {
+    server.use(
+      overview(),
+      http.get(`${env.API_URL}/analytics/a-relire/`, () =>
+        HttpResponse.json({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [ligne({ patient_nom: null, patient_prenom: null })],
+        }),
+      ),
     );
-    expect(rangee).toHaveTextContent(
-      "Drapeau rouge qu'aucun médecin n'a ouvert",
-    );
-    expect(screen.getByRole('link', { name: 'Dossier n° 4' })).toHaveAttribute(
-      'href',
-      '/patients/4',
-    );
+
+    rendre();
+
+    expect(
+      await screen.findByRole('link', { name: /Dossier n° 4/ }),
+    ).toBeVisible();
   });
 
   test('une conclusion préparée par la saisie apparaît avec son motif (PRE-8)', async () => {
@@ -116,8 +134,7 @@ describe('Liste « À relire »', () => {
 
     rendre();
 
-    await screen.findByRole('link', { name: 'Examen EX-0012' });
-    const rangee = screen.getAllByRole('row')[1];
+    const rangee = await screen.findByRole('link', { name: /DIOP Awa/ });
     expect(rangee).toHaveTextContent('Conclusion préparée, à valider');
     expect(rangee).toHaveTextContent(
       'Conclusion saisie avant la règle, à viser',
@@ -160,7 +177,7 @@ describe('Liste « À relire »', () => {
     rendre();
 
     expect(
-      await screen.findByRole('link', { name: 'Examen EX-0012' }),
+      await screen.findByRole('link', { name: /DIOP Awa/ }),
     ).toHaveAttribute('href', '/exams/child/9');
   });
 
@@ -241,48 +258,10 @@ describe('Liste « À relire »', () => {
     rendre();
 
     expect(
-      await screen.findByText('Impossible de charger la liste'),
+      await screen.findByText(/Impossible de charger la liste/),
     ).toBeVisible();
     expect(
       screen.queryByText('Aucun examen à relire.'),
     ).not.toBeInTheDocument();
-  });
-});
-
-describe('Compteur « À relire » du tableau de bord', () => {
-  test('affiche le total et un lien par motif', async () => {
-    server.use(overview());
-
-    rtlRender(
-      <QueryClientProvider client={client()}>
-        <CompteurARelire />
-      </QueryClientProvider>,
-    );
-
-    expect(
-      await screen.findByText(
-        (_, el) =>
-          el?.tagName === 'P' && el.textContent === '5 examens à relire',
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: /Drapeau rouge.*2/ }),
-    ).toHaveAttribute('href', '/a-relire?motif=drapeau_rouge');
-  });
-
-  test("n'affiche rien quand la vue d'ensemble est refusée", async () => {
-    server.use(
-      http.get(`${env.API_URL}/analytics/overview/`, () =>
-        HttpResponse.json({ detail: 'non' }, { status: 403 }),
-      ),
-    );
-
-    const { container } = rtlRender(
-      <QueryClientProvider client={client()}>
-        <CompteurARelire />
-      </QueryClientProvider>,
-    );
-
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });

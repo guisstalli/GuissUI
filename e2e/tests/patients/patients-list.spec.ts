@@ -1,69 +1,72 @@
 import { test, expect } from '../../fixtures/auth-request';
 
-test('liste des patients chargée avec au moins 1 patient', async ({ page }) => {
+/** Une seule liste : adultes, enfants et conducteurs, filtrée par les tuiles. */
+test.beforeEach(async ({ page }) => {
   await page.goto('/patients');
-  await page.waitForLoadState('networkidle');
-  const rows = page.locator('table tbody tr, [data-testid="patient-row"]');
-  await expect(rows.first()).toBeVisible({ timeout: 8000 });
+  await expect(
+    page.getByRole('group', { name: 'Type de patient' }),
+  ).toBeVisible({ timeout: 8000 });
 });
 
-test('filtre Adulte affiche seulement les adultes', async ({ page }) => {
-  await page.goto('/patients');
-  await page.waitForLoadState('networkidle');
-  const adulteFilter = page
-    .getByRole('button', { name: /adulte/i })
-    .or(page.getByRole('radio', { name: /adulte/i }));
-  if (await adulteFilter.isVisible()) {
-    await adulteFilter.click();
-    await page.waitForLoadState('networkidle');
-  }
-  await expect(page.getByText(/adulte/i).first()).toBeVisible();
+test('s’ouvre sur les adultes, avec au moins une fiche', async ({ page }) => {
+  await expect(
+    page.getByRole('button', { name: /Adultes/ }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('table tbody tr').first()).toBeVisible({
+    timeout: 8000,
+  });
 });
 
-test('filtre Enfant affiche seulement les enfants', async ({ page }) => {
-  await page.goto('/patients');
-  await page.waitForLoadState('networkidle');
-  const enfantFilter = page
-    .getByRole('button', { name: /enfant/i })
-    .or(page.getByRole('radio', { name: /enfant/i }));
-  if (await enfantFilter.isVisible()) {
-    await enfantFilter.click();
-    await page.waitForLoadState('networkidle');
-  }
-  await expect(page.getByText(/enfant/i).first()).toBeVisible();
+for (const [tuile, type, adresse] of [
+  ['Enfants', 'Enfant', /type=enfant/],
+  ['Conducteurs', 'Conducteur', /type=conducteur/],
+] as const) {
+  test(`la tuile ${tuile} filtre la liste`, async ({ page }) => {
+    await page.getByRole('button', { name: new RegExp(tuile) }).click();
+    await expect(page).toHaveURL(adresse);
+    await expect(
+      page.locator('table').getByText(type, { exact: true }).first(),
+    ).toBeVisible({ timeout: 8000 });
+  });
+}
+
+test('la recherche porte sur tous les types', async ({ page }) => {
+  const nom = await page
+    .locator('table a[href^="/patients/"]')
+    .first()
+    .innerText();
+  const mot = nom.trim().split(/\s+/).pop() ?? nom;
+  await page.getByRole('searchbox', { name: 'Nom ou téléphone' }).fill(mot);
+  await expect(
+    page.getByRole('button', { name: /Adultes/ }),
+  ).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    page.locator('table').getByText(new RegExp(mot, 'i')).first(),
+  ).toBeVisible({ timeout: 8000 });
 });
 
-test('recherche par nom filtre les résultats', async ({ page }) => {
-  await page.goto('/patients');
-  await page.waitForLoadState('networkidle');
-  const searchInput = page
-    .getByPlaceholder(/recherche|search/i)
-    .or(page.getByRole('searchbox'));
-  if (await searchInput.isVisible()) {
-    await searchInput.fill('Diallo');
-    await page.waitForLoadState('networkidle');
-    await expect(page.getByText(/Diallo/i).first()).toBeVisible({
-      timeout: 5000,
-    });
-  }
+test('« Ouvrir » mène à la fiche, sur l’onglet Examens', async ({ page }) => {
+  await page
+    .getByRole('link', { name: /^Ouvrir la fiche de/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/patients\/\d+/, { timeout: 8000 });
+  await expect(page.getByRole('tab', { name: 'Examens' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+    { timeout: 8000 },
+  );
+  await expect(page.getByRole('tab', { name: 'Identité' })).toBeVisible();
 });
 
-test('clic sur nom patient navigue vers détail', async ({ page }) => {
-  await page.goto('/patients');
-  await page.waitForLoadState('networkidle');
-  const firstPatientLink = page
-    .locator(
-      'table a[href*="/patients/"], [data-testid="patient-row"] a[href*="/patients/"]',
-    )
-    .first();
-  if (await firstPatientLink.isVisible()) {
-    const href = await firstPatientLink.getAttribute('href');
-    await firstPatientLink.click();
-    await page
-      .waitForURL((url) => url.pathname !== '/patients', { timeout: 8000 })
-      .catch(() => {});
-    if (href) {
-      expect(page.url()).toContain('/patients/');
-    }
-  }
+test('la page reste cliquable après la fermeture de « Nouveau patient »', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Nouveau patient' }).click();
+  const fenetre = page.getByRole('dialog', { name: 'Nouveau patient' });
+  await expect(fenetre).toBeVisible();
+  await fenetre.getByRole('button', { name: 'Fermer' }).click();
+  await expect(fenetre).toBeHidden();
+  await page.getByRole('button', { name: /Enfants/ }).click();
+  await expect(page).toHaveURL(/type=enfant/);
 });
