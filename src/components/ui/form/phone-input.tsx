@@ -3,6 +3,7 @@
 import * as React from 'react';
 import RPNInput, { type Country, type Value } from 'react-phone-number-input';
 
+import { classeChamp } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 export type PhoneInputProps = Omit<
@@ -41,11 +42,7 @@ const PhoneInput = React.forwardRef<
       onChange={(next) => onChange?.((next ?? '') as string)}
       className={cn('flex items-center gap-2', className)}
       numberInputProps={{
-        className: cn(
-          'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors',
-          'placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-          'disabled:cursor-not-allowed disabled:opacity-50',
-        ),
+        className: classeChamp,
       }}
       {...props}
     />
