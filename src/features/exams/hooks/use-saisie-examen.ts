@@ -12,6 +12,7 @@ import {
 } from '@/lib/brouillons-examen';
 import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 
+import { rattacherBase } from '../utils/base-saisie';
 import type { BlocsServeur } from '../utils/blocs-examen';
 import { estExamenModifie } from '../utils/examen-modifie';
 import { setSectionValues } from '../utils/form-hydration';
@@ -105,6 +106,10 @@ export function useSaisieExamen<
   const hydratationRef = useRef(false);
 
   const [conflits, setConflits] = useState<ConflitChamp[]>([]);
+
+  useEffect(() => {
+    rattacherBase(form.control, () => baseRef.current);
+  }, [form.control]);
 
   const valeursDe = useCallback(
     (bloc: string): Valeurs =>

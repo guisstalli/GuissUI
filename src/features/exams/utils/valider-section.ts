@@ -1,5 +1,84 @@
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 
+import { baseDe } from './base-saisie';
+import { memeValeur, type Valeurs } from './fusion-saisie';
+
+export interface ErreurSaisie {
+  /** Chemin du champ dans le formulaire : `refraction.od_axis`. */
+  chemin: string;
+  message: string;
+}
+
+/**
+ * Champs jugés ENSEMBLE par une règle. Un groupe resté tel que le serveur l'a
+ * rendu n'est pas jugé : comme l'API, on ne bloque pas un dossier ancien sur
+ * une valeur que la personne n'a pas touchée.
+ */
+const GROUPES: Record<string, RegExp[]> = {
+  visualAcuity: [
+    /^(porte_lunettes|avac_(od|og|odg)(_stade)?)$/,
+    /^avsc_od/,
+    /^avsc_og/,
+  ],
+  refraction: [
+    /^od_(sphere|cylinder|axis)$/,
+    /^og_(sphere|cylinder|axis)$/,
+    /^correction$|_avec_correction$/,
+  ],
+  plaintes: [
+    /^(eye_symptom|autre)$/,
+    /^diplopie/,
+    /^strabisme/,
+    /^nystagmus/,
+    /^ptosis/,
+  ],
+  bp_sg_anterieur: [
+    /^cornee/,
+    /^iris/,
+    /^(transparence|type_anomalie|quantite_anomalie)/,
+  ],
+  bp_sg_posterieur: [/^vitre/, /^(papille|cd$)/, /^retine/],
+};
+
+/** L'API rejuge ces acuités dès que le bloc part, même inchangées. */
+const ACUITE_PRESCRITE = /^avac_(od|og|odg)_prescrite$/;
+
+function champsJugesAvec(
+  bloc: string,
+  champ: string,
+  cles: string[],
+): string[] {
+  if (bloc === 'visualAcuity' && ACUITE_PRESCRITE.test(champ)) return cles;
+  const groupe = GROUPES[bloc.split('.').pop() ?? bloc]?.find((motif) =>
+    motif.test(champ),
+  );
+  return groupe ? cles.filter((cle) => groupe.test(cle)) : [champ];
+}
+
+/** Erreurs des champs donnés, sans celles que porte déjà un dossier ancien. */
+export async function erreursDeSaisie<T extends FieldValues>(
+  form: UseFormReturn<T>,
+  champs: readonly string[],
+): Promise<ErreurSaisie[]> {
+  const base = baseDe(form.control);
+  const erreurs = aplatir(await erreursDuResolveur(form, [...champs])).filter(
+    ({ chemin }) =>
+      champs.some((c) => chemin === c || chemin.startsWith(`${c}.`)),
+  );
+  return erreurs.filter(({ chemin }) => {
+    const bloc = Object.keys(base).find((b) => chemin.startsWith(`${b}.`));
+    if (!bloc) return true;
+    const champ = chemin.slice(bloc.length + 1).split('.')[0];
+    const courant = (form.getValues as (nom: string) => Valeurs | undefined)(
+      bloc,
+    );
+    const cles = Object.keys({ ...base[bloc], ...courant });
+    return champsJugesAvec(bloc, champ, cles).some(
+      (cle) => !memeValeur(base[bloc]?.[cle], courant?.[cle]),
+    );
+  });
+}
+
 /**
  * Valide les champs d'une section AVANT de l'enregistrer.
  *
@@ -18,44 +97,45 @@ export async function validerSection<T extends FieldValues>(
   champs: Path<T>[],
   signaler: (message: string) => void,
 ): Promise<boolean> {
-  const valide = await form.trigger(champs);
-  if (valide) return true;
-
-  // `form.formState.errors` est un proxy qui ne se remplit que pour un
-  // composant ABONNÉ au rendu : vide depuis un gestionnaire de clic.
-  // Depuis react-hook-form 7.93, `trigger()` ne conserve plus non plus les
-  // erreurs imbriquées d'un champ NON enregistré (ces écrans lisent
-  // `getValues()`). On relit donc les messages en réexécutant le résolveur du
-  // formulaire sur les valeurs courantes ; l'état interne reste le repli.
-  const erreurs =
-    (await erreursDuResolveur(form, champs)) ??
-    (form.control as unknown as { _formState?: { errors?: unknown } })
-      ._formState?.errors ??
-    form.formState.errors;
-
-  signaler(premierMessage(erreurs, champs));
+  const erreurs = await afficherErreurs(form, champs);
+  if (erreurs.length === 0) return true;
+  signaler(erreurs[0].message);
   return false;
 }
 
-/** Premier message d'erreur de la section, pour dire QUOI corriger. */
-function premierMessage(erreurs: unknown, champs: string[]): string {
-  const parDefaut = 'Certains champs ne respectent pas les règles de saisie.';
-  const trouve = (noeud: unknown): string | null => {
-    if (!noeud || typeof noeud !== 'object') return null;
-    const message = (noeud as { message?: unknown }).message;
-    if (typeof message === 'string' && message.trim()) return message;
-    for (const valeur of Object.values(noeud as Record<string, unknown>)) {
-      const trouvee = trouve(valeur);
-      if (trouvee) return trouvee;
-    }
-    return null;
-  };
+/** Montre sous chaque champ son erreur, et retire celles qui ne valent plus. */
+export async function afficherErreurs<T extends FieldValues>(
+  form: UseFormReturn<T>,
+  champs: readonly string[],
+): Promise<ErreurSaisie[]> {
+  const erreurs = await erreursDeSaisie(form, champs);
+  form.clearErrors(champs as Path<T>[]);
+  erreurs.forEach(({ chemin, message }) =>
+    form.setError(chemin as Path<T>, { type: 'saisie', message }),
+  );
+  return erreurs;
+}
 
-  for (const champ of champs) {
-    const message = trouve((erreurs as Record<string, unknown>)?.[champ]);
-    if (message) return message;
+const MESSAGE_PAR_DEFAUT =
+  'Certains champs ne respectent pas les règles de saisie.';
+
+function aplatir(noeud: unknown, chemin = ''): ErreurSaisie[] {
+  if (!noeud || typeof noeud !== 'object') return [];
+  const { message, type } = noeud as { message?: unknown; type?: unknown };
+  if (typeof type === 'string') {
+    return [
+      {
+        chemin,
+        message:
+          typeof message === 'string' && message.trim()
+            ? message
+            : MESSAGE_PAR_DEFAUT,
+      },
+    ];
   }
-  return parDefaut;
+  return Object.entries(noeud).flatMap(([cle, valeur]) =>
+    cle === 'ref' ? [] : aplatir(valeur, chemin ? `${chemin}.${cle}` : cle),
+  );
 }
 
 type Resolveur = (
@@ -64,30 +144,25 @@ type Resolveur = (
   options: { names: string[]; fields: unknown; criteriaMode?: string },
 ) => Promise<{ errors?: unknown }>;
 
+/**
+ * Le résolveur est relu directement : depuis un gestionnaire de clic,
+ * `form.formState.errors` est un proxy vide, et `trigger()` ne dit pas quels
+ * champs sont en cause.
+ */
 async function erreursDuResolveur<T extends FieldValues>(
   form: UseFormReturn<T>,
   champs: string[],
 ): Promise<unknown> {
-  const options = (
+  const { _options: options, _fields: champsConnus } =
     form.control as unknown as {
       _options?: { resolver?: Resolveur; context?: unknown };
       _fields?: unknown;
-    }
-  )._options;
+    };
   if (!options?.resolver) return null;
-  try {
-    const { errors } = await options.resolver(
-      form.getValues(),
-      options.context,
-      {
-        names: champs,
-        fields:
-          (form.control as unknown as { _fields?: unknown })._fields ?? {},
-        criteriaMode: 'firstError',
-      },
-    );
-    return errors ?? null;
-  } catch {
-    return null;
-  }
+  const { errors } = await options.resolver(form.getValues(), options.context, {
+    names: champs,
+    fields: champsConnus ?? {},
+    criteriaMode: 'firstError',
+  });
+  return errors ?? null;
 }

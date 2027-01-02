@@ -28,7 +28,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
 | `/exams` | Tous les examens. `?type=adulte`, `enfant` ou `conducteur` ; `?etat=cours` ou `fini` | `exams.read` | `exams.read`. Suppression : `exams:delete`. Site : `exams:edit-site` | [exams](MODULES.md#exams) |
-| `/exams/adult/[id]` | Saisie d'un examen adulte. `new` à la place du numéro crée l'examen | — | Ordonnance et conclusion : selon le rôle | [exams](MODULES.md#exams) |
+| `/exams/adult/[id]` | Saisie d'un examen adulte, par étapes. `new` à la place du numéro crée l'examen. `?section=technical&sub=refraction` ouvre un écran précis | — | Ordonnance et conclusion : selon le rôle | [exams](MODULES.md#exams) |
 | `/exams/child/[id]` | Saisie d'un examen enfant, même principe | — | Ordonnance et conclusion : selon le rôle | [exams](MODULES.md#exams) |
 
 ## Suivi, statistiques et IA

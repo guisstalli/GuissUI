@@ -40,14 +40,14 @@ export const TYPE_ADDICTION_LABELS: Record<
   z.infer<typeof TypeAddictionEnum>,
   string
 > = {
-  TABAGISME: 'Tabagisme',
+  TABAGISME: 'Tabac',
   ALCOOL: 'Alcool',
-  AUTRES: 'Autres',
+  AUTRES: 'Autre',
 };
 
 export const FAMILIAL_LABELS: Record<z.infer<typeof FamilialEnum>, string> = {
   CECITE: 'Cécité',
-  GPAO: 'GPAO',
+  GPAO: 'Glaucome (GPAO)',
   AMETROPIE: 'Amétropie',
   MYOPIE: 'Myopie',
   CATARACTE: 'Cataracte',
@@ -146,16 +146,16 @@ export const AntecedentSchema = z.object({
   patient: z.number(),
   // null = « non renseigné » (C25)
   has_antecedents: z.boolean().nullable().optional(),
-  has_antecedents_medico_chirurgicaux: z.boolean().optional(),
+  has_antecedents_medico_chirurgicaux: z.boolean().nullable().optional(),
   antecedents_medico_chirurgicaux: z.array(z.string().max(255)).optional(),
-  has_pathologie_ophtalmologique: z.boolean().optional(),
+  has_pathologie_ophtalmologique: z.boolean().nullable().optional(),
   pathologie_ophtalmologique: z.array(z.string().max(255)).optional(),
   familial: z.array(FamilialEnum).optional(),
   autre_familial_detail: z.string().max(255).nullable().optional(),
   uses_screen: z.boolean().nullable().optional(),
   screen_time_hours_per_day: z.number().int().min(0).nullable().optional(),
   // Addictions (conducteurs)
-  addiction: z.boolean().optional(),
+  addiction: z.boolean().nullable().optional(),
   type_addiction: z.array(TypeAddictionEnum).optional(),
   autre_addiction_detail: z.string().max(255).nullable().optional(),
   tabagisme_detail: z.string().max(50).nullable().optional(),
@@ -170,16 +170,16 @@ export const AntecedentCreateSchema = z.object({
   patient: z.number(),
   // null = « non renseigné » (C25)
   has_antecedents: z.boolean().nullable().optional(),
-  has_antecedents_medico_chirurgicaux: z.boolean().optional(),
+  has_antecedents_medico_chirurgicaux: z.boolean().nullable().optional(),
   antecedents_medico_chirurgicaux: z.array(z.string().max(255)).optional(),
-  has_pathologie_ophtalmologique: z.boolean().optional(),
+  has_pathologie_ophtalmologique: z.boolean().nullable().optional(),
   pathologie_ophtalmologique: z.array(z.string().max(255)).optional(),
   familial: z.array(FamilialEnum).optional(),
   autre_familial_detail: z.string().max(255).nullable().optional(),
   uses_screen: z.boolean().nullable().optional(),
   screen_time_hours_per_day: z.number().int().min(0).nullable().optional(),
   // Addictions (conducteurs)
-  addiction: z.boolean().optional(),
+  addiction: z.boolean().nullable().optional(),
   type_addiction: z.array(TypeAddictionEnum).optional(),
   autre_addiction_detail: z.string().max(255).nullable().optional(),
   tabagisme_detail: z.string().max(50).nullable().optional(),

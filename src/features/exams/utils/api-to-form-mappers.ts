@@ -12,6 +12,7 @@ import type {
   MedicalHistoryApi,
 } from '../types/api-schemas';
 import {
+  PAPILLE_EXPLICATIONS,
   PTOSIS_TYPES,
   STADES_BASSE_VISION,
   type ExamenAdditionel,
@@ -91,6 +92,7 @@ export const mapVisualAcuityApiToForm = (
     // Dossier ancien : seul l'ancien champ unique existe, il se lit comme « deux yeux ».
     parinaud_odg: toNumber(data.parinaud_odg ?? data.parinaud),
     correction: data.correction ?? false,
+    porte_lunettes: data.porte_lunettes ?? null,
     avsc_od: toNumber(data.avsc_od),
     avsc_og: toNumber(data.avsc_og),
     avsc_odg: toNumber(data.avsc_odg),
@@ -134,7 +136,7 @@ export const mapRefractionApiToForm = (
 ): Refraction | undefined => {
   if (!data) return undefined;
   return {
-    correction: data.correction_prescrite ?? false,
+    correction: data.correction_prescrite ?? null,
     cycloplegie: data.cycloplegie ?? null,
     // Réfraction standard OD
     od_sphere: toNumber(data.od_s),
@@ -280,6 +282,8 @@ export const mapBiomicroscopyPosteriorApiToForm = (
     vitre_autres: data.vitre_autres ?? null,
     papille: data.papille as BiomicroscopyPosterior['papille'],
     papille_autres: data.papille_autres ?? null,
+    papille_explication:
+      PAPILLE_EXPLICATIONS.find((e) => e === data.papille_explication) ?? null,
     macula: data.macula as BiomicroscopyPosterior['macula'],
     retine_peripherique:
       data.retine_peripherique as BiomicroscopyPosterior['retine_peripherique'],

@@ -1,17 +1,19 @@
 'use client';
 
-import { AlertCircle } from 'lucide-react';
+import { Lock } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import { Header } from '@/components/layouts/header';
 import { AppSidebar } from '@/components/layouts/sidebar';
-import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from '@/components/ui/resizable';
+  EtatErreurDroits,
+  EtatVerificationDroits,
+} from '@/components/ui/can/etats-droits';
+import { DicteeNonRelueNotice } from '@/components/ui/dictation/dictee-non-relue-notice';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
 import { SidebarInset } from '@/components/ui/sidebar';
 import {
   useDownloadChildReport,
@@ -35,29 +37,39 @@ import {
 } from '@/features/exams/components/ordonnance-form-dialog';
 import {
   LARGEUR_PANNEAU_EXAMEN,
-  PanneauExamenRepliable,
-} from '@/features/exams/components/panneau-examen-repliable';
+  PanneauEtapes,
+} from '@/features/exams/components/panneau-etapes';
+import { useDroitsSaisie } from '@/features/exams/hooks/use-droits-saisie';
 import type { SaisieExamen } from '@/features/exams/hooks/use-saisie-examen';
-import type { ConclusionApi } from '@/features/exams/types/api-schemas';
+import type { ExamenChildDetailApi } from '@/features/exams/types/api-schemas';
 import { type ChildExamFormValues } from '@/features/exams/types/child-exam';
 import {
   Section,
   TechnicalSubsection,
   ClinicalSubsection,
   ComplementarySubsection,
-  SectionStatus,
-  sections,
 } from '@/features/exams/types/child-exam-page';
 import { conclusionEstAValider } from '@/features/exams/utils/conclusion-status';
-import { BanniereAntecedents } from '@/features/patients/components/banniere-antecedents';
-import { ActionsSignalementExamen } from '@/features/signalements/components/actions-signalement-examen';
+import {
+  avancementEnfant,
+  etapeOuverte,
+  etapesExamen,
+  type IdEtape,
+} from '@/features/exams/utils/etapes-examen';
+import { useAntecedent } from '@/features/patients/api/antecedent';
+import { MedicalHistoryForm } from '@/features/patients/components/medical-history-form';
+import { antecedentsDemandes } from '@/features/patients/utils/antecedents-demandes';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useUser } from '@/lib/auth';
-import { cn } from '@/lib/utils';
+import { accueilDuRole } from '@/lib/authorization';
+import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
+
+import { GarderMonte } from '../../_garder-monte';
 
 interface ChildExamContentProps {
   examId: string;
   numericExamId: number;
+  examen: ExamenChildDetailApi | undefined;
   patient: {
     id: string;
     firstName: string;
@@ -78,7 +90,6 @@ interface ChildExamContentProps {
   setComplementarySubsection: (s: ComplementarySubsection) => void;
   showSaveDialog: boolean;
   setShowSaveDialog: (b: boolean) => void;
-  sectionStatus: SectionStatus;
   handleSaveTechnical: () => void;
   handleSaveClinical: () => void;
   handleSaveComplementary: () => void;
@@ -87,8 +98,6 @@ interface ChildExamContentProps {
   clinicalExamId?: number;
   /** Champs dictés enregistrés sans relecture, renvoyés par l'API. */
   dicteeNonRelue?: readonly string[];
-  /** PRE-8 : conclusion préparée par la saisie, en attente d'un médecin. */
-  conclusion?: ConclusionApi | null;
   simplifiedClinicalExam: boolean;
   onToggleSimplifiedClinicalExam: (enabled: boolean) => void;
   isComplete: boolean;
@@ -104,6 +113,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
   const {
     examId,
     numericExamId,
+    examen,
     patient,
     form,
     saisie,
@@ -117,7 +127,6 @@ export function ChildExamContent(props: ChildExamContentProps) {
     setComplementarySubsection,
     showSaveDialog,
     setShowSaveDialog,
-    sectionStatus,
     handleSaveTechnical,
     handleSaveClinical,
     handleSaveComplementary,
@@ -125,7 +134,6 @@ export function ChildExamContent(props: ChildExamContentProps) {
     isSaving,
     clinicalExamId,
     dicteeNonRelue,
-    conclusion,
     simplifiedClinicalExam,
     onToggleSimplifiedClinicalExam,
     isComplete,
@@ -136,17 +144,10 @@ export function ChildExamContent(props: ChildExamContentProps) {
     handleFinalizeExam,
     handleUncompleteExam,
   } = props;
+  const router = useRouter();
+  // PRE-8 : conclusion préparée par la saisie, en attente d'un médecin.
+  const conclusion = examen?.clinical_examen?.conclusion;
   const conclusionAValider = conclusionEstAValider(conclusion);
-
-  const visibleSections = sections.filter(
-    (s) =>
-      simplifiedClinicalExam ||
-      (s.id !== 'complementary' && s.id !== 'conclusion'),
-  );
-  const completedCount = visibleSections.filter(
-    (s) => sectionStatus[s.id],
-  ).length;
-  const totalCount = visibleSections.length;
 
   const estEtroit = useIsMobile(LARGEUR_PANNEAU_EXAMEN);
 
@@ -172,28 +173,53 @@ export function ChildExamContent(props: ChildExamContentProps) {
   const [medicamentDialogOpen, setMedicamentDialogOpen] = useState(false);
   const [optiqueDialogOpen, setOptiqueDialogOpen] = useState(false);
 
-  const handleSaveSection = () => {
-    // Un examen finalisé est en lecture seule : il doit être explicitement
-    // rouvert avant toute modification (intégrité du dossier médical).
-    if (isComplete) return;
-    if (activeSection === 'technical') handleSaveTechnical();
-    else if (activeSection === 'clinical') handleSaveClinical();
-    else if (activeSection === 'complementary') handleSaveComplementary();
-    else if (activeSection === 'conclusion') setShowSaveDialog(true);
-  };
+  // Étapes, selon les droits donnés par le serveur et ce qui est enregistré.
+  const { droits, connus, enErreur, refetch } = useDroitsSaisie();
+  const patientId = Number(patient.id);
+  const { data: antecedents } = useAntecedent({
+    patientId,
+    enabled: droits.patient,
+  });
+  const etapesPour = (ouverte?: IdEtape) =>
+    etapesExamen({
+      enfant: true,
+      termine: isComplete,
+      droits,
+      active: ouverte,
+      avancement: {
+        ...(examen && avancementEnfant(examen)),
+        antecedents: antecedentsDemandes(antecedents) ? 'fait' : 'vide',
+      },
+      sans: simplifiedClinicalExam ? [] : ['complementary', 'conclusion'],
+    });
+  const active = etapeOuverte(etapesPour(), activeSection);
+  const etapes = etapesPour(active);
+  const etape = etapes.find(({ id }) => id === active);
+  const lectureSeule = isComplete || (etape?.lectureSeule ?? true);
 
   const panneau = (
+    <PanneauEtapes
+      patient={{
+        nom: `${patient.firstName} ${patient.lastName}`,
+        age: patient.age,
+        sexe: examen?.patient.sex ?? '',
+        enfant: true,
+        conducteur: false,
+      }}
+      dateExamen={examen?.created}
+      site={examen?.site?.libelle}
+      termine={isComplete}
+      etapes={etapes}
+      active={active}
+      onOuvrir={(id) => setActiveSection(id as Section)}
+      retour={{ href: `/patients/${patient.id}`, texte: 'Retour au patient' }}
+      etroit={estEtroit}
+    />
+  );
+
+  const actions = (
     <ChildExamSidebar
       examId={examId}
-      patient={patient}
-      visibleSections={visibleSections}
-      completedCount={completedCount}
-      totalCount={totalCount}
-      activeSection={activeSection}
-      setActiveSection={setActiveSection}
-      sectionStatus={sectionStatus}
-      handleSaveSection={handleSaveSection}
-      isSaving={isSaving}
       isComplete={isComplete}
       isCompleting={isCompleting}
       isUncompleting={isUncompleting}
@@ -212,6 +238,12 @@ export function ChildExamContent(props: ChildExamContentProps) {
       setOptiqueDialogOpen={setOptiqueDialogOpen}
     />
   );
+  // Sans volet allégé, l'examen n'a pas d'étape Conclusion : ses actions
+  // restent sous la clinique.
+  const montrerActions =
+    !etape?.reservee &&
+    active === (simplifiedClinicalExam ? 'conclusion' : 'clinical') &&
+    (droits.conclusion || droits.clinique);
 
   return (
     <>
@@ -222,12 +254,6 @@ export function ChildExamContent(props: ChildExamContentProps) {
           title="Examen Enfant"
           soleil
           patientName={`${patient.lastName}, ${patient.firstName}`}
-          actions={
-            <ActionsSignalementExamen
-              typeExamen="enfant"
-              examenId={numericExamId}
-            />
-          }
         />
         <DicteeNonRelueNotice champs={dicteeNonRelue} />
 
@@ -254,89 +280,28 @@ export function ChildExamContent(props: ChildExamContentProps) {
             }
           />
 
-          <ResizablePanelGroup
-            direction="horizontal"
-            autoSaveId="guiss.exam.child.layout"
-            className="flex-1"
-          >
-            {!estEtroit && (
-              <>
-                {/* Section Navigation */}
-                <ResizablePanel
-                  id="nav"
-                  order={1}
-                  defaultSize={20}
-                  minSize={14}
-                  maxSize={32}
-                  className="min-w-0"
-                >
-                  {panneau}
-                </ResizablePanel>
-                <ResizableHandle withHandle />
-              </>
-            )}
+          {connus && !estEtroit && panneau}
 
-            {/* Main Content */}
-            <ResizablePanel
-              id="content"
-              order={2}
-              defaultSize={80}
-              minSize={50}
-              className="min-w-0"
-            >
-              <FormProvider {...form}>
-                <main className="size-full overflow-y-auto p-4 sm:p-6">
-                  {/* Antécédents jamais demandés : visible à chaque ouverture du
-                dossier, jamais bloquant. L'équipe projet a retenu qu'on n'arrête
-                pas une file de cent personnes sur un champ déclaratif —
-                mais un manque que rien ne montre ne se rattrape jamais. */}
-                  <div className="mb-4">
-                    <BanniereAntecedents patientId={Number(patient.id)} />
-                  </div>
-                  {/* Écran étroit : sections, puis panneau replié */}
-                  {estEtroit && (
-                    <>
-                      <div className="mb-4 flex flex-wrap rounded-lg border bg-card">
-                        {visibleSections.map((section) => (
-                          <button
-                            key={section.id}
-                            type="button"
-                            onClick={() => setActiveSection(section.id)}
-                            className={cn(
-                              'flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium',
-                              activeSection === section.id
-                                ? 'border-primary text-primary'
-                                : 'border-transparent text-muted-foreground hover:text-foreground',
-                            )}
-                          >
-                            <section.icon
-                              className="size-4"
-                              aria-hidden="true"
-                            />
-                            {section.title}
-                          </button>
-                        ))}
-                      </div>
-                      <PanneauExamenRepliable>{panneau}</PanneauExamenRepliable>
-                    </>
-                  )}
+          <FormProvider {...form}>
+            <main className="min-w-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+              {!connus &&
+                (enErreur ? (
+                  <EtatErreurDroits onReessayer={refetch} />
+                ) : (
+                  <EtatVerificationDroits />
+                ))}
+
+              {connus && (
+                <>
+                  {estEtroit && panneau}
 
                   {/* Examen finalisé = lecture seule tant qu'il n'est pas rouvert */}
                   {isComplete && (
-                    <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-                      <AlertCircle
-                        className="size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <p>
-                        Examen finalisé — lecture seule. Utilisez «&nbsp;Rouvrir
-                        l&apos;examen&nbsp;»{' '}
-                        {estEtroit
-                          ? 'dans « Actions de l’examen »'
-                          : 'dans la barre latérale'}{' '}
-                        pour le modifier.
-                      </p>
-                    </div>
+                    <Bandeau icone={Lock}>
+                      Examen terminé, en lecture seule.
+                      {droits.conclusion &&
+                        ` Pour le modifier, rouvrez-le depuis l’étape ${simplifiedClinicalExam ? 'Conclusion' : 'Clinique'}.`}
+                    </Bandeau>
                   )}
 
                   {!isComplete && (
@@ -347,9 +312,41 @@ export function ChildExamContent(props: ChildExamContentProps) {
                     />
                   )}
 
-                  <fieldset disabled={isComplete} className="min-w-0">
+                  <GarderMonte visible={active === 'antecedents'}>
+                    <MedicalHistoryForm
+                      patientId={patientId}
+                      lectureSeule={isComplete}
+                      suite={{
+                        libelle: droits.technique
+                          ? 'Enregistrer et continuer'
+                          : 'Enregistrer et patient suivant',
+                        onContinuer: () => {
+                          if (droits.technique) {
+                            setActiveSection('technical');
+                            setTechnicalSubsection('acuity');
+                            return;
+                          }
+                          useGardeNavigationStore
+                            .getState()
+                            .demanderAvant(() =>
+                              router.push(
+                                accueilDuRole(currentUser?.role).href,
+                              ),
+                            );
+                        },
+                      }}
+                    />
+                  </GarderMonte>
+
+                  {etape?.reservee && (
+                    <EtatVide icone={Lock}>
+                      Conclusion réservée au médecin et à l’agent de saisie.
+                    </EtatVide>
+                  )}
+
+                  <fieldset disabled={lectureSeule} className="min-w-0">
                     {/* TECHNIQUE */}
-                    {activeSection === 'technical' && (
+                    {active === 'technical' && (
                       <ChildExamTechnicalPanel
                         examId={examId}
                         technicalSubsection={technicalSubsection}
@@ -360,7 +357,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
                     )}
 
                     {/* CLINIQUE */}
-                    {activeSection === 'clinical' && (
+                    {active === 'clinical' && (
                       <ChildExamClinicalPanel
                         examId={examId}
                         clinicalSubsection={clinicalSubsection}
@@ -375,7 +372,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
                     )}
 
                     {/* COMPLÉMENTAIRES */}
-                    {activeSection === 'complementary' && (
+                    {active === 'complementary' && (
                       <ChildExamComplementaryPanel
                         examId={examId}
                         complementarySubsection={complementarySubsection}
@@ -387,7 +384,7 @@ export function ChildExamContent(props: ChildExamContentProps) {
                     )}
 
                     {/* CONCLUSION */}
-                    {activeSection === 'conclusion' && (
+                    {active === 'conclusion' && !etape?.reservee && (
                       <ChildExamConclusionPanel
                         examId={examId}
                         isSaving={isSaving}
@@ -396,10 +393,12 @@ export function ChildExamContent(props: ChildExamContentProps) {
                       />
                     )}
                   </fieldset>
-                </main>
-              </FormProvider>
-            </ResizablePanel>
-          </ResizablePanelGroup>
+
+                  {montrerActions && actions}
+                </>
+              )}
+            </main>
+          </FormProvider>
         </div>
       </SidebarInset>
 

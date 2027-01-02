@@ -1,0 +1,137 @@
+import { EXAMEN_ADULTE } from '../../hooks/__tests__/serveur-examen';
+import type { ExamenAdultDetailApi } from '../../types/api-schemas';
+import {
+  avancementAdulte,
+  type DroitsSaisie,
+  etapeOuverte,
+  etapesExamen,
+} from '../etapes-examen';
+import { ecranSuivant } from '../parcours-examen';
+
+const MEDECIN: DroitsSaisie = {
+  patient: true,
+  technique: true,
+  clinique: true,
+  conclusion: true,
+};
+const TECHNICIEN = { ...MEDECIN, clinique: false, conclusion: false };
+const ACCUEIL = { ...TECHNICIEN, technique: false };
+
+const lire = (options: Partial<Parameters<typeof etapesExamen>[0]>) =>
+  etapesExamen({ droits: MEDECIN, avancement: {}, ...options }).map(
+    ({ titre, etat }) => `${titre} : ${etat}`,
+  );
+
+describe('étapes selon les droits', () => {
+  it('médecin, conducteur : cinq étapes dans l’ordre', () => {
+    expect(lire({ conducteur: true, active: 'technical' })).toEqual([
+      'Antécédents : À faire',
+      'Conduite : À faire',
+      'Technique : En cours',
+      'Clinique : À faire',
+      'Conclusion : À faire',
+    ]);
+  });
+
+  it('technicien : les mesures, et la clinique de l’adulte en lecture', () => {
+    expect(lire({ droits: TECHNICIEN, conducteur: true })).toEqual([
+      'Technique : À faire',
+      'Clinique : Lecture seule',
+    ]);
+    expect(
+      lire({ droits: TECHNICIEN, enfant: true, sans: ['complementary'] }),
+    ).toEqual(['Technique : À faire', 'Clinique : À faire']);
+  });
+
+  it('accueil : ni mesures ni clinique, conclusion réservée', () => {
+    expect(lire({ droits: ACCUEIL })).toEqual([
+      'Antécédents : À faire',
+      'Conclusion : Réservée',
+    ]);
+    expect(lire({ droits: ACCUEIL, conducteur: true })).toEqual([
+      'Antécédents : À faire',
+      'Conduite : À faire',
+      'Conclusion : Aptitude seule',
+    ]);
+  });
+
+  it('une étape refusée ouvre la première du parcours', () => {
+    const etapes = etapesExamen({ droits: TECHNICIEN, avancement: {} });
+    expect(etapeOuverte(etapes, 'conclusion')).toBe('technical');
+    expect(etapeOuverte(etapes, 'clinical')).toBe('clinical');
+  });
+});
+
+describe('avancement', () => {
+  const examen = EXAMEN_ADULTE as unknown as ExamenAdultDetailApi;
+
+  it('une étape n’est faite que si tout est enregistré', () => {
+    expect(avancementAdulte(examen)).toMatchObject({
+      technical: 'fait',
+      clinical: 'fait',
+      experience: 'vide',
+    });
+    expect(
+      avancementAdulte({
+        ...examen,
+        technical_examen: {
+          ...examen.technical_examen!,
+          ocular_tension: null,
+        },
+      }).technical,
+    ).toBe('partiel');
+  });
+
+  it('un motif consigné couvre une mesure non faite', () => {
+    expect(
+      avancementAdulte({
+        ...examen,
+        technical_examen: {
+          ...examen.technical_examen!,
+          ocular_tension: null,
+        },
+        mesures_non_faites: { tension: 'Refus' },
+      }).technical,
+    ).toBe('fait');
+  });
+});
+
+describe('ecranSuivant', () => {
+  const parcours = (droits: DroitsSaisie, conducteur = false) => {
+    const etapes = etapesExamen({ droits, conducteur, avancement: {} });
+    const ecrans = [];
+    let ecran = ecranSuivant(etapes, { section: 'antecedents' });
+    while (ecran) {
+      ecrans.push(ecran.sub ?? ecran.section);
+      ecran = ecranSuivant(etapes, ecran);
+    }
+    return ecrans;
+  };
+
+  it('enchaîne tout le parcours du médecin', () => {
+    expect(parcours(MEDECIN, true)).toEqual([
+      'experience',
+      'acuity',
+      'refraction',
+      'tension',
+      'plaintes',
+      'biomicroscopy',
+      'biomicroscopy_post',
+      'perimetry',
+      'conclusion',
+    ]);
+  });
+
+  it('le technicien finit sur la tension, l’accueil sur la conduite', () => {
+    const technicien = etapesExamen({ droits: TECHNICIEN, avancement: {} });
+    const tension = { section: 'technical', sub: 'tension' } as const;
+    expect(ecranSuivant(technicien, tension)).toBeNull();
+    // En lecture, il peut continuer vers la clinique.
+    expect(ecranSuivant(technicien, tension, { enLecture: true })).toEqual({
+      section: 'clinical',
+      sub: 'plaintes',
+    });
+    expect(parcours(ACCUEIL, true)).toEqual(['experience']);
+    expect(parcours(ACCUEIL)).toEqual([]);
+  });
+});

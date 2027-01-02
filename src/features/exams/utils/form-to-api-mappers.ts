@@ -28,32 +28,16 @@ const toFixedDecimalString = (
   return normalized.toString();
 };
 
-/**
- * Helper: Use corrected value if available, fallback to base/uncorrected if correction enabled
- * Prevents null fields when correction=true
- */
-const coalesceValue = (
-  correctedValue: number | null | undefined,
-  baseValue: number | null | undefined,
-): number | null | undefined => {
-  if (correctedValue !== null && correctedValue !== undefined) {
-    return correctedValue;
-  }
-  return baseValue ?? null;
-};
-
 const stadeSiZero = (
   acuite: number | null | undefined,
   stade: string | null | undefined,
 ): string | null => (acuite === 0 && stade ? stade : null);
 
 /**
- * Visual Acuity - Les noms de champs sont identiques
- * Avec fallback: si correction=true mais champ absent, utilise la valeur sans correction
+ * Acuité visuelle. Une acuité avec correction prescrite absente reste absente :
+ * elle n'est jamais remplacée par l'acuité avec lunettes.
  */
 export const mapVisualAcuityFormToApi = (data: VisualAcuity) => {
-  const correction = data.correction ?? false;
-
   return {
     // L'ancien champ `parinaud` suit parinaud_odg (double écriture, phase
     // expand). On l'envoie ALIGNÉ, jamais avec sa valeur lue : l'API ne le
@@ -63,7 +47,8 @@ export const mapVisualAcuityFormToApi = (data: VisualAcuity) => {
     parinaud_od: toFixedDecimalString(data.parinaud_od, 1),
     parinaud_og: toFixedDecimalString(data.parinaud_og, 1),
     parinaud_odg: toFixedDecimalString(data.parinaud_odg, 1),
-    correction: data.correction,
+    correction: data.correction ?? false,
+    porte_lunettes: data.porte_lunettes ?? null,
     avsc_od: toFixedDecimalString(data.avsc_od),
     avsc_og: toFixedDecimalString(data.avsc_og),
     avsc_odg: toFixedDecimalString(data.avsc_odg),
@@ -75,15 +60,9 @@ export const mapVisualAcuityFormToApi = (data: VisualAcuity) => {
     avac_odg: toFixedDecimalString(data.avac_odg),
     avac_od_stade: stadeSiZero(data.avac_od, data.avac_od_stade),
     avac_og_stade: stadeSiZero(data.avac_og, data.avac_og_stade),
-    avac_od_prescrite: toFixedDecimalString(
-      coalesceValue(data.avac_od_prescrite, correction ? data.avac_od : null),
-    ),
-    avac_og_prescrite: toFixedDecimalString(
-      coalesceValue(data.avac_og_prescrite, correction ? data.avac_og : null),
-    ),
-    avac_odg_prescrite: toFixedDecimalString(
-      coalesceValue(data.avac_odg_prescrite, correction ? data.avac_odg : null),
-    ),
+    avac_od_prescrite: toFixedDecimalString(data.avac_od_prescrite),
+    avac_og_prescrite: toFixedDecimalString(data.avac_og_prescrite),
+    avac_odg_prescrite: toFixedDecimalString(data.avac_odg_prescrite),
   };
 };
 
@@ -97,47 +76,9 @@ export const mapVisualAcuityFormToApi = (data: VisualAcuity) => {
  * - etc.
  */
 export const mapRefractionFormToApi = (data: Refraction) => {
-  const correction = data.correction ?? false;
-
-  const odSphereAvecCorrection = coalesceValue(
-    data.od_sphere_avec_correction,
-    correction ? data.od_sphere : null,
-  );
-  const odCylinderAvecCorrection = coalesceValue(
-    data.od_cylinder_avec_correction,
-    correction ? data.od_cylinder : null,
-  );
-  const odAxisAvecCorrection = coalesceValue(
-    data.od_axis_avec_correction,
-    correction ? data.od_axis : null,
-  );
-  const ogSphereAvecCorrection = coalesceValue(
-    data.og_sphere_avec_correction,
-    correction ? data.og_sphere : null,
-  );
-  const ogCylinderAvecCorrection = coalesceValue(
-    data.og_cylinder_avec_correction,
-    correction ? data.og_cylinder : null,
-  );
-  const ogAxisAvecCorrection = coalesceValue(
-    data.og_axis_avec_correction,
-    correction ? data.og_axis : null,
-  );
-  const avodAvecCorrection = coalesceValue(
-    data.od_visual_acuity_avec_correction,
-    correction ? data.od_visual_acuity : null,
-  );
-  const avogAvecCorrection = coalesceValue(
-    data.og_visual_acuity_avec_correction,
-    correction ? data.og_visual_acuity : null,
-  );
-  const avodgAvecCorrection = coalesceValue(
-    data.odg_visual_acuity_avec_correction,
-    correction ? data.odg_visual_acuity : null,
-  );
-
   return {
-    correction_prescrite: correction,
+    // Pas encore répondu reste null, comme la cycloplégie.
+    correction_prescrite: data.correction ?? null,
     // Trois états : non renseigné reste null, il ne devient jamais « non ».
     cycloplegie: data.cycloplegie ?? null,
     od_s: toFixedDecimalString(data.od_sphere),
@@ -150,22 +91,32 @@ export const mapRefractionFormToApi = (data: Refraction) => {
     avog: toFixedDecimalString(data.og_visual_acuity),
     avodg: toFixedDecimalString(data.odg_visual_acuity),
     od_s_avec_correction_prescrite: toFixedDecimalString(
-      odSphereAvecCorrection,
+      data.od_sphere_avec_correction,
     ),
     od_c_avec_correction_prescrite: toFixedDecimalString(
-      odCylinderAvecCorrection,
+      data.od_cylinder_avec_correction,
     ),
-    od_a_avec_correction_prescrite: toFixedDecimalString(odAxisAvecCorrection),
+    od_a_avec_correction_prescrite: toFixedDecimalString(
+      data.od_axis_avec_correction,
+    ),
     og_s_avec_correction_prescrite: toFixedDecimalString(
-      ogSphereAvecCorrection,
+      data.og_sphere_avec_correction,
     ),
     og_c_avec_correction_prescrite: toFixedDecimalString(
-      ogCylinderAvecCorrection,
+      data.og_cylinder_avec_correction,
     ),
-    og_a_avec_correction_prescrite: toFixedDecimalString(ogAxisAvecCorrection),
-    avod_avec_correction_prescrite: toFixedDecimalString(avodAvecCorrection),
-    avog_avec_correction_prescrite: toFixedDecimalString(avogAvecCorrection),
-    avodg_avec_correction_prescrite: toFixedDecimalString(avodgAvecCorrection),
+    og_a_avec_correction_prescrite: toFixedDecimalString(
+      data.og_axis_avec_correction,
+    ),
+    avod_avec_correction_prescrite: toFixedDecimalString(
+      data.od_visual_acuity_avec_correction,
+    ),
+    avog_avec_correction_prescrite: toFixedDecimalString(
+      data.og_visual_acuity_avec_correction,
+    ),
+    avodg_avec_correction_prescrite: toFixedDecimalString(
+      data.odg_visual_acuity_avec_correction,
+    ),
     addition_od: toFixedDecimalString(data.addition_od),
     addition_og: toFixedDecimalString(data.addition_og),
     retinoscopie_focale_h: toFixedDecimalString(data.retino_focale_h),
@@ -280,6 +231,7 @@ export const mapBiomicroscopyPosteriorFormToApi = (
     retine_peripherique: data.retine_peripherique,
     retine_peripherique_autre: data.retine_peripherique_autre,
     vaissaux_retinien: data.vaissaux_retinien,
+    papille_explication: data.papille_explication ?? null,
     cd: data.cd?.toString() || null,
     observation: data.observation,
   };

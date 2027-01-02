@@ -70,6 +70,7 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 | Réglages lus | `/depistage/bornes-saisie/`, `/depistage/protocole/motifs-mesures/` |
 | Partage | `/share/create/`, `/share/{token}/` |
 
+- **Étapes** : `utils/etapes-examen.ts` déduit les étapes du panneau de gauche des capacités du compte (`exams.technical.write`, `exams.clinical.write`, `exams.conclusion.write`, `patients.write`) ; `utils/parcours-examen.ts` dit quel écran suit et quels blocs il enregistre.
 - **Permissions** : `exams:view` (menu), `exams:delete`. L'ordonnance et la validation de la conclusion testent encore le rôle.
 - **Hooks** : `use-adult-exam-page` et `use-child-exam-page` portent chaque page ; `use-saisie-examen` gère l'enregistrement, les brouillons et les conflits.
 - **Composants** : un formulaire par groupe de mesures dans `components/forms`, des panneaux par section, `ordonnance-form-dialog`, `share-record-dialog`.
@@ -77,7 +78,7 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 #### Comment un examen s'enregistre
 
 1. Chaque section s'enregistre seule : un examen se remplit en plusieurs fois, souvent par plusieurs personnes.
-2. `valider-section.ts` contrôle la section avant l'envoi. Sans lui, les règles Zod ne s'appliqueraient pas, car la page n'utilise pas la soumission normale du formulaire.
+2. `valider-section.ts` contrôle la section avant l'envoi. Sans lui, les règles Zod ne s'appliqueraient pas, car la page n'utilise pas la soumission normale du formulaire. Une valeur restée telle que le serveur l'a rendue (`utils/base-saisie.ts`) n'est pas jugée : un dossier ancien s'enregistre sans être corrigé d'office.
 3. Si quelqu'un a modifié l'examen entre-temps, l'API répond 409. `fusion-saisie.ts` réunit les deux saisies champ par champ. Quand le même champ a changé des deux côtés, `conflits-saisie-dialog` demande de choisir.
 4. Les champs non enregistrés sont gardés dans un [brouillon](ARCHITECTURE.md#état).
 5. Un examen terminé est en lecture seule. Il faut le rouvrir pour le modifier.
@@ -96,7 +97,9 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 | Plaintes | ptosis | l'œil, et le degré s'il vient d'être saisi ou modifié |
 | Plaintes | symptôme « Autres » | une précision |
 | Acuité | valeur 0 | le stade de basse vision |
+| Acuité | porte déjà des lunettes | au moins une acuité avec lunettes |
 | Acuité | correction prescrite | les trois acuités avec cette correction |
+| Réfraction | sphère ou cylindre mesuré | l'autre aussi ; l'axe si le cylindre n'est pas nul |
 | Réfraction | correction prescrite | sphère, cylindre, axe et acuités |
 | Vision binoculaire | Hirschberg autre qu'orthotropie | le détail |
 | Vision binoculaire | reflet pupillaire autre que rouge | la latéralité et une précision |
@@ -104,6 +107,7 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 | Examen clinique enfant | reflet ou fond d'œil anormal | une précision |
 | Segment antérieur | transparence anormale | le type et la quantité |
 | Segments antérieur et postérieur | valeur « Autre » | une précision |
+| Segment postérieur | papille normale et C/D de 0,4 ou plus | une explication |
 | Antécédents | antécédent, pathologie ou addiction déclaré | au moins un élément |
 | Antécédents | antécédent familial ou addiction « Autre » | une précision |
 | Antécédents | usage d'un écran | le nombre d'heures par jour |
@@ -115,6 +119,8 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 - Rien n'est coché d'avance (plaintes, segments) : un examen non fait reste vide, jamais « Normal ».
 - La rétinoscopie est une mesure par examen, sans et avec cycloplégie : l'API ne distingue pas l'œil.
 - Les bornes de la rétinoscopie et de la sphère prescrite viennent de l'API (`utils/retinoscopie-bornes.ts`).
+- L'acuité avec la nouvelle correction se lit une fois, à la réfraction, et s'enregistre dans les deux blocs de l'API (acuité et réfraction).
+- Les avis orange (lunettes moins bonnes, myopie et 10/10, écart entre les yeux, tension, cornée fine, Esterman) n'empêchent jamais d'enregistrer. Leurs seuils sont dans `utils/avis-*.ts` et dans les formulaires.
 - L'expérience de conduite peut ne pas exister encore : l'API répond `null`, pas une erreur.
 
 ## Qualité et relecture

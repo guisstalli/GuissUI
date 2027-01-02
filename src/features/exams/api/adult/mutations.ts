@@ -152,11 +152,6 @@ export const useAddTechnicalData = ({
       queryClient.invalidateQueries({
         queryKey: getIncompleteAdultExamsQueryOptions().queryKey,
       });
-      addNotification({
-        type: 'success',
-        title: 'Données techniques enregistrées',
-        message: "Les données techniques ont été ajoutées à l'examen.",
-      });
       onSuccess?.(data, variables, ...args);
     },
     onError: (erreur) => {
@@ -231,11 +226,6 @@ export const useAddClinicalData = ({
       });
       queryClient.invalidateQueries({
         queryKey: getIncompleteAdultExamsQueryOptions().queryKey,
-      });
-      addNotification({
-        type: 'success',
-        title: 'Données cliniques enregistrées',
-        message: "Les données cliniques ont été ajoutées à l'examen.",
       });
       onSuccess?.(data, variables, ...args);
     },
