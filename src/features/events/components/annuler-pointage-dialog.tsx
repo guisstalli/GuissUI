@@ -1,6 +1,5 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -12,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/form/input';
+import { Textarea } from '@/components/ui/form/textarea';
 
 import {
   MOTIF_ANNULATION_MAX,
@@ -41,48 +40,72 @@ export function AnnulerPointageDialog({
   onClose,
 }: AnnulerPointageDialogProps) {
   const [motif, setMotif] = useState('');
+  const [manque, setManque] = useState(false);
   const annuler = useAnnulerPointage(eventId, { onSuccess: onClose });
-  const motifVide = motif.trim().length === 0;
+
+  const confirmer = () => {
+    if (!motif.trim()) {
+      setManque(true);
+      return;
+    }
+    annuler.mutate({ inscriptionId, motif });
+  };
 
   return (
     <Dialog open onOpenChange={(ouvert) => !ouvert && onClose()}>
-      <DialogContent>
+      <DialogContent role="alertdialog" className="sm:max-w-[460px]">
         <DialogHeader>
-          <DialogTitle>Annuler le pointage de {participant}</DialogTitle>
+          <DialogTitle>Annuler le pointage de {participant} ?</DialogTitle>
           <DialogDescription>
-            La personne redevient « inscrite » et l&apos;examen ouvert par ce
-            pointage est supprimé. Possible seulement tant que cet examen est
-            vide ; sinon, la correction passe par le dossier.
+            L&apos;inscription repasse « Inscrit » et l&apos;examen ouvert au
+            pointage est retiré. Refusé si cet examen contient déjà des données.
+            L&apos;annulation est notée au journal d&apos;audit.
           </DialogDescription>
         </DialogHeader>
 
-        <label htmlFor="motif-annulation" className="block text-sm font-medium">
-          Motif de l&apos;annulation
-          <Input
+        <div className="grid gap-1.5">
+          <label htmlFor="motif-annulation" className="text-sm font-medium">
+            Motif{' '}
+            <span className="font-normal text-muted-foreground">
+              (obligatoire)
+            </span>
+          </label>
+          <Textarea
             id="motif-annulation"
             value={motif}
             maxLength={MOTIF_ANNULATION_MAX}
-            onChange={(e) => setMotif(e.target.value)}
-            placeholder="ex. pointé par erreur, mauvaise personne"
-            className="mt-1"
+            aria-required="true"
+            aria-invalid={manque}
+            aria-describedby="motif-annulation-erreur"
+            placeholder="Ex. pointé à la place d'un autre inscrit"
+            onChange={(e) => {
+              setMotif(e.target.value);
+              setManque(false);
+            }}
           />
-          <span className="mt-1 block text-xs font-normal text-muted-foreground">
-            Obligatoire. Consigné au journal d&apos;audit avec votre nom.
-          </span>
-        </label>
+          <p
+            id="motif-annulation-erreur"
+            role={manque ? 'alert' : undefined}
+            className="text-xs text-danger empty:hidden"
+          >
+            {manque && 'Indiquez le motif.'}
+          </p>
+        </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Garder le pointage
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={annuler.isPending}
+          >
+            Non, garder
           </Button>
           <Button
             variant="destructive"
-            disabled={motifVide || annuler.isPending}
-            onClick={() => annuler.mutate({ inscriptionId, motif })}
+            isLoading={annuler.isPending}
+            disabled={annuler.isPending}
+            onClick={confirmer}
           >
-            {annuler.isPending && (
-              <Loader2 className="mr-1.5 size-4 animate-spin" />
-            )}
             Annuler le pointage
           </Button>
         </DialogFooter>
