@@ -2,93 +2,107 @@
 
 import { useState } from 'react';
 
+import { PageGardee } from '@/app/_page-gardee';
 import { AppShell as Shell } from '@/app/_shell';
-import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
-import { CapabilityGate } from '@/features/administration/components/capability-gate';
+import { Chiffre } from '@/components/ui/chiffre/chiffre';
+import { EtatFerme, estFerme } from '@/components/ui/etat-ferme/etat-ferme';
+import { EtatVide } from '@/components/ui/etat-vide/etat-vide';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useArbitrages } from '@/features/qualite/api/get-arbitrages';
-import { CarteArbitrage } from '@/features/qualite/components/carte-arbitrage';
-import type { StatutArbitrage } from '@/features/qualite/types/types';
+import { EchecChargement } from '@/features/qualite/components/echec-chargement';
+import { LigneArbitrage } from '@/features/qualite/components/ligne-arbitrage';
 import { CAPABILITY } from '@/lib/capabilities';
 
-const ONGLETS: { statut: StatutArbitrage; libelle: string }[] = [
-  { statut: 'en_attente', libelle: 'À trancher' },
-  { statut: 'remplacee', libelle: 'Valeur écartée retenue' },
-  { statut: 'conservee', libelle: 'Valeur du dossier gardée' },
-  { statut: 'ignoree', libelle: 'Écartées' },
-];
-
 /**
- * Écran « Valeurs à arbitrer ».
- *
- * Le nettoyage du 23/08/2026 a fusionné 25 champs sans difficulté : un côté
- * vide, l'autre rempli. Pour 24 autres, les deux examens portaient des valeurs
- * DIFFÉRENTES — sphère œil droit +0,500 d'un côté, −0,750 de l'autre :
- * hypermétropie contre myopie. Aucun algorithme ne tranche cela, et une
- * automatisation qui l'aurait fait aurait écrasé sans trace la moitié d'un
- * désaccord clinique réel.
- *
- * Ces valeurs dormaient dans un fichier JSON que personne n'ouvrait. Cet écran
- * leur donne un destinataire.
+ * Valeurs contradictoires laissées par un nettoyage. L'outil n'en choisit
+ * aucune : seul un médecin tranche.
  */
-export default function ArbitragesPage() {
-  const [statut, setStatut] = useState<StatutArbitrage>('en_attente');
-  const { data, isLoading, isError } = useArbitrages({ statut });
+function Arbitrages() {
+  const [tranchees, setTranchees] = useState(false);
+  const arbitrages = useArbitrages();
+
+  if (arbitrages.isPending) return <Skeleton className="h-72 rounded-xl" />;
+  if (estFerme(arbitrages.error)) return <EtatFerme />;
+  if (!arbitrages.data) {
+    return (
+      <EchecChargement
+        quoi="Les valeurs à arbitrer n'ont pas pu être chargées."
+        onReessayer={arbitrages.refetch}
+      />
+    );
+  }
+
+  const reste = arbitrages.data.filter(({ statut }) => statut === 'en_attente');
+  const faites = arbitrages.data.filter(
+    ({ statut }) => statut !== 'en_attente',
+  );
+  const lignes = tranchees ? faites : reste;
 
   return (
-    <Shell title="Valeurs à arbitrer">
-      {/* Le gating du menu ne protège rien : l'URL reste accessible en direct.
-          Le serveur refuse (403), mais l'écran afficherait une erreur brute
-          plutôt qu'un refus lisible. */}
-      <CapabilityGate capability={CAPABILITY.QUALITY_ARBITRATE}>
-        <div className="space-y-6">
-          <div>
-            <h2 className="text-lg font-semibold">
-              Mesures concurrentes issues d’un nettoyage
-            </h2>
-            <p className="max-w-3xl text-sm text-muted-foreground">
-              Deux examens du même patient portaient, le même jour, des valeurs
-              différentes pour la même mesure. Le nettoyage n’en a choisi aucune
-              : seule une décision médicale peut trancher.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {ONGLETS.map((onglet) => (
-              <Button
-                key={onglet.statut}
-                size="sm"
-                variant={statut === onglet.statut ? 'default' : 'outline'}
-                onClick={() => setStatut(onglet.statut)}
-              >
-                {onglet.libelle}
-              </Button>
-            ))}
-          </div>
-
-          {isLoading ? (
-            <div className="flex justify-center py-16">
-              <Spinner />
-            </div>
-          ) : isError ? (
-            <p className="py-16 text-center text-sm text-destructive">
-              Impossible de charger les valeurs à arbitrer.
-            </p>
-          ) : !data || data.length === 0 ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              {statut === 'en_attente'
-                ? 'Aucune valeur en attente. Rien ne réclame d’arbitrage.'
-                : 'Aucune décision de ce type pour le moment.'}
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {data.map((arbitrage) => (
-                <CarteArbitrage key={arbitrage.id} arbitrage={arbitrage} />
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Chiffre
+          libelle="À trancher"
+          valeur={reste.length}
+          ton={reste.length > 0 ? 'surveiller' : 'neutre'}
+          actif={!tranchees}
+          onClick={() => setTranchees(false)}
+        />
+        <Chiffre
+          libelle="Tranchées"
+          valeur={faites.length}
+          actif={tranchees}
+          onClick={() => setTranchees(true)}
+        />
+      </div>
+      <section
+        aria-labelledby="arbitrages"
+        className="rounded-xl border border-border bg-card p-5 shadow-sm"
+      >
+        <h2 id="arbitrages" className="text-sm font-semibold">
+          {tranchees ? 'Valeurs tranchées' : 'Valeurs à trancher'}
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          Deux examens du même patient, le même jour, portent deux valeurs
+          différentes
+        </p>
+        {lignes.length === 0 ? (
+          <EtatVide>
+            {tranchees
+              ? 'Aucune valeur tranchée pour le moment.'
+              : 'Aucune valeur à trancher.'}
+          </EtatVide>
+        ) : (
+          <>
+            {!tranchees && (
+              <p className="mt-2 text-[13px] text-text-secondary">
+                Garder la valeur de l&apos;examen 2 modifie le dossier ; les
+                deux autres choix n&apos;y changent rien. Une décision ne
+                s&apos;annule pas.
+              </p>
+            )}
+            <ul className="mt-2 divide-y divide-border">
+              {lignes.map((arbitrage) => (
+                <LigneArbitrage key={arbitrage.id} arbitrage={arbitrage} />
               ))}
-            </div>
-          )}
-        </div>
-      </CapabilityGate>
-    </Shell>
+            </ul>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function ArbitragesPage() {
+  return (
+    <PageGardee
+      titre="Valeurs à arbitrer"
+      droit={CAPABILITY.QUALITY_ARBITRATE}
+      capability={CAPABILITY.QUALITY_ARBITRATE}
+    >
+      <Shell title="Valeurs à arbitrer">
+        <Arbitrages />
+      </Shell>
+    </PageGardee>
   );
 }

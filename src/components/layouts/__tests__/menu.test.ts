@@ -86,7 +86,6 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
         'Analyse',
         [
           'Analytiques',
-          'Analytiques conducteurs',
           'Qualité des données',
           'Signalements',
           'Assistant IA',

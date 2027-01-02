@@ -19,7 +19,7 @@ export const getAnalyticsSites = (
   const normalizedFilters = normalizeAnalyticsFilters(filters);
   const endpoint = buildSitesUrl(normalizedFilters);
 
-  return api.get<AnalyticsSites>(endpoint);
+  return api.get<AnalyticsSites>(endpoint, { silentErrors: true });
 };
 
 export const getAnalyticsSitesQueryOptions = (filters: AnalyticsFilters) => {

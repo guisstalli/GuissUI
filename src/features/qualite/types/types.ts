@@ -47,15 +47,6 @@ export type FiltresQualite = {
   dateFin?: string;
 };
 
-export const pointTendanceSchema = z.object({
-  jour: z.string(),
-  examens: z.number(),
-  doublons: z.number(),
-  sans_site: z.number(),
-  coquilles_vides: z.number(),
-});
-export type PointTendance = z.infer<typeof pointTendanceSchema>;
-
 /**
  * Une valeur écartée par un nettoyage, en attente d'un choix médical.
  *
@@ -89,8 +80,6 @@ export const arbitrageSchema = z.object({
 export type Arbitrage = z.infer<typeof arbitrageSchema>;
 
 export type DecisionArbitrage = 'conservee' | 'remplacee' | 'ignoree';
-
-export type StatutArbitrage = Arbitrage['statut'];
 
 /**
  * Une exécution de nettoyage — manuelle ou planifiée.
@@ -169,27 +158,12 @@ export const jourLocal = (decalageJours = 0): string => {
   return `${d.getFullYear()}-${mois}-${quantieme}`;
 };
 
-/** Ce que le rattrapage annonce, puis ce qu'il a fait. */
-export const rattachementSitesSchema = z.object({
-  patients: z.number(),
-  rattaches: z.number(),
-  // Examinés sur plusieurs sites : jamais devinés — 3 sur 3 441 dans le dump
-  // du 18/09/2026, et choisir à leur place inventerait une donnée.
-  ambigus: z.number(),
-  patients_ambigus: z.array(z.number()).optional(),
-  sans_examen: z.number(),
-  deja_rattaches: z.number(),
-  applique: z.boolean(),
-});
-export type RattachementSites = z.infer<typeof rattachementSitesSchema>;
-
 export const siteBrefSchema = z.object({
   id: z.number(),
   libelle: z.string(),
   code: z.string(),
   is_active: z.boolean(),
 });
-export type SiteBref = z.infer<typeof siteBrefSchema>;
 
 /** Deux écritures du même lieu — « CLAIRE AMITIÉ » et « Claire amitie ». */
 export const groupeSitesDoublonsSchema = z.object({
@@ -197,3 +171,47 @@ export const groupeSitesDoublonsSchema = z.object({
   sites: z.array(siteBrefSchema),
 });
 export type GroupeSitesDoublons = z.infer<typeof groupeSitesDoublonsSchema>;
+
+/** Examens du jour d'un site, avec les anomalies vues à l'enregistrement. */
+export const siteDuJourSchema = z.object({
+  site_id: z.number().nullable(),
+  examens: z.number(),
+  finalises: z.number(),
+  constats: z.record(z.number()),
+});
+export type SiteDuJour = z.infer<typeof siteDuJourSchema>;
+
+const constatSchema = z.object({
+  site_id: z.number().nullable(),
+  mesure: z.string(),
+  indicateur: z.string().optional(),
+  // Rupture de collecte : parts de 0 à 1 autour d'une date.
+  date: z.string().optional(),
+  avant: z.number().optional(),
+  apres: z.number().optional(),
+  // Effectifs propres à chaque détecteur.
+  examens: z.number().optional(),
+  valeurs: z.number().optional(),
+  identiques: z.number().optional(),
+  paires: z.number().optional(),
+  huitiemes: z.number().optional(),
+  renseignees: z.number().optional(),
+});
+export type Constat = z.infer<typeof constatSchema>;
+
+export const detecteurSchema = z.object({
+  code: z.string(),
+  gravite: graviteSchema,
+  constats: z.array(constatSchema),
+});
+export type Detecteur = z.infer<typeof detecteurSchema>;
+
+/** Sort réservé par les médecins à un rappel de conclusion. */
+export const rappelSchema = z.object({
+  code: z.string(),
+  libelle: z.string(),
+  emis: z.number(),
+  confirmes: z.number(),
+  ecartes: z.number(),
+});
+export type Rappel = z.infer<typeof rappelSchema>;

@@ -4,6 +4,9 @@ import { api } from '@/lib/api-client';
 
 import type { FiltresQualite, RegleQualite } from '../types/types';
 
+/** L'écran dit lui-même la panne ou la fermeture. */
+const SILENCIEUX = { silentErrors: true, silentForbidden: true };
+
 const construireUrl = (base: string, filtres: FiltresQualite) => {
   const params = new URLSearchParams();
   if (filtres.dateDebut) params.set('date_debut', filtres.dateDebut);
@@ -13,7 +16,10 @@ const construireUrl = (base: string, filtres: FiltresQualite) => {
 };
 
 export const getQualite = (filtres: FiltresQualite): Promise<RegleQualite[]> =>
-  api.get<RegleQualite[]>(construireUrl('/analytics/qualite/', filtres));
+  api.get<RegleQualite[]>(
+    construireUrl('/analytics/qualite/', filtres),
+    SILENCIEUX,
+  );
 
 export const getQualiteQueryOptions = (filtres: FiltresQualite) =>
   queryOptions({
@@ -21,5 +27,5 @@ export const getQualiteQueryOptions = (filtres: FiltresQualite) =>
     queryFn: () => getQualite(filtres),
   });
 
-export const useQualite = (filtres: FiltresQualite = {}) =>
+export const useQualite = (filtres: FiltresQualite) =>
   useQuery(getQualiteQueryOptions(filtres));

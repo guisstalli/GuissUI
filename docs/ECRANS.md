@@ -22,7 +22,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | `/patients/[id]` | Fiche d'un patient, conducteur compris : onglets Examens et Identité (`?tab=identite`) | — | `patients.read`. Boutons : `patients:edit`, `patients:restore`, `exams.create` | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
 | `/patients/corbeille` | Fiches à la corbeille, tous types | — | `patients.delete`. Effacement définitif : super-utilisateur | [patients](MODULES.md#patients) |
 | `/conducteurs/[id]` | Ancienne adresse : renvoie vers la fiche du patient | — | `patients.read` | [drivers](MODULES.md#drivers) |
-| `/conducteurs/analytics` | Statistiques des conducteurs | `analytics:view` (provisoire) | `analytics:view` | [analytics](MODULES.md#analytics) |
+| `/conducteurs/analytics` | Ancienne adresse : renvoie vers `/analytics?onglet=conducteurs` | — | Aucun | [analytics](MODULES.md#analytics) |
 
 ## Examens
 
@@ -37,7 +37,7 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
-| `/analytics` | Statistiques | `analytics:view` | `analytics:view` | [analytics](MODULES.md#analytics) |
+| `/analytics` | Analytiques, en sept onglets (`?onglet=`) | `analytics:view` | `analytics:view` | [analytics](MODULES.md#analytics) |
 | `/a-relire` | Relectures suggérées, personnes à orienter, examens à relire | Super-utilisateur : `analytics:view` et `patients.read`. Le médecin y va depuis le tableau de bord | `patients.read` | [a-relire](MODULES.md#a-relire) |
 | `/signalements` | Signalements reçus et envoyés | Tous (provisoire) | Aucun : l'API ne rend que ceux de l'utilisateur | [signalements](MODULES.md#signalements) |
 | `/assistant-ia` | Nouveau carnet de questions | `ai.chat.access` | `ai.chat.access` | [ai-reports](MODULES.md#ai-reports) |
@@ -81,8 +81,8 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 | `/administration/securite` | Journal de sécurité | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal` | Journal des modifications | `security.audit.view` | `security.audit.view` | [administration](MODULES.md#administration) |
 | `/administration/journal-lectures` | Journal des lectures | `logs.reads.view` | `logs.reads.view` | [administration](MODULES.md#administration) |
-| `/administration/qualite` | Qualité des données | `quality:view` | Boutons : `quality.arbitrate`, `quality.clean`, `quality.signal` | [qualite](MODULES.md#qualite) |
-| `/administration/arbitrages` | Valeurs à arbitrer | `quality.arbitrate` (provisoire) | `quality.arbitrate` | [qualite](MODULES.md#qualite) |
+| `/administration/qualite` | Qualité des données, en six onglets (`?onglet=`) ; quatre pour l'agent de saisie | `quality:view` | `quality:view`. Boutons : `quality.arbitrate`, `quality.clean`, `quality.signal` | [qualite](MODULES.md#qualite) |
+| `/administration/arbitrages` | Valeurs à arbitrer | — (lien de Qualité et du tableau de bord) | `quality.arbitrate` | [qualite](MODULES.md#qualite) |
 | `/administration/regles-de-saisie` | Règles de saisie et leur source | Médecin ; `ADMIN` et super-utilisateur (provisoire) | Aucun | [regles-saisie](MODULES.md#regles-saisie) |
 | `/administration/propositions-ia` | Propositions de l'assistant | `analytics.admin`, et seulement là où l'API sert l'écran | `analytics.admin` | [ai-insights](MODULES.md#ai-insights) |
 

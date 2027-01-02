@@ -5,57 +5,37 @@ import { api } from '@/lib/api-client';
 
 import type { Arbitrage, DecisionArbitrage } from '../types/types';
 
-type TrancherInput = {
-  arbitrageId: number;
-  decision: DecisionArbitrage;
-  commentaire?: string;
-};
+type TrancherInput = { arbitrageId: number; decision: DecisionArbitrage };
 
-const LIBELLE_DECISION: Record<DecisionArbitrage, string> = {
-  conservee: 'Valeur actuelle conservée',
-  remplacee: 'Valeur écartée retenue',
-  ignoree: 'Conflit écarté',
-};
-
-const trancher = ({ arbitrageId, decision, commentaire }: TrancherInput) =>
-  api.post<Arbitrage>(`/analytics/arbitrages/${arbitrageId}/decision/`, {
-    decision,
-    commentaire: commentaire ?? '',
-  });
+const trancher = ({ arbitrageId, decision }: TrancherInput) =>
+  api.post<Arbitrage>(
+    `/analytics/arbitrages/${arbitrageId}/decision/`,
+    { decision, commentaire: '' },
+    { silentErrors: true },
+  );
 
 /**
- * Enregistre le choix du médecin sur une valeur concurrente.
- *
- * Seule `remplacee` écrit dans le dossier ; les deux autres se contentent
- * d'acter. C'est déjà l'essentiel : un conflit tranché quitte la file et cesse
- * de solliciter l'attention, ce qui est précisément ce qui a manqué en août —
- * 24 valeurs dormaient dans un fichier JSON que personne n'ouvrait.
+ * Enregistre le choix du médecin. Seule `remplacee` écrit dans le dossier, et le
+ * serveur refuse une seconde décision (409).
  */
-export const useTrancherArbitrage = ({
-  onSuccess,
-}: { onSuccess?: () => void } = {}) => {
+export const useTrancherArbitrage = () => {
   const queryClient = useQueryClient();
   const { addNotification } = useNotifications();
 
   return useMutation({
     mutationFn: trancher,
-    onSuccess: (_donnees, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['qualite', 'arbitrages'] });
-      addNotification({
-        type: 'success',
-        title: 'Décision enregistrée',
-        message: LIBELLE_DECISION[variables.decision],
-      });
-      onSuccess?.();
-    },
-    onError: () => {
+    onSuccess: () =>
+      addNotification({ type: 'success', title: 'Décision enregistrée' }),
+    onError: (erreur) =>
       addNotification({
         type: 'error',
         title: 'Décision non enregistrée',
         message:
-          "La valeur n'a pas pu être tranchée. Elle reste en attente : rien " +
-          "n'a été écrit dans le dossier.",
-      });
-    },
+          (erreur as { status?: number }).status === 409
+            ? 'Cette valeur a déjà été tranchée par quelqu’un d’autre.'
+            : 'La valeur reste à trancher : rien n’a changé dans le dossier.',
+      }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ['qualite', 'arbitrages'] }),
   });
 };

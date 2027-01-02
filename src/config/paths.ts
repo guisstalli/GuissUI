@@ -52,13 +52,10 @@ export const paths = {
     },
   },
 
-  // Conducteurs : ils vivent dans Patients. Reste leur analytique.
+  // Conducteurs : ils vivent dans Patients, leurs chiffres dans Analytiques.
   drivers: {
     list: {
       getHref: () => '/patients?type=conducteur',
-    },
-    analytics: {
-      getHref: () => '/conducteurs/analytics',
     },
   },
 

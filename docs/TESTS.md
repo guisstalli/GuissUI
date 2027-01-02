@@ -80,7 +80,7 @@ Playwright démarre `yarn dev` si rien n'écoute sur le port 3000. Chaque projet
 | `staff` | Tout sauf les examens, l'administration, la connexion et les pages publiques |
 | `docteur` | Tout sauf l'administration, la connexion et les pages publiques |
 | `technicien` | Comme `docteur`, sans les statistiques |
-| `admin` | Administration, sites, statistiques, profil ; aucun dossier ni examen |
+| `admin` | Administration, sites, profil ; aucun dossier ni examen |
 | `public` | Fichiers `*.public.spec.ts`, sans connexion |
 | `no-auth` | Page de connexion |
 

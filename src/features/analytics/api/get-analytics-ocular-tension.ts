@@ -21,7 +21,7 @@ export const getAnalyticsOcularTension = (
   const normalizedFilters = normalizeAnalyticsFilters(filters);
   const endpoint = buildOcularTensionUrl(normalizedFilters);
 
-  return api.get<AnalyticsOcularTension>(endpoint);
+  return api.get<AnalyticsOcularTension>(endpoint, { silentErrors: true });
 };
 
 export const getAnalyticsOcularTensionQueryOptions = (

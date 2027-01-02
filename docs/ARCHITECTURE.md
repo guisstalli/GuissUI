@@ -311,6 +311,7 @@ Les composants de la maquette sont dans `src/components/ui`. `/dev/composants` l
 | `Bandeau` | `bandeau/bandeau` | Message qui reste dans la page : `alerte`, `anormal` (échec de chargement), `info` |
 | `PhraseLecture` | `phrase-lecture/phrase-lecture` | Phrase qui explique les chiffres ou le graphique |
 | `EtatVide` | `etat-vide/etat-vide` | Liste vide et suite possible. Jamais pour une erreur |
+| `EtatFerme` | `etat-ferme/etat-ferme` | Écran que le serveur n'ouvre pas, avec `estFerme(erreur)` |
 | `Segments` | `segments/segments` | Choix court : `usage="filtre"`, ou `usage="reponse"` pour une question. `valeur={null}` : rien n'est choisi |
 | `QuestionOuiNon` | `segments/question-oui-non` | Question d'un formulaire clinique : Oui, Non, et « Non renseigné » si besoin. Aucune réponse d'avance |
 | `ChampNombre` | `champ-nombre/champ-nombre` | Mesure tapée avec virgule ou point, effaçable ; vide vaut `null`, jamais 0 |
