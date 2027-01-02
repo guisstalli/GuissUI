@@ -1,16 +1,19 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { useNotifications } from '@/components/ui/notifications';
 import { server } from '@/testing/mocks/server';
 
 import {
   useAddTechnicalData,
   useAddClinicalData,
-  useCreateAdultExam,
+  useCompleteAdultExam,
 } from '../mutations';
 
 // =============================================================================
@@ -302,64 +305,31 @@ describe('useAddClinicalData', () => {
 });
 
 // =============================================================================
-// useCreateAdultExam — refus 409 « examen déjà ouvert aujourd'hui »
+// useCompleteAdultExam : les listes suivent
 // =============================================================================
 
-describe('useCreateAdultExam — examen déjà ouvert aujourd’hui (409)', () => {
-  const API_URL = 'http://localhost:8000';
-  const MESSAGE_SERVEUR =
-    "Un examen existe déjà pour ce patient aujourd'hui. Reprenez-le au lieu d'en créer un second.";
-
-  beforeEach(() => {
-    useNotifications.setState({ notifications: [] });
+describe('useCompleteAdultExam', () => {
+  it('un examen terminé ne reste pas « en cours » dans les listes déjà lues', async () => {
     server.use(
-      http.post(`${API_URL}/depistage/examens/adultes/create/`, () =>
-        HttpResponse.json(
-          {
-            detail: MESSAGE_SERVEUR,
-            examen_existant_id: 49,
-            numero_examen: 'EXA-1',
-          },
-          { status: 409 },
-        ),
+      http.post(
+        'http://localhost:8000/depistage/examens/adultes/42/complete/',
+        () => HttpResponse.json({ ...mockExamAdultDetail, is_completed: true }),
       ),
     );
-  });
+    const { wrapper, queryClient } = createWrapper();
+    const listes: QueryKey[] = [
+      ['exams', 'liste', {}, 0, 20],
+      ['patient-exams', 1],
+      ['a-relire', { limit: 2 }, 'suivant'],
+    ];
+    listes.forEach((cle) => queryClient.setQueryData<unknown>(cle, []));
+    const { result } = renderHook(() => useCompleteAdultExam(), { wrapper });
 
-  it("n'affiche qu'UN message, celui du serveur, quand l'écran ne gère pas le cas", async () => {
-    // Deux toasts s'empilaient (client API + mutation), l'un générique.
-    const { wrapper } = createWrapper();
-    const { result } = renderHook(() => useCreateAdultExam(), { wrapper });
+    act(() => result.current.mutate({ id: 42 }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    act(() => {
-      result.current.mutate({ patient_id: 1, site_id: 7 } as never);
-    });
-    await waitFor(() => expect(result.current.isError).toBe(true));
-
-    const erreurs = useNotifications
-      .getState()
-      .notifications.filter((n) => n.type === 'error');
-    expect(erreurs).toHaveLength(1);
-    expect(erreurs[0].message).toBe(MESSAGE_SERVEUR);
-  });
-
-  it("reste silencieux quand l'écran gère le 409 avec son bandeau de reprise", async () => {
-    const surErreur = vi.fn();
-    const { wrapper } = createWrapper();
-    const { result } = renderHook(
-      () => useCreateAdultExam({ mutationConfig: { onError: surErreur } }),
-      { wrapper },
+    listes.forEach((cle) =>
+      expect(queryClient.getQueryState(cle)?.isInvalidated).toBe(true),
     );
-
-    act(() => {
-      result.current.mutate({ patient_id: 1, site_id: 7 } as never);
-    });
-    await waitFor(() => expect(surErreur).toHaveBeenCalled());
-
-    expect(
-      useNotifications
-        .getState()
-        .notifications.filter((n) => n.type === 'error'),
-    ).toHaveLength(0);
   });
 });

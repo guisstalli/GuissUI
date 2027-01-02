@@ -1,265 +1,136 @@
 'use client';
 
-import { useFormContext } from 'react-hook-form';
+import { Target } from 'lucide-react';
+import { useId } from 'react';
+import { get, useFormContext, useFormState, useWatch } from 'react-hook-form';
 
-import {
-  Checkbox,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  Input,
-} from '@/components/ui/form';
+import { Checkbox, FormField, FormItem } from '@/components/ui/form';
 import { PBO_VALUES } from '@/features/exams/types/schemas';
+import { cn } from '@/lib/utils';
+
+import { champVisuelRenseigne } from '../../utils/examens-complementaires';
+
+import { CarteExamen } from './carte-examen';
+import { MesureChamp } from './mesure-champ';
 
 interface PerimetryFormProps {
   namePrefix?: string;
+  /** Un déficit de champ compte pour l'aptitude à conduire. */
+  conducteur?: boolean;
+  lectureSeule?: boolean;
 }
 
-const PBO_LABELS: Record<(typeof PBO_VALUES)[number], string> = {
+type Constat = (typeof PBO_VALUES)[number];
+
+const CONSTATS: Record<Constat, string> = {
   NORMAL: 'Normal',
   SCOTOME_CENTRAL: 'Scotome central',
-  SCOTOME_PERIPHERIQUE: 'Scotome periphérique',
+  SCOTOME_PERIPHERIQUE: 'Scotome périphérique',
   AMPUTATION: 'Amputation',
 };
 
-/**
- * Perimetry Form Component
- * Adult exam ONLY
- *
- * FIELDS:
- * - Binocular (multi-select)
- * - Limits:
- *   - Up / Down (0–90)
- *   - Left / Right (0–120)
- *   - Horizontal (0–180)
- * - Esterman Score (0–100%)
- */
-export function PerimetryForm({ namePrefix = '' }: PerimetryFormProps) {
+const LIMITES = [
+  ['limite_superieure', 'Supérieure (°)'],
+  ['limite_inferieure', 'Inférieure (°)'],
+  ['limite_temporale_droit', 'Temporale droite (°)'],
+  ['limite_temporale_gauche', 'Temporale gauche (°)'],
+  ['etendue_horizontal', 'Étendue horizontale (°)'],
+  // Un DÉFICIT (Pre, 11-13/10) : 0 est un champ complet.
+  ['score_esternmen', 'Esterman : % de champ déficitaire'],
+] as const;
+
+/** Au-dessus, le champ est déficitaire pour conduire (Pre, 11-13/10). */
+const SEUIL_ESTERMAN = 13;
+
+/** Champ visuel binoculaire : constats, limites et Esterman, tous facultatifs. */
+export function PerimetryForm({
+  namePrefix = '',
+  conducteur = false,
+  lectureSeule,
+}: PerimetryFormProps) {
   const form = useFormContext();
+  const id = useId();
   const prefix = namePrefix ? `${namePrefix}.` : '';
+  const valeurs = (useWatch({
+    control: form.control,
+    ...(namePrefix && { name: namePrefix }),
+  }) ?? {}) as Record<string, unknown>;
+  const { errors } = useFormState({ control: form.control });
 
   return (
-    <section className="space-y-4">
-      <div className="border-b border-border pb-2">
-        <h3 className="text-sm font-semibold text-foreground">Périmétrie</h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Champ visuel binoculaire
-        </p>
-      </div>
-
-      {/* PBO Multi-select */}
+    <CarteExamen
+      titre="Champ visuel binoculaire"
+      icone={Target}
+      classeIcone="bg-adulte-subtle text-adulte"
+      renseigne={champVisuelRenseigne(valeurs)}
+      enErreur={LIMITES.some(([champ]) => !!get(errors, prefix + champ))}
+      lectureSeule={lectureSeule}
+    >
+      <h4 id={`${id}-constats`} className="text-sm font-semibold">
+        Constats
+      </h4>
       <FormField
         control={form.control}
         name={`${prefix}pbo`}
-        render={() => (
-          <FormItem>
-            {/* Pas d'astérisque : `PerimetrySchema` ne pose aucun `.min(1)` et
-                le modèle Django déclare `ArrayField(blank=True, default=list)`.
-                Le marquer obligatoire annonçait une contrainte inexistante et
-                poussait à cocher une case pour « débloquer » l'enregistrement. */}
-            <FormLabel>Champ visuel binoculaire</FormLabel>
-            <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-3">
-              {PBO_VALUES.map((value) => (
-                <FormField
-                  key={value}
-                  control={form.control}
-                  name={`${prefix}pbo`}
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value?.includes(value)}
-                          onCheckedChange={(checked) => {
-                            const currentValue = field.value || [];
-                            if (checked) {
-                              field.onChange([...currentValue, value]);
-                            } else {
-                              field.onChange(
-                                currentValue.filter((v: string) => v !== value),
-                              );
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormLabel className="text-sm font-normal">
-                        {PBO_LABELS[value]}
-                      </FormLabel>
-                    </FormItem>
-                  )}
-                />
-              ))}
-            </div>
-            <FormMessage />
-          </FormItem>
-        )}
+        render={({ field }) => {
+          const constats = (field.value ?? []) as Constat[];
+          return (
+            <FormItem>
+              <div
+                role="group"
+                aria-labelledby={`${id}-constats`}
+                className="grid gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4"
+              >
+                {PBO_VALUES.map((constat) => {
+                  const coche = constats.includes(constat);
+                  return (
+                    <label
+                      key={constat}
+                      className={cn(
+                        'cible flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors',
+                        coche
+                          ? 'border-info bg-info-subtle'
+                          : 'border-border bg-card hover:border-border-strong',
+                      )}
+                    >
+                      <Checkbox
+                        checked={coche}
+                        onCheckedChange={(c) =>
+                          field.onChange(
+                            c === true
+                              ? [...constats, constat]
+                              : constats.filter((v) => v !== constat),
+                          )
+                        }
+                      />
+                      {CONSTATS[constat]}
+                    </label>
+                  );
+                })}
+              </div>
+            </FormItem>
+          );
+        }}
       />
 
-      {/* Limits */}
-      <div className="space-y-3">
-        <p className="text-xs font-medium text-muted-foreground">
-          Limites du champ visuel
-        </p>
-
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <FormField
-            control={form.control}
-            name={`${prefix}limite_superieure`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Supérieure (°)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="90"
-                    placeholder="0-90"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+      <h4 className="pt-1 text-sm font-semibold">Limites</h4>
+      <div className="grid items-start gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+        {LIMITES.map(([champ, libelle]) => (
+          <MesureChamp
+            key={champ}
+            name={prefix + champ}
+            nom={libelle}
+            libelle={libelle}
+            avis={
+              conducteur &&
+              champ === 'score_esternmen' &&
+              (valeurs[champ] as number) > SEUIL_ESTERMAN
+                ? `Plus de ${SEUIL_ESTERMAN} % de champ déficitaire : à signaler dans la conclusion.`
+                : null
+            }
           />
-          <FormField
-            control={form.control}
-            name={`${prefix}limite_inferieure`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Inférieure (°)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="90"
-                    placeholder="0-90"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}limite_temporale_droit`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Temporale Droit (°)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="120"
-                    placeholder="0-120"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}limite_temporale_gauche`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Temporale Gauche (°)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="120"
-                    placeholder="0-120"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <div className="grid max-w-md grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name={`${prefix}etendue_horizontal`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">
-                  Étendue horizontale (°)
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="180"
-                    placeholder="0-180"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name={`${prefix}score_esternmen`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-xs">Score Esterman (%)</FormLabel>
-                <FormControl>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="100"
-                    placeholder="0-100%"
-                    {...field}
-                    value={field.value ?? ''}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+        ))}
       </div>
-    </section>
+    </CarteExamen>
   );
 }

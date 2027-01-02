@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
-import type { UseFormReturn, UseFieldArrayReturn } from 'react-hook-form';
+import { type ReactNode, useId } from 'react';
+import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 
 import { MedicamentSelector } from '@/components/medicament-selector/medicament-selector';
@@ -15,242 +16,296 @@ import {
   SelectValue,
 } from '@/components/ui/form/select';
 import {
-  LigneMedicament,
-  OrdonnanceFormValues,
+  type LigneMedicament,
+  nombreOuVide,
+  OEIL_LABELS,
+  oeilAChoisir,
+  type OeilConcerne,
+  type OrdonnanceFormValues,
 } from '@/features/exams/utils/ordonnance-schema';
+
+const FORMES: [LigneMedicament['forme_galenique'], string][] = [
+  ['COLLYRE', 'Collyre'],
+  ['POMMADE', 'Pommade'],
+  ['COMPRIMES', 'Comprimés'],
+  ['INJECTION', 'Injection'],
+  ['GEL', 'Gel'],
+  ['SOLUTION', 'Solution'],
+  ['AUTRE', 'Autre'],
+];
+
+const LIGNE_VIDE: LigneMedicament = {
+  medicament_id: null,
+  nom_prescrit: '',
+  forme_galenique: 'AUTRE',
+  dosage: '',
+  oeil: null,
+  posologie: '',
+  duree_jours: null,
+  quantite: '',
+  instructions: '',
+};
 
 interface OrdonnanceMedicamentsSectionProps {
   form: UseFormReturn<OrdonnanceFormValues>;
-  fields: UseFieldArrayReturn<OrdonnanceFormValues, 'medicaments'>['fields'];
-  append: UseFieldArrayReturn<OrdonnanceFormValues, 'medicaments'>['append'];
-  remove: UseFieldArrayReturn<OrdonnanceFormValues, 'medicaments'>['remove'];
+  medicaments: UseFieldArrayReturn<OrdonnanceFormValues, 'medicaments'>;
+}
+
+function Champ({
+  libelle,
+  id,
+  obligatoire = false,
+  erreur,
+  children,
+}: {
+  libelle: string;
+  id?: string;
+  obligatoire?: boolean;
+  erreur?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <Label htmlFor={id}>
+        {libelle}
+        {obligatoire && (
+          <>
+            <span className="text-danger" aria-hidden="true">
+              {' '}
+              *
+            </span>
+            <span className="sr-only"> obligatoire</span>
+          </>
+        )}
+      </Label>
+      {children}
+      {erreur && (
+        <p role="alert" className="text-xs text-danger">
+          {erreur}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Ligne({
+  form,
+  index,
+  onRetirer,
+}: {
+  form: UseFormReturn<OrdonnanceFormValues>;
+  index: number;
+  onRetirer: () => void;
+}) {
+  const id = useId();
+  const nom = `medicaments.${index}` as const;
+  const erreurs = form.formState.errors.medicaments?.[index];
+  const aChoisir = oeilAChoisir(form.watch(`${nom}.forme_galenique`));
+  const poser = (champ: keyof LigneMedicament, valeur: unknown) =>
+    form.setValue(`${nom}.${champ}`, valeur as never, {
+      shouldDirty: true,
+      shouldValidate: form.formState.isSubmitted,
+    });
+
+  return (
+    <li className="space-y-3 rounded-lg border border-border bg-card p-3">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Champ
+            libelle={`Médicament ${index + 1}`}
+            obligatoire
+            erreur={erreurs?.nom_prescrit?.message}
+          >
+            <Controller
+              control={form.control}
+              name={`${nom}.nom_prescrit`}
+              render={({ field }) => (
+                <MedicamentSelector
+                  value={field.value ?? ''}
+                  onTextChange={field.onChange}
+                  onSelect={(m) => {
+                    poser('medicament_id', m.id);
+                    poser(
+                      'nom_prescrit',
+                      m.nom_affiche || m.nom_commercial || m.dci,
+                    );
+                    poser('forme_galenique', m.forme_galenique);
+                    poser('dosage', m.dosage ?? '');
+                    poser('posologie', m.posologie_defaut ?? '');
+                    poser('duree_jours', m.duree_defaut_jours ?? null);
+                  }}
+                />
+              )}
+            />
+          </Champ>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onRetirer}
+          aria-label={`Retirer le médicament ${index + 1}`}
+        >
+          <Trash2 className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1.4fr]">
+        <Champ
+          libelle="Posologie"
+          id={`${id}-posologie`}
+          obligatoire
+          erreur={erreurs?.posologie?.message}
+        >
+          <Input
+            id={`${id}-posologie`}
+            placeholder="Ex. : 1 goutte 3 fois par jour"
+            {...form.register(`${nom}.posologie`)}
+          />
+        </Champ>
+        <Champ
+          libelle="Durée (jours)"
+          id={`${id}-duree`}
+          erreur={erreurs?.duree_jours && 'Durée en jours entiers'}
+        >
+          <Input
+            id={`${id}-duree`}
+            type="number"
+            min="1"
+            {...form.register(`${nom}.duree_jours`, {
+              setValueAs: nombreOuVide,
+            })}
+          />
+        </Champ>
+        <Champ
+          libelle="Œil"
+          id={`${id}-oeil`}
+          obligatoire={aChoisir}
+          erreur={erreurs?.oeil?.message}
+        >
+          <Controller
+            control={form.control}
+            name={`${nom}.oeil`}
+            render={({ field }) => (
+              <Select
+                value={field.value ?? (aChoisir ? '' : 'ODG')}
+                // Radix rend une chaîne vide quand la ligne se recharge.
+                onValueChange={(v) => v && field.onChange(v)}
+              >
+                <SelectTrigger id={`${id}-oeil`}>
+                  <SelectValue placeholder="Choisir l'œil" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(OEIL_LABELS) as OeilConcerne[]).map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {OEIL_LABELS[code]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </Champ>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Champ libelle="Forme" id={`${id}-forme`}>
+          <Controller
+            control={form.control}
+            name={`${nom}.forme_galenique`}
+            render={({ field }) => (
+              <Select
+                value={field.value ?? 'AUTRE'}
+                onValueChange={(v) => v && field.onChange(v)}
+              >
+                <SelectTrigger id={`${id}-forme`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FORMES.map(([code, libelle]) => (
+                    <SelectItem key={code} value={code}>
+                      {libelle}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </Champ>
+        <Champ libelle="Dosage" id={`${id}-dosage`}>
+          <Input
+            id={`${id}-dosage`}
+            placeholder="Ex. : 0,5 %"
+            {...form.register(`${nom}.dosage`)}
+          />
+        </Champ>
+        <Champ libelle="Quantité" id={`${id}-quantite`}>
+          <Input
+            id={`${id}-quantite`}
+            placeholder="Ex. : 1 flacon"
+            {...form.register(`${nom}.quantite`)}
+          />
+        </Champ>
+      </div>
+
+      <Champ libelle="Instructions" id={`${id}-instructions`}>
+        <Input
+          id={`${id}-instructions`}
+          {...form.register(`${nom}.instructions`)}
+        />
+      </Champ>
+    </li>
+  );
 }
 
 export function OrdonnanceMedicamentsSection({
   form,
-  fields,
-  append,
-  remove,
+  medicaments: { fields, append, remove },
 }: OrdonnanceMedicamentsSectionProps) {
   return (
-    <div className="rounded-md border border-border p-4">
-      <h3 className="mb-3 text-sm font-semibold">
-        Prescriptions médicamenteuses
-      </h3>
-
-      <div className="space-y-4">
-        {fields.length === 0 && (
-          <p className="text-xs italic text-muted-foreground">
-            Aucun médicament prescrit. Cliquez sur « Ajouter » pour rechercher
-            dans le référentiel.
-          </p>
-        )}
-        {fields.map((fieldItem, index) => (
-          <div
-            key={fieldItem.id}
-            className="border-border/70 bg-muted/30 rounded-md border p-3"
-          >
-            <div className="mb-2 flex items-center gap-2">
-              <span className="rounded bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
-                #{index + 1}
-              </span>
-              <span className="flex-1 text-xs text-muted-foreground">
-                Tapez ≥ 3 caractères pour rechercher (BDPM + référentiel local)
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => remove(index)}
-                className="text-destructive hover:text-destructive"
-                aria-label="Supprimer la ligne"
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </div>
-
-            <div className="grid gap-2 md:grid-cols-[2fr_1fr_1fr]">
-              <Controller
-                control={form.control}
-                name={`medicaments.${index}.nom_prescrit`}
-                render={({ field }) => (
-                  <MedicamentSelector
-                    value={field.value ?? ''}
-                    onTextChange={field.onChange}
-                    onSelect={(m) => {
-                      form.setValue(
-                        `medicaments.${index}.medicament_id`,
-                        m.id,
-                        { shouldDirty: true },
-                      );
-                      form.setValue(
-                        `medicaments.${index}.nom_prescrit`,
-                        m.nom_affiche || m.nom_commercial || m.dci,
-                        { shouldDirty: true, shouldValidate: true },
-                      );
-                      form.setValue(
-                        `medicaments.${index}.forme_galenique`,
-                        m.forme_galenique,
-                        { shouldDirty: true },
-                      );
-                      form.setValue(
-                        `medicaments.${index}.dosage`,
-                        m.dosage ?? '',
-                        { shouldDirty: true },
-                      );
-                      form.setValue(
-                        `medicaments.${index}.posologie`,
-                        m.posologie_defaut ?? '',
-                        { shouldDirty: true, shouldValidate: true },
-                      );
-                      form.setValue(
-                        `medicaments.${index}.duree_jours`,
-                        m.duree_defaut_jours ?? null,
-                        { shouldDirty: true },
-                      );
-                    }}
-                  />
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name={`medicaments.${index}.forme_galenique`}
-                render={({ field }) => (
-                  <Select
-                    value={field.value ?? 'AUTRE'}
-                    onValueChange={field.onChange}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Forme" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="COLLYRE">Collyre</SelectItem>
-                      <SelectItem value="POMMADE">Pommade</SelectItem>
-                      <SelectItem value="COMPRIMES">Comprimés</SelectItem>
-                      <SelectItem value="INJECTION">Injection</SelectItem>
-                      <SelectItem value="GEL">Gel</SelectItem>
-                      <SelectItem value="SOLUTION">Solution</SelectItem>
-                      <SelectItem value="AUTRE">Autre</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-
-              <Input
-                placeholder="Dosage (ex: 0.5%)"
-                {...form.register(`medicaments.${index}.dosage`)}
-              />
-            </div>
-
-            <div className="mt-2 grid gap-2 md:grid-cols-[2fr_auto_auto_1fr]">
-              <Input
-                placeholder="Posologie (ex: 1 goutte 3 fois par jour)"
-                {...form.register(`medicaments.${index}.posologie`)}
-              />
-              {/* -------------------------------------------------- */}
-              {/* Sélecteur d'œil — OD / OG / ODG (Les deux yeux)    */}
-              {/* Valeur par défaut : ODG.                            */}
-              {/* Les valeurs héritées OU/NA sont normalisées lors du */}
-              {/* chargement de initialData (voir normalizeMedicaments) */}
-              {/* -------------------------------------------------- */}
-              <Controller
-                control={form.control}
-                name={`medicaments.${index}.oeil`}
-                render={({ field }) => (
-                  <Select
-                    value={field.value ?? 'ODG'}
-                    onValueChange={field.onChange}
-                  >
-                    <SelectTrigger className="w-32">
-                      <SelectValue placeholder="Œil concerné" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="OD">Œil droit</SelectItem>
-                      <SelectItem value="OG">Œil gauche</SelectItem>
-                      <SelectItem value="ODG">Les deux yeux</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              <Input
-                type="number"
-                min="1"
-                placeholder="Jours"
-                className="w-20"
-                {...form.register(`medicaments.${index}.duree_jours`)}
-              />
-              <Input
-                placeholder="Quantité (ex: 1 flacon)"
-                {...form.register(`medicaments.${index}.quantite`)}
-              />
-            </div>
-
-            <Input
-              placeholder="Instructions particulières (optionnel)"
-              className="mt-2"
-              {...form.register(`medicaments.${index}.instructions`)}
+    <div className="space-y-4">
+      {fields.length > 0 && (
+        <ol className="space-y-3">
+          {fields.map((ligne, index) => (
+            <Ligne
+              key={ligne.id}
+              form={form}
+              index={index}
+              onRetirer={() => remove(index)}
             />
-          </div>
-        ))}
-      </div>
+          ))}
+        </ol>
+      )}
 
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="mt-3"
-        onClick={() =>
-          append({
-            medicament_id: null,
-            nom_prescrit: '',
-            forme_galenique: 'AUTRE',
-            dosage: '',
-            oeil: 'ODG',
-            posologie: '',
-            duree_jours: null,
-            quantite: '',
-            instructions: '',
-          } satisfies LigneMedicament)
-        }
+        onClick={() => append({ ...LIGNE_VIDE })}
       >
-        <Plus className="mr-1 size-4" />
+        <Plus className="size-4" aria-hidden="true" />
         Ajouter un médicament
       </Button>
 
-      {/* ----- Pied de bloc : notes générales + prochain RDV ----- */}
-      <div className="mt-6 space-y-3 border-t border-border pt-4">
-        <div>
-          <Label
-            htmlFor="notes_generales"
-            className="mb-1 block text-xs font-medium text-muted-foreground"
-          >
-            Instructions générales
-          </Label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Champ libelle="Instructions générales" id="ordonnance-notes">
           <DictableField
             champ="ordonnance.notes_generales"
             label="Instructions générales"
           >
             <Input
-              id="notes_generales"
-              placeholder="ex : ne pas arrêter brutalement le traitement"
+              id="ordonnance-notes"
               {...form.register('notes_generales')}
             />
           </DictableField>
-        </div>
-        <div>
-          <Label
-            htmlFor="prochain_rdv"
-            className="mb-1 block text-xs font-medium text-muted-foreground"
-          >
-            Prochain RDV
-          </Label>
+        </Champ>
+        <Champ libelle="Prochain RDV" id="ordonnance-rdv">
           <Input
-            id="prochain_rdv"
-            placeholder="ex : Dans 3 mois — ou 15/06/2026"
+            id="ordonnance-rdv"
+            placeholder="Ex. : dans 3 mois"
             {...form.register('prochain_rdv')}
           />
-        </div>
+        </Champ>
       </div>
     </div>
   );

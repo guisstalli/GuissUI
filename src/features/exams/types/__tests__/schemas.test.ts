@@ -5,7 +5,10 @@ import {
   definirBornesCourantes,
 } from '../../utils/retinoscopie-bornes';
 import {
+  arrondirCd,
   VisualAcuitySchema,
+  OcularTensionSchema,
+  PachymetrySchema,
   RefractionSchema,
   VisionBinoculaireSchema,
   ClinicalCheckChildSchema,
@@ -141,8 +144,7 @@ describe('VisualAcuitySchema', () => {
 describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
   it.each([-30, 30])('accepte une sphère de %s D (borne incluse)', (sphere) => {
     expect(
-      RefractionSchema.safeParse({ correction: false, od_sphere: sphere })
-        .success,
+      RefractionSchema.safeParse({ od_sphere: sphere, od_cylinder: 0 }).success,
     ).toBe(true);
   });
 
@@ -155,18 +157,24 @@ describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
 
   it('RÉGRESSION : une sphère de -25 D (hors des anciennes bornes -20/+15) passe', () => {
     expect(
-      RefractionSchema.safeParse({ correction: false, od_sphere: -25 }).success,
+      RefractionSchema.safeParse({ od_sphere: -25, od_cylinder: 0 }).success,
     ).toBe(true);
   });
 
   it('accepte un cylindre de -10 D et refuse -10,25 D', () => {
     expect(
-      RefractionSchema.safeParse({ correction: false, od_cylinder: -10 })
-        .success,
+      RefractionSchema.safeParse({
+        od_sphere: 0,
+        od_cylinder: -10,
+        od_axis: 90,
+      }).success,
     ).toBe(true);
     expect(
-      RefractionSchema.safeParse({ correction: false, od_cylinder: -10.25 })
-        .success,
+      RefractionSchema.safeParse({
+        od_sphere: 0,
+        od_cylinder: -10.25,
+        od_axis: 90,
+      }).success,
     ).toBe(false);
   });
 
@@ -223,12 +231,10 @@ describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
 
     it('la sphère prescrite reste bornée à ±30 D', () => {
       expect(
-        RefractionSchema.safeParse({ correction: false, od_sphere: -30 })
-          .success,
+        RefractionSchema.safeParse({ od_sphere: -30, od_cylinder: 0 }).success,
       ).toBe(true);
       expect(
-        RefractionSchema.safeParse({ correction: false, od_sphere: 30 })
-          .success,
+        RefractionSchema.safeParse({ od_sphere: 30, od_cylinder: 0 }).success,
       ).toBe(true);
       expect(
         RefractionSchema.safeParse({ correction: false, od_sphere: 30.25 })
@@ -242,6 +248,115 @@ describe('RefractionSchema — bornes de saisie (PR API #335)', () => {
       RefractionSchema.safeParse({ correction: false, cycloplegie: valeur })
         .success,
     ).toBe(true);
+  });
+});
+
+const messagesDe = (
+  schema: {
+    safeParse: (v: unknown) => {
+      success: boolean;
+      error?: { issues: { path: (string | number)[]; message: string }[] };
+    };
+  },
+  valeurs: unknown,
+) =>
+  Object.fromEntries(
+    (schema.safeParse(valeurs).error?.issues ?? []).map((i) => [
+      i.path.join('.'),
+      i.message,
+    ]),
+  );
+
+describe('RefractionSchema — règles de saisie de l’API', () => {
+  it('sphère et cylindre vont ensemble, l’axe suit un cylindre non nul', () => {
+    expect(
+      messagesDe(RefractionSchema, { od_sphere: 1, og_cylinder: -1 }),
+    ).toEqual({
+      od_cylinder: expect.stringContaining('vont ensemble'),
+      og_sphere: expect.stringContaining('vont ensemble'),
+    });
+    expect(
+      messagesDe(RefractionSchema, { od_sphere: 1, od_cylinder: -0.5 }),
+    ).toEqual({
+      od_axis: "L'axe est obligatoire quand le cylindre n'est pas nul.",
+    });
+    expect(
+      messagesDe(RefractionSchema, { od_sphere: 1, od_cylinder: 0 }),
+    ).toEqual({});
+  });
+});
+
+describe('Tension et pachymétrie — bornes de l’API', () => {
+  it('une mesure absente passe ; 0 n’est pas une tension', () => {
+    expect(messagesDe(OcularTensionSchema, { od: null, og: null })).toEqual({});
+    expect(messagesDe(OcularTensionSchema, { od: 0, og: 4 })).toEqual({
+      od: expect.stringContaining("Un zéro n'est pas une tension"),
+      og: 'La tension doit être entre 5 et 60 mmHg.',
+    });
+    expect(messagesDe(OcularTensionSchema, { od: 5, og: 60 })).toEqual({});
+  });
+
+  it('une épaisseur tapée à la place d’une tension est nommée', () => {
+    expect(
+      messagesDe(PachymetrySchema, { od: 540, og: 800, cto_od: 540 }),
+    ).toEqual({
+      og: 'La pachymétrie doit être entre 400 et 700 µm.',
+      cto_od: "C'est une épaisseur en µm : elle va dans la pachymétrie.",
+    });
+    expect(messagesDe(PachymetrySchema, { cto_og: 15.5 })).toEqual({
+      cto_og: 'Saisissez un nombre entier.',
+    });
+  });
+});
+
+describe('Lunettes et papille — règles de saisie de l’API', () => {
+  it('porter des lunettes exige une acuité avec lunettes', () => {
+    expect(
+      messagesDe(VisualAcuitySchema, { porte_lunettes: true }),
+    ).toHaveProperty('avac_od');
+    expect(
+      messagesDe(VisualAcuitySchema, { porte_lunettes: true, avac_og: 8 }),
+    ).toEqual({});
+    expect(messagesDe(VisualAcuitySchema, { porte_lunettes: null })).toEqual(
+      {},
+    );
+  });
+
+  it('une papille normale avec un C/D de 0,4 ou plus exige une explication', () => {
+    const post = { segment: 'PRESENCE_LESION', papille: 'NORMALE' };
+    expect(
+      messagesDe(BiomicroscopyPosteriorSchema, { ...post, cd: 0.3 }),
+    ).toEqual({});
+    expect(
+      messagesDe(BiomicroscopyPosteriorSchema, { ...post, cd: 0.4 }),
+    ).toHaveProperty('papille_explication');
+    expect(
+      messagesDe(BiomicroscopyPosteriorSchema, {
+        ...post,
+        cd: 0.4,
+        papille_explication: 'physiologique',
+      }),
+    ).toEqual({});
+  });
+
+  it('un C/D de 0 n’est pas une mesure', () => {
+    expect(messagesDe(BiomicroscopyPosteriorSchema, { cd: 0 })).toEqual({
+      cd: expect.stringContaining("0 n'est pas une mesure"),
+    });
+  });
+
+  it('arrondit le C/D comme l’API, sans rien refuser de plus qu’elle', () => {
+    // Au millième, sur les chiffres écrits : la moitié monte toujours.
+    for (let milliemes = 0; milliemes <= 1000; milliemes += 1) {
+      expect([milliemes, arrondirCd(milliemes / 1000)]).toEqual([
+        milliemes,
+        Math.floor((milliemes + 50) / 100) / 10,
+      ]);
+    }
+    expect(messagesDe(BiomicroscopyPosteriorSchema, { cd: 1.04 })).toEqual({});
+    expect(
+      messagesDe(BiomicroscopyPosteriorSchema, { cd: 1.05 }),
+    ).toHaveProperty('cd');
   });
 });
 
@@ -260,7 +375,14 @@ describe('RefractionSchema', () => {
 
   it('passe avec des données valides sans correction', () => {
     // Arrange
-    const data = { correction: false, od_sphere: 1.0, og_sphere: -0.5 };
+    const data = {
+      correction: false,
+      od_sphere: 1.0,
+      od_cylinder: 0,
+      og_sphere: -0.5,
+      og_cylinder: -0.5,
+      og_axis: 90,
+    };
 
     // Act
     const result = RefractionSchema.safeParse(data);
@@ -319,18 +441,57 @@ describe('RefractionSchema', () => {
       }
     });
 
-    it('échoue si correction=true et les 9 champs sont manquants — produit 9 erreurs', () => {
-      // Arrange
-      const data = { correction: true };
+    it('« Oui » sans aucun œil prescrit : une sphère est demandée', () => {
+      expect(messagesDe(RefractionSchema, { correction: true })).toEqual({
+        od_sphere_avec_correction: expect.stringMatching(/un œil au moins/),
+        og_sphere_avec_correction: expect.stringMatching(/un œil au moins/),
+      });
+    });
 
-      // Act
-      const result = RefractionSchema.safeParse(data);
+    it('une sphère pure se prescrit sans inventer d’axe', () => {
+      expect(
+        messagesDe(RefractionSchema, {
+          correction: true,
+          ...allCorrectionFields,
+          od_cylinder_avec_correction: 0,
+          od_axis_avec_correction: null,
+          og_cylinder_avec_correction: 0,
+          og_axis_avec_correction: null,
+        }),
+      ).toEqual({});
+    });
 
-      // Assert
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toHaveLength(9);
-      }
+    it('un seul œil se prescrit, sans rien demander pour l’autre', () => {
+      const seul = {
+        correction: true,
+        og_sphere_avec_correction: -2,
+        og_cylinder_avec_correction: -0.5,
+      };
+      expect(
+        messagesDe(RefractionSchema, { ...seul, og_axis_avec_correction: 90 }),
+      ).toEqual({});
+      expect(messagesDe(RefractionSchema, seul)).toEqual({
+        og_axis_avec_correction: expect.stringContaining("L'axe"),
+      });
+    });
+
+    it('sphère et cylindre prescrits vont ensemble, comme pour la mesure', () => {
+      expect(
+        messagesDe(RefractionSchema, {
+          correction: true,
+          od_sphere_avec_correction: -2,
+        }),
+      ).toEqual({
+        od_cylinder_avec_correction: expect.stringContaining('vont ensemble'),
+      });
+      expect(
+        messagesDe(RefractionSchema, {
+          correction: true,
+          od_axis_avec_correction: 90,
+        }),
+      ).toMatchObject({
+        od_sphere_avec_correction: expect.any(String),
+      });
     });
 
     it('passe si correction=false et les champs avec correction sont absents', () => {

@@ -36,12 +36,42 @@ export const DriverAccidentsSchema = z.object({
 
 export type DriverAccidents = z.infer<typeof DriverAccidentsSchema>;
 
-/** Accidents à écrire. `null` : non renseigné, jamais « non ». */
-export interface DriverAccidentsInput {
-  nombre_accidents: number | null;
-  date_dernier_accident: string | null;
-  corporel_dommage: boolean | null;
-  corporel_dommage_type: (typeof DOMMAGE_CORPOREL_VALUES)[number] | null;
-  materiel_dommage: boolean | null;
-  materiel_dommage_type: (typeof DOMMAGE_MATERIEL_VALUES)[number] | null;
-}
+/**
+ * Accidents saisis à l'examen. `null` : non renseigné, jamais « non ». La
+ * précision d'un dommage est exigée, la personne est présente.
+ */
+export const DriverAccidentsInputSchema = z
+  .object({
+    nombre_accidents: z.number().int().min(0).nullable(),
+    date_dernier_accident: z.string().nullable(),
+    corporel_dommage: z.boolean().nullable(),
+    corporel_dommage_type: z.enum(DOMMAGE_CORPOREL_VALUES).nullable(),
+    materiel_dommage: z.boolean().nullable(),
+    materiel_dommage_type: z.enum(DOMMAGE_MATERIEL_VALUES).nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.nombre_accidents === 0 && data.date_dernier_accident) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'Zéro accident est incompatible avec une date de dernier accident',
+        path: ['nombre_accidents'],
+      });
+    }
+    if (data.corporel_dommage && !data.corporel_dommage_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Choisissez la durée de l'ITT.",
+        path: ['corporel_dommage_type'],
+      });
+    }
+    if (data.materiel_dommage && !data.materiel_dommage_type) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choisissez la gravité.',
+        path: ['materiel_dommage_type'],
+      });
+    }
+  });
+
+export type DriverAccidentsInput = z.infer<typeof DriverAccidentsInputSchema>;

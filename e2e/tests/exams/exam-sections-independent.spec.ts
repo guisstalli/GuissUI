@@ -23,28 +23,22 @@ import {
 // Helpers
 // ---------------------------------------------------------------------------
 
-async function goToExam(page: import('@playwright/test').Page, examId: number) {
-  await page.goto(`/exams/adult/${examId}`);
-  await page.waitForLoadState('networkidle');
-  await page.getByText('Examen Technique').first().waitFor({ timeout: 10_000 });
-}
-
-async function clickSectionNav(
+/** Ouvre un écran de l'examen par son adresse : « section=technical&sub=acuity ». */
+async function ouvrirEcran(
   page: import('@playwright/test').Page,
-  label: string,
+  examId: number,
+  ecran: string,
 ) {
+  await page.goto(`/exams/adult/${examId}?${ecran}`);
   await page
-    .getByRole('button', { name: new RegExp(label, 'i') })
-    .first()
-    .click();
-  await page.waitForLoadState('networkidle');
+    .getByRole('navigation', { name: "Étapes de l'examen" })
+    .waitFor({ timeout: 10_000 });
 }
 
-async function saveSection(page: import('@playwright/test').Page) {
-  const saveBtn = page.getByRole('button', { name: /sauvegarder/i }).first();
-  await expect(saveBtn).toBeEnabled({ timeout: 5_000 });
-  await saveBtn.click();
-  await page.waitForLoadState('networkidle');
+async function enregistrer(page: import('@playwright/test').Page) {
+  const bouton = page.getByRole('button', { name: 'Enregistrer et continuer' });
+  await expect(bouton).toBeEnabled({ timeout: 5_000 });
+  await bouton.click();
 }
 
 // ---------------------------------------------------------------------------
@@ -59,13 +53,13 @@ test.describe('Soumissions indépendantes — sections techniques', () => {
     const patient = await createPatientViaApi(apiRequest);
     const exam = await createAdultExamViaApi(apiRequest, patient.id);
 
-    await goToExam(page, exam.id);
-    await clickSectionNav(page, 'Examen Technique');
+    await ouvrirEcran(page, exam.id, 'section=technical&sub=acuity');
+    await page
+      .getByRole('radiogroup', { name: 'Sans lunettes, Œil droit (OD)' })
+      .getByRole('radio', { name: '5/10' })
+      .click();
 
-    const avscOd = page.getByLabel(/avsc.*od|od.*sans correction/i).first();
-    if (await avscOd.isVisible()) await avscOd.fill('5.0');
-
-    await saveSection(page);
+    await enregistrer(page);
 
     await expect(
       page
@@ -73,10 +67,12 @@ test.describe('Soumissions indépendantes — sections techniques', () => {
         .filter({ hasText: /erreur/i })
         .or(page.locator('[data-sonner-toast][data-type="error"]')),
     ).not.toBeVisible({ timeout: 3_000 });
-    // Notification confirms section was saved
-    await expect(
-      page.getByText(/section mise à jour|sauvegarder/i).first(),
-    ).toBeVisible({ timeout: 6_000 });
+    // L'écran suivant s'ouvre : l'acuité est enregistrée.
+    await expect(page.getByRole('tab', { name: /^Réfraction/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+      { timeout: 6_000 },
+    );
   });
 
   test('données acuité persistées après rechargement de page', async ({
@@ -89,21 +85,13 @@ test.describe('Soumissions indépendantes — sections techniques', () => {
 
     await patchExamSectionViaApi(apiRequest, exam.id, 'visual_acuity', va);
 
-    await goToExam(page, exam.id);
-    await clickSectionNav(page, 'Examen Technique');
+    await ouvrirEcran(page, exam.id, 'section=technical&sub=acuity');
 
-    // Try multiple formats: "2.9", "2,9" (French locale), "2.900" (3 decimals).
-    const numVal = Number(va.avsc_od);
-    const fmtPeriod = numVal.toString();
-    const fmtComma = fmtPeriod.replace('.', ',');
-    const fmt3Dec = numVal.toFixed(3);
     await expect(
-      page
-        .locator(
-          `input[value="${fmtPeriod}"], input[value="${fmtComma}"], input[value="${fmt3Dec}"]`,
-        )
-        .first(),
-    ).toBeVisible({ timeout: 8_000 });
+      page.getByRole('textbox', { name: 'Au clavier, ligne lue' }).first(),
+    ).toHaveValue(String(Number(va.avsc_od)).replace('.', ','), {
+      timeout: 8_000,
+    });
   });
 
   test('réfraction seule → sauvegarde sans erreur 400', async ({
@@ -113,18 +101,15 @@ test.describe('Soumissions indépendantes — sections techniques', () => {
     const patient = await createPatientViaApi(apiRequest);
     const exam = await createAdultExamViaApi(apiRequest, patient.id);
 
-    await goToExam(page, exam.id);
-    await clickSectionNav(page, 'Examen Technique');
+    await ouvrirEcran(page, exam.id, 'section=technical&sub=refraction');
+    await page
+      .getByRole('textbox', { name: 'Œil droit (OD), sphère' })
+      .fill('1,25');
+    await page
+      .getByRole('textbox', { name: 'Œil droit (OD), cylindre' })
+      .fill('0');
 
-    const refractionTab = page.getByRole('tab', {
-      name: /réfraction|refraction/i,
-    });
-    if (await refractionTab.isVisible()) await refractionTab.click();
-
-    const odS = page.getByLabel(/od.*sphère|sphère.*od/i).first();
-    if (await odS.isVisible()) await odS.fill('1.25');
-
-    await saveSection(page);
+    await enregistrer(page);
     await expect(
       page
         .getByRole('alert')
@@ -143,24 +128,15 @@ test.describe('Soumissions indépendantes — sections techniques', () => {
 
     await patchExamSectionViaApi(apiRequest, exam.id, 'pachymetry', pachy);
 
-    await goToExam(page, exam.id);
-    await clickSectionNav(page, 'Examen Technique');
+    await ouvrirEcran(page, exam.id, 'section=technical&sub=tension');
 
-    const pachyTab = page.getByRole('tab', { name: /pachymétrie/i });
-    if (await pachyTab.isVisible()) await pachyTab.click();
-
-    // Try multiple formats: "557.1", "557,1" (French locale), "557.100" (3 decimals).
-    const numVal = Number(pachy.od);
-    const fmtPeriod = numVal.toString();
-    const fmtComma = fmtPeriod.replace('.', ',');
-    const fmt3Dec = numVal.toFixed(3);
     await expect(
-      page
-        .locator(
-          `input[value="${fmtPeriod}"], input[value="${fmtComma}"], input[value="${fmt3Dec}"]`,
-        )
-        .first(),
-    ).toBeVisible({ timeout: 8_000 });
+      page.getByRole('textbox', {
+        name: 'Pachymétrie, Œil droit (OD), en µm',
+      }),
+    ).toHaveValue(String(Number(pachy.od)).replace('.', ','), {
+      timeout: 8_000,
+    });
   });
 });
 
@@ -176,11 +152,9 @@ test.describe('Soumissions indépendantes — sections cliniques', () => {
     const patient = await createPatientViaApi(apiRequest);
     const exam = await createAdultExamViaApi(apiRequest, patient.id);
 
-    await goToExam(page, exam.id);
-    await clickSectionNav(page, 'Examen Clinique');
-
-    // All toggles default to off — just save as-is
-    await saveSection(page);
+    await ouvrirEcran(page, exam.id, 'section=clinical&sub=plaintes');
+    await page.getByRole('checkbox', { name: 'Aucune' }).click();
+    await enregistrer(page);
 
     await expect(
       page
@@ -188,8 +162,9 @@ test.describe('Soumissions indépendantes — sections cliniques', () => {
         .filter({ hasText: /erreur/i })
         .or(page.locator('[data-sonner-toast][data-type="error"]')),
     ).not.toBeVisible({ timeout: 3_000 });
-    // Technical section nav is still shown (not hidden when clinical saves)
-    await expect(page.getByText(/examen technique/i).first()).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Technique.*À faire/ }),
+    ).toBeVisible();
   });
 
   test('diplopie=binoculaire persistée après rechargement', async ({
@@ -207,17 +182,11 @@ test.describe('Soumissions indépendantes — sections cliniques', () => {
       ptosis: false,
     });
 
-    await goToExam(page, exam.id);
-    await clickSectionNav(page, 'Examen Clinique');
+    await ouvrirEcran(page, exam.id, 'section=clinical&sub=plaintes');
 
-    const diplopieSwitch = page
-      .getByRole('switch', { name: /diplopie/i })
-      .first();
-    if (await diplopieSwitch.isVisible()) {
-      await expect(diplopieSwitch).toHaveAttribute('aria-checked', 'true', {
-        timeout: 6_000,
-      });
-    }
+    await expect(
+      page.getByRole('checkbox', { name: 'Diplopie' }),
+    ).toBeChecked({ timeout: 6_000 });
   });
 });
 

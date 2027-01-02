@@ -7,20 +7,12 @@ export const MODE_TO_TYPE: Record<OrdonnanceMode, TypeOrdonnance> = {
   medicamenteuse: 'MEDICAMENTEUSE',
   optique: 'OPTIQUE',
 };
-export const MODE_LABELS: Record<OrdonnanceMode, string> = {
-  medicamenteuse: 'Ordonnance médicamenteuse',
-  optique: 'Ordonnance de correction optique',
-};
 
 // =============================================================================
 // TYPE ET HELPERS — ŒIL CONCERNÉ
 // =============================================================================
 
-/**
- * Les trois valeurs valides depuis la migration backend.
- * OU et NA sont des valeurs mortes (ancien format) que le backend migre en base,
- * mais qui peuvent encore apparaître en cache ou en environnement non migré.
- */
+/** `OU` et `NA` sont d'anciennes valeurs : lues, jamais réécrites. */
 export type OeilConcerne = 'OD' | 'OG' | 'ODG';
 
 export const OEIL_LABELS: Record<OeilConcerne, string> = {
@@ -30,25 +22,22 @@ export const OEIL_LABELS: Record<OeilConcerne, string> = {
 };
 
 /**
- * Normalise une valeur d'œil héritée vers les trois codes actuels.
- *
- * - OU  → ODG  (ancien code « les deux yeux »)
- * - NA  → ODG  (ancien code « non applicable » — repli le plus sûr :
- *               le clinicien devra corriger vers OD/OG si nécessaire
- *               plutôt que de voir un écran blanc ou une erreur de parse)
- * - Toute autre valeur inconnue → ODG
+ * Œil proposé au formulaire pour une ligne déjà enregistrée. Tout ce qui n'est
+ * ni OD ni OG, dont les anciens `OU` et `NA`, y devient « les deux yeux ».
  */
 export function normalizeOeil(raw: string | null | undefined): OeilConcerne {
-  if (raw === 'OD' || raw === 'OG' || raw === 'ODG') return raw;
-  // OU = "les deux yeux" — ancienne valeur, sem. identique à ODG
-  if (raw === 'OU') return 'ODG';
-  // NA ou toute valeur inattendue : repli lisible plutôt qu'écran blanc
-  return 'ODG';
+  return raw === 'OD' || raw === 'OG' ? raw : 'ODG';
 }
 
 // =============================================================================
 // SCHEMAS
 // =============================================================================
+
+/** Champ nombre effacé = aucune valeur. Sans cela, le vide partait comme un 0. */
+export const nombreOuVide = (valeur: unknown): number | null =>
+  valeur === '' || valeur === null || valeur === undefined
+    ? null
+    : Number(valeur);
 
 export const FormeGalenique = z.enum([
   'COLLYRE',
@@ -60,17 +49,32 @@ export const FormeGalenique = z.enum([
   'AUTRE',
 ]);
 
-export const MedicamentSchema = z.object({
-  medicament_id: z.number().nullable().optional(),
-  nom_prescrit: z.string().min(1, 'Nom requis'),
-  forme_galenique: FormeGalenique.default('AUTRE'),
-  dosage: z.string().optional().default(''),
-  oeil: z.enum(['OD', 'OG', 'ODG']).default('ODG'),
-  posologie: z.string().min(1, 'Posologie requise'),
-  duree_jours: z.coerce.number().int().positive().nullable().optional(),
-  quantite: z.string().optional().default(''),
-  instructions: z.string().optional().default(''),
-});
+/** Traitement local : l'œil se choisit, il ne se devine pas. */
+export const oeilAChoisir = (forme: string | undefined): boolean =>
+  forme === 'COLLYRE' || forme === 'POMMADE';
+
+export const MedicamentSchema = z
+  .object({
+    medicament_id: z.number().nullable().optional(),
+    nom_prescrit: z.string().min(1, 'Nom requis'),
+    forme_galenique: FormeGalenique.default('AUTRE'),
+    dosage: z.string().optional().default(''),
+    /** `null` : pas encore choisi. Hors traitement local, vaut les deux yeux. */
+    oeil: z.enum(['OD', 'OG', 'ODG']).nullable().default(null),
+    posologie: z.string().min(1, 'Posologie requise'),
+    duree_jours: z.coerce.number().int().positive().nullable().optional(),
+    quantite: z.string().optional().default(''),
+    instructions: z.string().optional().default(''),
+  })
+  .superRefine(({ forme_galenique, oeil }, ctx) => {
+    if (oeil === null && oeilAChoisir(forme_galenique)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Œil concerné requis pour un collyre ou une pommade',
+        path: ['oeil'],
+      });
+    }
+  });
 
 export type LigneMedicament = z.infer<typeof MedicamentSchema>;
 
@@ -160,10 +164,8 @@ export interface PrescriptionData {
     forme_galenique?: string;
     dosage?: string;
     /**
-     * Valeur d'œil actuellement stockée. Peut porter une valeur héritée
-     * (OU / NA) si l'enregistrement vient d'un cache ou d'un environnement
-     * non encore migré. Utiliser `normalizeOeil(oeil ?? oeil_concerne)`
-     * avant tout affichage ou soumission.
+     * Peut porter une ancienne valeur (`OU`, `NA`) : lire avec
+     * `normalizeOeil(oeil ?? oeil_concerne)`.
      */
     oeil?: OeilConcerne | 'OU' | 'NA';
     /** Ancien nom de champ — toléré pour rétro-compat avec les données en cache. */
@@ -178,20 +180,6 @@ export interface PrescriptionData {
   notes_generales?: string;
   /** Texte libre — affiché en bas du PDF médicamenteux. */
   prochain_rdv?: string;
-}
-
-/**
- * Props discriminés sur ``mode`` : le bouton qui ouvre le dialog choisit
- * explicitement la nature de l'ordonnance (médicamenteuse OU optique).
- * Le sélecteur de type historique est retiré au profit d'un titre verrouillé.
- */
-export interface OrdonnanceFormDialogProps {
-  examId: number;
-  examType: 'adult' | 'child';
-  mode: OrdonnanceMode;
-  open: boolean;
-  onClose: () => void;
-  initialData?: PrescriptionData | null;
 }
 
 // =============================================================================
@@ -233,7 +221,10 @@ export function buildPrescriptionData(
   }
   // Mode médicamenteuse — pas de correction_optique du tout.
   return {
-    medicaments: values.medicaments,
+    medicaments: values.medicaments.map((ligne) => ({
+      ...ligne,
+      oeil: ligne.oeil ?? 'ODG',
+    })),
     notes_generales: values.notes_generales ?? '',
     prochain_rdv: values.prochain_rdv ?? '',
   };
@@ -241,11 +232,11 @@ export function buildPrescriptionData(
 
 /**
  * Construit la liste de médicaments à partir de initialData en normalisant
- * les valeurs d'œil héritées (OU / NA → ODG).
+ * les anciennes valeurs d'œil (OU, NA) en ODG.
  */
 export function normalizeMedicaments(
   medicaments: PrescriptionData['medicaments'],
-): LigneMedicament[] {
+): (LigneMedicament & { oeil: OeilConcerne })[] {
   if (!medicaments) return [];
   return medicaments.map((m) => ({
     medicament_id: m.medicament_id ?? null,

@@ -25,10 +25,10 @@ export const shareCreateInputSchema = z.object({
   ttl_hours: z.number().int().min(1).max(8760).optional(),
   max_access: z.number().int().min(1).nullable().optional(),
   /**
-   * Destinataire WhatsApp au format E.164 (ex: `+221771234567`).
+   * Destinataire WhatsApp au format E.164 (ex: `+221770000000`).
    *
    * Un numéro sans indicatif était accepté puis « complété » côté serveur en
-   * `+770000004` — un numéro kazakh valide : les envois partaient dans le vide.
+   * `+770000000` — un numéro kazakh valide : les envois partaient dans le vide.
    * L'indicatif est donc exigé ici, à la saisie.
    */
   to_phone: z
@@ -48,6 +48,9 @@ export const shareCreateInputSchema = z.object({
 
 export type ShareCreateInput = z.infer<typeof shareCreateInputSchema>;
 
+/** `en_file` : l'envoi est parti, rien ne dit encore qu'il est reçu. */
+export type EtatEnvoi = 'en_file' | 'ignore' | 'echec';
+
 export interface ShareLink {
   token: string;
   url: string;
@@ -57,6 +60,11 @@ export interface ShareLink {
   access_count: number;
   max_access: number | null;
   created_at: string;
+  notification?: {
+    whatsapp?: EtatEnvoi;
+    email?: EtatEnvoi;
+    detail?: string;
+  } | null;
 }
 
 /**

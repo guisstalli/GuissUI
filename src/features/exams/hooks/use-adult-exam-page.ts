@@ -1,10 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useDicteeRelecturePayload } from '@/components/ui/dictation/use-dictee-relecture-payload';
 import { useNotifications } from '@/components/ui/notifications';
+import {
+  type RetourSaisie,
+  SAISIE_A_CORRIGER,
+} from '@/components/ui/pied-ecran/pied-ecran';
 import { useAdultExam } from '@/features/exams/api/adult/get-adult-exams';
 import {
   useAddTechnicalData,
@@ -36,39 +40,35 @@ import {
   BLOCS_TECHNIQUES,
   BLOCS_VOLET_CLINIQUE,
   blocsExamenAdulte,
+  LIBELLES_BLOCS,
 } from '@/features/exams/utils/blocs-examen';
+import { conclusionAEnregistrer } from '@/features/exams/utils/conclusion-status';
 import {
   mapTechnicalFormToApi,
   mapClinicalFormToApi,
 } from '@/features/exams/utils/form-to-api-mappers';
-import {
-  extraireMesuresManquantes,
-  type MesuresNonFaites,
-} from '@/features/exams/utils/mesures-non-faites';
 import { statutExamenAdulte } from '@/features/exams/utils/statut-sections';
-import { validerSection } from '@/features/exams/utils/valider-section';
+import {
+  afficherErreurs,
+  estAcuitePrescrite,
+} from '@/features/exams/utils/valider-section';
 import {
   usePersistentLocalTabState,
   usePersistentTabState,
   useUrlParamMirror,
 } from '@/hooks/use-persistent-tab-state';
 import { useUser } from '@/lib/auth';
-import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 
 import { useSaisieExamen } from './use-saisie-examen';
+import { useTerminerExamen } from './use-terminer-examen';
 
-const FINALISER_SANS_ENREGISTRER = {
-  titre: 'Finaliser sans enregistrer ?',
-  description:
-    'Des modifications de cet examen ne sont pas enregistrées. Si vous finalisez maintenant, elles seront perdues.',
-  libelleConfirmer: 'Finaliser sans enregistrer',
-  quitte: false,
-  efface: true,
+const RIEN_ENREGISTRE: RetourSaisie = {
+  ton: 'erreur',
+  texte: "Rien n'a été enregistré.",
 };
 
 export function useAdultExamPage() {
   const params = useParams();
-  const router = useRouter();
   const examId = params.id as string;
   const isNewExam = examId === 'new';
   const numericExamId = isNewExam ? 0 : Number(examId);
@@ -79,7 +79,7 @@ export function useAdultExamPage() {
   const [activeSectionRaw, setActiveSection] = usePersistentTabState({
     paramKey: 'section',
     storageKey: `${examScope}.section`,
-    defaultValue: 'technical',
+    defaultValue: 'antecedents',
     allowed: SECTIONS_ALLOWED,
   });
   const activeSection = activeSectionRaw as Section;
@@ -121,7 +121,6 @@ export function useAdultExamPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [sectionStatus, setSectionStatus] = useState<SectionStatus>({
     technical: {
       acuity: false,
@@ -158,8 +157,7 @@ export function useAdultExamPage() {
     useAddTechnicalData();
   const { mutateAsync: addClinical, isPending: isSavingClinical } =
     useAddClinicalData();
-  const { mutate: completeExam, isPending: isCompleting } =
-    useCompleteAdultExam();
+  const { mutateAsync: completeExam } = useCompleteAdultExam();
   const { mutate: uncompleteExam, isPending: isUncompleting } =
     useUncompleteAdultExam();
 
@@ -206,7 +204,8 @@ export function useAdultExamPage() {
         parinaud_od: null,
         parinaud_og: null,
         parinaud_odg: null,
-        correction: false,
+        correction: null,
+        porte_lunettes: null,
         avsc_od: null,
         avsc_og: null,
         avsc_odg: null,
@@ -222,6 +221,7 @@ export function useAdultExamPage() {
         avac_odg_prescrite: null,
       },
       refraction: {
+        correction: null,
         od_sphere: null,
         od_cylinder: null,
         od_axis: null,
@@ -244,13 +244,13 @@ export function useAdultExamPage() {
       plaintes: {
         eye_symptom: [],
         autre: null,
-        diplopie: false,
+        diplopie: null,
         diplopie_type: null,
-        strabisme: false,
+        strabisme: null,
         strabisme_type: null,
-        nystagmus: false,
+        nystagmus: null,
         nystagmus_eye: null,
-        ptosis: false,
+        ptosis: null,
         ptosis_eye: null,
       },
       perimetry: {
@@ -313,25 +313,7 @@ export function useAdultExamPage() {
   // Handlers
   // =====================================================================
 
-  const { addNotification } = useNotifications();
-
-  /** Dit QUEL champ corriger, au lieu d'un refus du serveur sans contexte. */
-  const signalerSaisie = useCallback(
-    (message: string) => {
-      addNotification({ type: 'error', title: 'Saisie à corriger', message });
-    },
-    [addNotification],
-  );
-
-  const signalerRien = useCallback(() => {
-    addNotification({
-      type: 'info',
-      title: 'Aucune modification à enregistrer',
-      message: 'Cette section est identique à ce qui est déjà enregistré.',
-    });
-  }, [addNotification]);
-
-  const { enregistrer } = saisie;
+  const { abandonner, blocModifie, enregistrer } = saisie;
   const nombreFichiers = attachmentsData?.length ?? 0;
   const actualiserStatut = useCallback(
     (examen: ExamenAdultDetailApi) =>
@@ -341,182 +323,240 @@ export function useAdultExamPage() {
   const relecture = useDicteeRelecturePayload();
   const aRelire = Object.keys(relecture).length > 0;
 
-  const handleSaveTechnical = useCallback(async () => {
-    const resultat = await enregistrer({
-      blocs: BLOCS_TECHNIQUES,
-      // Les regles du formulaire ne s'executaient jamais : `getValues()` lit
-      // sans valider (constate en prod sur l'examen enfant, 17/09/2026).
-      valider: () =>
-        validerSection(
-          form,
-          ['visualAcuity', 'refraction', 'ocularTension', 'pachymetry'],
-          signalerSaisie,
-        ),
-      envoyer: (aEnvoyer, version) => {
-        // Les noms de champs sont convertis (ex: od_sphere → od_s)
-        const complet = mapTechnicalFormToApi(form.getValues());
-        return addTechnical({
-          id: numericExamId,
-          version,
-          data: {
-            ...(aEnvoyer.has('visualAcuity') && {
-              visual_acuity: complet.visual_acuity,
-            }),
-            ...(aEnvoyer.has('refraction') && {
-              refraction: complet.refraction,
-            }),
-            ...(aEnvoyer.has('ocularTension') && {
-              ocular_tension: complet.ocular_tension,
-            }),
-            ...(aEnvoyer.has('pachymetry') && {
-              pachymetry: complet.pachymetry,
-            }),
-          },
-        });
-      },
+  const enregistrerConclusionRef = useRef(async () => false);
+  const {
+    enCours: isCompleting,
+    mesuresManquantes,
+    oublierMesuresManquantes,
+    terminer,
+  } = useTerminerExamen({
+    completer: (motifs) =>
+      completeExam({
+        id: numericExamId,
+        ...(motifs && {
+          data: { mark_completed: true, mesures_non_faites: motifs },
+        }),
+      }),
+    conclusionAEnregistrer: () =>
+      conclusionAEnregistrer({
+        modifiee: blocModifie('conclusion'),
+        enregistree: examData?.clinical_examen?.conclusion,
+        role: user?.role,
+      }),
+    enregistrerConclusion: () => enregistrerConclusionRef.current(),
+    abandonner,
+  });
+
+  const { addNotification } = useNotifications();
+
+  // Ce que dit le bas de l'écran après un enregistrement.
+  const [retour, setRetour] = useState<RetourSaisie | null>(null);
+  // Blocs refusés à l'écran : rejugés à chaque frappe, jusqu'à ce qu'ils passent.
+  const aRejugerRef = useRef<readonly string[]>([]);
+  useEffect(() => {
+    const abonnement = form.watch((_, { name }) => {
+      if (!name || aRejugerRef.current.length === 0) return;
+      void afficherErreurs(form, aRejugerRef.current).then((erreurs) => {
+        if (erreurs.length > 0) return;
+        aRejugerRef.current = [];
+        setRetour(null);
+      });
     });
-    if (resultat.statut === 'rien') signalerRien();
-    if (resultat.statut !== 'enregistre') return;
-    // The mutation already invalidates the exam detail query
-    // (['exams', 'adult', id]); no manual refetch needed.
-    actualiserStatut(resultat.examen);
-  }, [
-    actualiserStatut,
-    addTechnical,
-    enregistrer,
-    form,
-    numericExamId,
-    signalerRien,
-    signalerSaisie,
-  ]);
+    return () => abonnement.unsubscribe();
+  }, [form]);
+
+  /**
+   * Enregistre un volet. L'écran ouvert doit être juste ; un bloc invalide
+   * d'un AUTRE écran reste en saisie, et le message le nomme.
+   */
+  const enregistrerVolet = useCallback(
+    async (
+      { volet, ecran }: { volet: readonly string[]; ecran: readonly string[] },
+      envoi: Omit<Parameters<typeof enregistrer>[0], 'blocs'>,
+    ): Promise<boolean> => {
+      const erreurs = await afficherErreurs(form, volet);
+      const invalides = volet.filter((bloc) =>
+        erreurs.some(({ chemin }) => chemin.startsWith(`${bloc}.`)),
+      );
+      const refuses = invalides.filter((bloc) => ecran.includes(bloc));
+      aRejugerRef.current = refuses;
+      if (refuses.length > 0) {
+        const visibles = erreurs.some(
+          (erreur) =>
+            refuses.some((bloc) => erreur.chemin.startsWith(`${bloc}.`)) &&
+            (ecran.includes('refraction') || !estAcuitePrescrite(erreur)),
+        );
+        setRetour(
+          visibles
+            ? SAISIE_A_CORRIGER
+            : {
+                ton: 'erreur',
+                texte:
+                  "Complétez d'abord l'acuité avec la nouvelle correction, à l'écran Réfraction.",
+              },
+        );
+        return false;
+      }
+      const resultat = await enregistrer({
+        ...envoi,
+        blocs: volet.filter((bloc) => !invalides.includes(bloc)),
+      });
+      if (resultat.statut === 'echec') {
+        setRetour(RIEN_ENREGISTRE);
+        return false;
+      }
+      if (invalides.length > 0) {
+        const noms = invalides.map((bloc) => LIBELLES_BLOCS[bloc]).join(', ');
+        setRetour({ ton: 'avis', texte: `Reste à corriger : ${noms}.` });
+      } else {
+        setRetour(
+          resultat.statut === 'enregistre'
+            ? { ton: 'succes', texte: 'Enregistré' }
+            : null,
+        );
+      }
+      if (resultat.statut === 'enregistre') {
+        actualiserStatut(resultat.examen);
+        // Une mesure vient d'être écrite : la liste du refus n'est plus sûre.
+        if (!ecran.includes('conclusion')) oublierMesuresManquantes();
+      }
+      return true;
+    },
+    [actualiserStatut, enregistrer, form, oublierMesuresManquantes],
+  );
+  const handleSaveTechnical = useCallback(
+    (ecran: readonly string[] = BLOCS_TECHNIQUES): Promise<boolean> =>
+      enregistrerVolet(
+        { volet: BLOCS_TECHNIQUES, ecran },
+        {
+          envoyer: (aEnvoyer, version) => {
+            // Les noms de champs sont convertis (ex: od_sphere → od_s)
+            const complet = mapTechnicalFormToApi(form.getValues());
+            return addTechnical({
+              id: numericExamId,
+              version,
+              data: {
+                ...(aEnvoyer.has('visualAcuity') && {
+                  visual_acuity: complet.visual_acuity,
+                }),
+                ...(aEnvoyer.has('refraction') && {
+                  refraction: complet.refraction,
+                }),
+                ...(aEnvoyer.has('ocularTension') && {
+                  ocular_tension: complet.ocular_tension,
+                }),
+                ...(aEnvoyer.has('pachymetry') && {
+                  pachymetry: complet.pachymetry,
+                }),
+              },
+            });
+          },
+        },
+      ),
+    [addTechnical, enregistrerVolet, form, numericExamId],
+  );
 
   const handleSaveClinical = useCallback(
-    async (section: 'clinical' | 'conclusion') => {
-      const resultat = await enregistrer({
-        blocs: [...BLOCS_VOLET_CLINIQUE, 'conclusion'],
-        // Un médecin valide une conclusion préparée en l'enregistrant, même
-        // sans la changer (PRE-8).
-        toujours: section === 'conclusion' ? ['conclusion'] : [],
-        forcer: aRelire,
-        valider: () =>
-          validerSection(
-            form,
-            ['plaintes', 'perimetry', 'od', 'og', 'conclusion'],
-            signalerSaisie,
-          ),
-        envoyer: (aEnvoyer, version) => {
-          const complet = mapClinicalFormToApi(form.getValues());
-          const oeil = (cote: 'od' | 'og') => {
-            const segments = {
-              ...(aEnvoyer.has(`${cote}.bp_sg_anterieur`) && {
-                bp_sg_anterieur: complet[cote].bp_sg_anterieur,
-              }),
-              ...(aEnvoyer.has(`${cote}.bp_sg_posterieur`) && {
-                bp_sg_posterieur: complet[cote].bp_sg_posterieur,
-              }),
-            };
-            return Object.keys(segments).length > 0 && { [cote]: segments };
-          };
-          return addClinical({
-            id: numericExamId,
-            version,
-            data: {
-              ...(aEnvoyer.has('plaintes') && { plaintes: complet.plaintes }),
-              ...(aEnvoyer.has('perimetry') && {
-                perimetry: complet.perimetry,
-              }),
-              ...oeil('od'),
-              ...oeil('og'),
-              ...(aEnvoyer.has('conclusion') && {
-                conclusion: complet.conclusion,
-              }),
-            },
-          });
+    async (
+      section: 'clinical' | 'conclusion',
+      ecran: readonly string[] = section === 'conclusion'
+        ? ['conclusion']
+        : BLOCS_VOLET_CLINIQUE,
+    ): Promise<boolean> =>
+      enregistrerVolet(
+        {
+          // Un médecin signe la conclusion en l'enregistrant : elle ne part
+          // que de son étape, jamais avec une plainte ou une biomicroscopie.
+          volet:
+            section === 'conclusion'
+              ? [...BLOCS_VOLET_CLINIQUE, 'conclusion']
+              : BLOCS_VOLET_CLINIQUE,
+          ecran,
         },
-      });
-      if (resultat.statut === 'rien') signalerRien();
-      if (resultat.statut !== 'enregistre') return;
-      actualiserStatut(resultat.examen);
-    },
-    [
-      aRelire,
-      actualiserStatut,
-      addClinical,
-      enregistrer,
-      form,
-      numericExamId,
-      signalerRien,
-      signalerSaisie,
-    ],
+        {
+          // Un médecin valide une conclusion préparée en l'enregistrant, même
+          // sans la changer (PRE-8).
+          toujours: section === 'conclusion' ? ['conclusion'] : [],
+          forcer: aRelire,
+          envoyer: (aEnvoyer, version) => {
+            const complet = mapClinicalFormToApi(form.getValues());
+            const oeil = (cote: 'od' | 'og') => {
+              const segments = {
+                ...(aEnvoyer.has(`${cote}.bp_sg_anterieur`) && {
+                  bp_sg_anterieur: complet[cote].bp_sg_anterieur,
+                }),
+                ...(aEnvoyer.has(`${cote}.bp_sg_posterieur`) && {
+                  bp_sg_posterieur: complet[cote].bp_sg_posterieur,
+                }),
+              };
+              return Object.keys(segments).length > 0 && { [cote]: segments };
+            };
+            return addClinical({
+              id: numericExamId,
+              version,
+              data: {
+                ...(aEnvoyer.has('plaintes') && { plaintes: complet.plaintes }),
+                ...(aEnvoyer.has('perimetry') && {
+                  perimetry: complet.perimetry,
+                }),
+                ...oeil('od'),
+                ...oeil('og'),
+                ...(aEnvoyer.has('conclusion') && {
+                  conclusion: complet.conclusion,
+                }),
+              },
+            });
+          },
+        },
+      ),
+    [aRelire, addClinical, enregistrerVolet, form, numericExamId],
   );
+  enregistrerConclusionRef.current = () => handleSaveClinical('conclusion');
+
+  /**
+   * Volet clinique d'un examen neuf, créé vide : les fichiers s'y rattachent.
+   * Il passe par le même envoi que la saisie pour garder la version à jour.
+   */
+  const ouvrirClinique = useCallback(async (): Promise<number | null> => {
+    const resultat = await enregistrer({
+      blocs: [],
+      forcer: true,
+      envoyer: (_, version) =>
+        addClinical({ id: numericExamId, version, data: {} }),
+    });
+    return resultat.statut === 'enregistre'
+      ? (resultat.examen.clinical_examen?.id ?? null)
+      : null;
+  }, [addClinical, enregistrer, numericExamId]);
 
   const handleSaveSection = useCallback(
-    async (section: Section) => {
+    async (
+      section: Section,
+      /** Blocs de l'écran ouvert ; tout le volet par défaut. */
+      ecran?: readonly string[],
+    ): Promise<boolean> => {
       // Un examen finalisé est en lecture seule : il doit être explicitement
       // rouvert avant toute modification (intégrité du dossier médical).
-      if (examData?.is_completed) {
-        return;
+      if (examData?.is_completed) return false;
+      if (section === 'technical') return handleSaveTechnical(ecran);
+      if (section !== 'clinical' && section !== 'conclusion') return true;
+      const reussi = await handleSaveClinical(section, ecran);
+      if (section === 'conclusion') {
+        addNotification(
+          reussi
+            ? { type: 'success', title: 'Conclusion enregistrée' }
+            : { type: 'error', title: "La conclusion n'est pas enregistrée" },
+        );
       }
-      if (section === 'technical') {
-        await handleSaveTechnical();
-      } else if (section === 'clinical' || section === 'conclusion') {
-        await handleSaveClinical(section);
-      }
-    },
-    [handleSaveTechnical, handleSaveClinical, examData?.is_completed],
-  );
-
-  // Mesures exigées par le protocole et absentes, en attente d'un motif.
-  const [mesuresManquantes, setMesuresManquantes] = useState<string[] | null>(
-    null,
-  );
-
-  const { abandonner } = saisie;
-  const finaliser = useCallback(
-    (motifs?: MesuresNonFaites) => {
-      setShowSaveDialog(false);
-      completeExam(
-        {
-          id: numericExamId,
-          ...(motifs && {
-            data: { mark_completed: true, mesures_non_faites: motifs },
-          }),
-        },
-        {
-          onSuccess: () => {
-            setMesuresManquantes(null);
-            // Enregistré, ou abandon confirmé juste avant.
-            abandonner();
-            if (patient.hasDriver && patient.driverId) {
-              router.push(`/conducteurs/${patient.driverId}`);
-            } else {
-              router.push(`/patients/${patient.id}`);
-            }
-          },
-          onError: (erreur) => {
-            const manquantes = extraireMesuresManquantes(erreur);
-            if (manquantes) setMesuresManquantes(manquantes);
-          },
-        },
-      );
+      return reussi;
     },
     [
-      abandonner,
-      completeExam,
-      numericExamId,
-      patient.id,
-      patient.hasDriver,
-      patient.driverId,
-      router,
+      addNotification,
+      handleSaveTechnical,
+      handleSaveClinical,
+      examData?.is_completed,
     ],
   );
-
-  const handleFinalizeExam = useCallback(() => {
-    setShowSaveDialog(false);
-    useGardeNavigationStore
-      .getState()
-      .demanderAvant(() => finaliser(), FINALISER_SANS_ENREGISTRER);
-  }, [finaliser]);
 
   const handleUncompleteExam = useCallback(() => {
     uncompleteExam({ id: numericExamId });
@@ -530,15 +570,6 @@ export function useAdultExamPage() {
     }));
   }, []);
 
-  // Calcul de la progression
-  const technicalCompleted = Object.values(sectionStatus.technical).filter(
-    Boolean,
-  ).length;
-  const clinicalCompleted = Object.values(sectionStatus.clinical).filter(
-    Boolean,
-  ).length;
-  const totalTechnical = 4;
-  const totalClinical = 4;
   const isComplete = examData?.is_completed ?? false;
   const isSaving = isSavingTechnical || isSavingClinical;
 
@@ -548,15 +579,12 @@ export function useAdultExamPage() {
 
   return {
     activeSection,
-    clinicalCompleted,
     clinicalExamId,
     clinicalSubsection,
     examData,
     examId,
-    finaliser,
     form,
     handleAttachmentUploaded,
-    handleFinalizeExam,
     handleSaveSection,
     handleUncompleteExam,
     isComplete,
@@ -568,18 +596,16 @@ export function useAdultExamPage() {
     isUncompleting,
     mesuresManquantes,
     numericExamId,
+    ouvrirClinique,
     patient,
+    retour,
     saisie,
     sectionStatus,
     setActiveSection,
     setClinicalSubsection,
-    setMesuresManquantes,
-    setShowSaveDialog,
+    setRetour,
     setTechnicalSubsection,
-    showSaveDialog,
-    technicalCompleted,
     technicalSubsection,
-    totalClinical,
-    totalTechnical,
+    terminer,
   };
 }

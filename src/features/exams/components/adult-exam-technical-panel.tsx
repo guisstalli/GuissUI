@@ -1,135 +1,89 @@
 'use client';
 
-import { Check, Eye, Loader2, Save } from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
+import { PastilleFait } from '@/components/ui/onglets-liens/onglets-liens';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { OcularTensionForm } from '@/features/exams/components/forms/ocular-tension-form';
 import { PachymetryForm } from '@/features/exams/components/forms/pachymetry-form';
 import { RefractionForm } from '@/features/exams/components/forms/refraction-form';
 import { VisualAcuityForm } from '@/features/exams/components/forms/visual-acuity-form';
 import type { TechnicalSubsection } from '@/features/exams/types/adult-exam';
+import { TITRES_ECRANS } from '@/features/exams/utils/parcours-examen';
 
 import type { SectionStatus } from './adult-exam-types';
 
 interface AdultExamTechnicalPanelProps {
-  examId: string;
   technicalSubsection: TechnicalSubsection;
   setTechnicalSubsection: (s: TechnicalSubsection) => void;
   sectionStatus: SectionStatus;
-  handleSaveSection: (section: 'technical') => void;
-  isSaving: boolean;
+  lectureSeule: boolean;
+  /** Bouton de l'écran ouvert. */
+  pied: React.ReactNode;
 }
 
+const ONGLETS = ['acuity', 'refraction', 'tension'] as const;
+
 export function AdultExamTechnicalPanel({
-  examId,
   technicalSubsection,
   setTechnicalSubsection,
   sectionStatus,
-  handleSaveSection,
-  isSaving,
+  lectureSeule,
+  pied,
 }: AdultExamTechnicalPanelProps) {
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <div className="border-b border-border p-4">
-        <h2 className="flex items-center gap-2 text-lg font-medium text-foreground">
-          <Eye className="size-5" aria-hidden="true" />
-          Examen Technique
-        </h2>
-      </div>
-
+    <section
+      aria-label="Mesures techniques"
+      className="rounded-xl border border-border bg-card shadow-sm"
+    >
       <Tabs
         value={technicalSubsection}
         onValueChange={(v) => setTechnicalSubsection(v as TechnicalSubsection)}
+        className="gap-0"
       >
-        <TabsList variant="ligne" className="px-6">
-          <TabsTrigger value="acuity">
-            Acuité Visuelle
-            {sectionStatus.technical.acuity && (
-              <Check className="ml-1 size-3 text-primary" />
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="refraction">
-            Réfraction
-            {sectionStatus.technical.refraction && (
-              <Check className="ml-1 size-3 text-primary" />
-            )}
-          </TabsTrigger>
-          {/* Onglets fusionnés : les deux mesures se lisent ensemble — la
-              correction de tension (CTO) dépend de l'épaisseur cornéenne. Les
-              séparer obligeait à passer de l'un à l'autre pour un même geste.
-              La pastille n'apparaît que si les DEUX sont renseignées. */}
-          <TabsTrigger value="tension">
-            Tension Oculaire - Pachymétrie
-            {sectionStatus.technical.tension &&
-              sectionStatus.technical.pachymetry && (
-                <Check className="ml-1 size-3 text-primary" />
-              )}
-          </TabsTrigger>
+        <TabsList
+          variant="ligne"
+          aria-label="Mesures techniques"
+          className="px-4 sm:px-6"
+        >
+          {ONGLETS.map((onglet) => (
+            <TabsTrigger key={onglet} value={onglet}>
+              {TITRES_ECRANS[onglet]}
+              {sectionStatus.technical[onglet] && <PastilleFait />}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
-        <TabsContent value="acuity" className="p-6">
-          <VisualAcuityForm namePrefix="visualAcuity" />
-          <div className="mt-6 flex justify-end border-t border-border pt-4">
-            <Button
-              type="button"
-              onClick={() => handleSaveSection('technical')}
-              disabled={isSaving}
-            >
-              {isSaving ? (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              ) : (
-                <Save className="mr-1.5 size-4" aria-hidden="true" />
-              )}
-              Sauvegarder
-            </Button>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="refraction" className="p-6">
-          <RefractionForm namePrefix="refraction" scope={examId} />
-          <div className="mt-6 flex justify-end border-t border-border pt-4">
-            <Button
-              type="button"
-              onClick={() => handleSaveSection('technical')}
-              disabled={isSaving}
-            >
-              {isSaving ? (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              ) : (
-                <Save className="mr-1.5 size-4" aria-hidden="true" />
-              )}
-              Sauvegarder
-            </Button>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="tension" className="p-6">
-          <div className="space-y-8">
-            <OcularTensionForm namePrefix="ocularTension" />
-            {/* Séparateur : deux mesures distinctes, une seule saisie. Un seul
-                bouton en bas — les deux formulaires appartiennent à la même
-                section technique et sont enregistrés ensemble. */}
-            <div className="border-t border-border pt-8">
+        {/* La réfraction se bloque elle-même : sa rétinoscopie s'ouvre encore
+            en lecture. */}
+        <fieldset
+          disabled={lectureSeule && technicalSubsection !== 'refraction'}
+          className="min-w-0 p-4 sm:p-6"
+        >
+          <TabsContent value="acuity">
+            <VisualAcuityForm namePrefix="visualAcuity" />
+          </TabsContent>
+          <TabsContent value="refraction">
+            <RefractionForm
+              namePrefix="refraction"
+              lectureSeule={lectureSeule}
+            />
+          </TabsContent>
+          <TabsContent value="tension" className="space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">
+                Tension oculaire et pachymétrie
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Mesure œil par œil
+              </p>
+            </div>
+            <div className="grid items-start gap-5 lg:grid-cols-3">
+              <OcularTensionForm namePrefix="ocularTension" />
               <PachymetryForm namePrefix="pachymetry" />
             </div>
-          </div>
-          <div className="mt-6 flex justify-end border-t border-border pt-4">
-            <Button
-              type="button"
-              onClick={() => handleSaveSection('technical')}
-              disabled={isSaving}
-            >
-              {isSaving ? (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              ) : (
-                <Save className="mr-1.5 size-4" aria-hidden="true" />
-              )}
-              Sauvegarder
-            </Button>
-          </div>
-        </TabsContent>
+          </TabsContent>
+        </fieldset>
       </Tabs>
-    </div>
+      {pied}
+    </section>
   );
 }

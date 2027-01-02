@@ -91,6 +91,13 @@ async function valider(element: HTMLElement) {
   await userEvent.keyboard('{Enter}');
 }
 
+/** Ouvre l'étape Technique, onglet de la tension, et rend son premier champ. */
+async function champTension() {
+  await valider(await screen.findByRole('button', { name: /Technique/ }));
+  await userEvent.click(await screen.findByRole('tab', { name: /^Tension/ }));
+  return (await screen.findAllByRole('textbox'))[0];
+}
+
 const resteUneSaisie = () =>
   useGardeNavigationStore.getState().resteUneSaisie();
 
@@ -98,19 +105,19 @@ const resteUneSaisie = () =>
 vi.setConfig({ testTimeout: 30_000 });
 
 describe.each(['adulte', 'enfant'] as const)('page examen %s', (type) => {
-  it('sur écran étroit, « Finaliser » reste accessible et ouvre sa confirmation', async () => {
+  it("sur écran étroit, « Terminer l'examen » reste accessible par les étapes", async () => {
     vi.stubGlobal('innerWidth', 390);
     afficher(type);
-    const bascule = await screen.findByRole('button', {
-      name: "Actions de l'examen",
-    });
+    const bascule = await screen.findByRole('button', { name: /^Étape 1 sur/ });
     expect(
-      screen.queryByRole('button', { name: "Finaliser l'examen" }),
+      screen.queryByRole('button', { name: /Conclusion/ }),
     ).not.toBeInTheDocument();
 
     await valider(bascule);
-    await valider(screen.getByRole('button', { name: "Finaliser l'examen" }));
-    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    await valider(screen.getByRole('button', { name: /Conclusion/ }));
+    expect(
+      await screen.findByRole('button', { name: "Terminer l'examen" }),
+    ).toBeVisible();
   });
 
   it('garde le bouton « Plein soleil » dans l’en-tête, pour la campagne', async () => {
@@ -122,17 +129,15 @@ describe.each(['adulte', 'enfant'] as const)('page examen %s', (type) => {
 
   it("ouvrir l'examen ne crée aucune modification", async () => {
     afficher(type);
-    await waitFor(() =>
-      expect(screen.getAllByRole('spinbutton').length).toBeGreaterThan(0),
-    );
+    await champTension();
     expect(resteUneSaisie()).toBe(false);
   });
 
   it('taper dans un vrai champ retient le passage à « Mon profil », qui garde le brouillon', async () => {
     afficher(type);
-    const champ = (await screen.findAllByRole('spinbutton'))[0];
+    const champ = await champTension();
     await userEvent.clear(champ);
-    await userEvent.type(champ, '0.4');
+    await userEvent.type(champ, '18');
     expect(resteUneSaisie()).toBe(true);
     expect(window.sessionStorage).toHaveLength(1);
 

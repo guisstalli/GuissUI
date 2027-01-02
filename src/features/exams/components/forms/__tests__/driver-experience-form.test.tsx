@@ -13,8 +13,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const upsert = vi.fn();
 
 vi.mock('@/features/exams/api/adult/driver-experience', () => ({
-  useDriverExperience: () => ({ data: undefined, isLoading: false }),
-  useUpsertDriverExperience: () => ({ mutate: upsert, isPending: false }),
+  useDriverExperience: () => ({
+    data: undefined,
+    isLoading: false,
+    refetch: async () => ({ data: undefined, isError: false }),
+  }),
+  useUpsertDriverExperience: () => ({ mutateAsync: upsert, isPending: false }),
 }));
 
 vi.mock('@/features/exams/api/adult/accidents-confirmation', () => ({
@@ -30,7 +34,10 @@ function renderForm() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <DriverExperienceForm examId={7} />
+      <DriverExperienceForm
+        examId={7}
+        suite={{ libelle: 'Enregistrer et continuer', onContinuer: vi.fn() }}
+      />
     </QueryClientProvider>,
   );
 }
@@ -81,7 +88,9 @@ describe('champs conditionnels — nettoyage à la bascule', () => {
     );
     await choisirEtat('Actif');
 
-    await user.click(screen.getByRole('button', { name: /sauvegarder/i }));
+    await user.click(
+      screen.getByRole('button', { name: /enregistrer et continuer/i }),
+    );
 
     await waitFor(() => expect(upsert).toHaveBeenCalled());
     const { data } = upsert.mock.calls[0][0];
@@ -100,7 +109,9 @@ describe('champs conditionnels — nettoyage à la bascule', () => {
     );
     await choisirEtat('Décédé');
 
-    await user.click(screen.getByRole('button', { name: /sauvegarder/i }));
+    await user.click(
+      screen.getByRole('button', { name: /enregistrer et continuer/i }),
+    );
 
     await waitFor(() => expect(upsert).toHaveBeenCalled());
     const { data } = upsert.mock.calls[0][0];
@@ -116,7 +127,10 @@ describe('accidents — plus de saisie par examen', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.click(screen.getByRole('button', { name: /sauvegarder/i }));
+    await user.type(screen.getByLabelText('Km parcourus'), '50 000');
+    await user.click(
+      screen.getByRole('button', { name: /enregistrer et continuer/i }),
+    );
 
     await waitFor(() => expect(upsert).toHaveBeenCalled());
     const { data } = upsert.mock.calls[0][0];

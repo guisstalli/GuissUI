@@ -60,29 +60,34 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 
 | Sujet | Adresses |
 |---|---|
-| Examen adulte | `/depistage/examens/adultes/` : `create`, `{id}/section`, `add-technical`, `add-clinical`, `complete`, `uncomplete`, `delete`, `incomplete` |
-| Examen enfant | `/depistage/examens/enfants/` : `create`, `create/minimal`, `{id}/technical`, `{id}/clinical`, `complete`, `uncomplete`, `delete`, `incomplete` |
+| Examen adulte | `/depistage/examens/adultes/` : `create`, `{id}/section`, `add-technical`, `add-clinical`, `complete`, `uncomplete`, `delete` |
+| Examen enfant | `/depistage/examens/enfants/` : `create`, `{id}/technical`, `{id}/clinical`, `complete`, `uncomplete`, `delete` |
 | Conclusion et PDF | `{id}/conclusion/valider`, `conclusion/pdf`, `report/pdf` |
-| Ordonnances | `{id}/ordonnance`, `ordonnance/prefill`, `ordonnance/status`, `ordonnances`, `/depistage/ordonnances/{id}/download/` |
+| Rappels de conclusion | `/analytics/rappels/{type}/{id}/` |
+| Ordonnances | `{id}/ordonnance`, `ordonnance/prefill`, `ordonnances`, `/depistage/ordonnances/{id}/download/` |
 | Pièces jointes | `/depistage/clinical-examens/{id}/attachments/`, `/depistage/attachments/{id}/` |
 | Commentaires | `{type}/{id}/comments`, `/depistage/comments/{id}/` |
 | Conduite | `/conducteurs/exams/{id}/driver-experience/`, `/conducteurs/exams/{id}/accidents-confirmation/` |
 | Réglages lus | `/depistage/bornes-saisie/`, `/depistage/protocole/motifs-mesures/` |
 | Partage | `/share/create/`, `/share/{token}/` |
 
+- **Étapes** : `utils/etapes-examen.ts` déduit les étapes du panneau de gauche des capacités du compte (`exams.technical.write`, `exams.clinical.write`, `exams.conclusion.write`, `patients.write`) ; `utils/parcours-examen.ts` dit quel écran suit et quels blocs il enregistre.
 - **Permissions** : `exams:view` (menu), `exams:delete`. L'ordonnance et la validation de la conclusion testent encore le rôle.
-- **Hooks** : `use-adult-exam-page` et `use-child-exam-page` portent chaque page ; `use-saisie-examen` gère l'enregistrement, les brouillons et les conflits.
-- **Composants** : un formulaire par groupe de mesures dans `components/forms`, des panneaux par section, `ordonnance-form-dialog`, `share-record-dialog`.
+- **Hooks** : `use-adult-exam-page` et `use-child-exam-page` portent chaque page ; `use-saisie-examen` gère l'enregistrement, les brouillons et les conflits ; `use-terminer-examen` enchaîne conclusion, ordonnance et fin ; `use-ordonnance-en-cours` garde l'ordonnance en cours d'écriture.
+- **Composants** : un formulaire par groupe de mesures dans `components/forms`, des panneaux par section, `partage-examen`. La dernière étape est dans `components/conclusion` (`etape-conclusion`), commune à l'adulte, au conducteur et à l'enfant.
 
 #### Comment un examen s'enregistre
 
 1. Chaque section s'enregistre seule : un examen se remplit en plusieurs fois, souvent par plusieurs personnes.
-2. `valider-section.ts` contrôle la section avant l'envoi. Sans lui, les règles Zod ne s'appliqueraient pas, car la page n'utilise pas la soumission normale du formulaire.
-3. Si quelqu'un a modifié l'examen entre-temps, l'API répond 409. `fusion-saisie.ts` réunit les deux saisies champ par champ. Quand le même champ a changé des deux côtés, `conflits-saisie-dialog` demande de choisir.
-4. Les champs non enregistrés sont gardés dans un [brouillon](ARCHITECTURE.md#état).
-5. Un examen terminé est en lecture seule. Il faut le rouvrir pour le modifier.
-6. Une mesure exigée mais absente n'empêche pas de terminer : l'écran demande un motif.
-7. L'API refuse de terminer un examen dont la conclusion n'est pas validée par un médecin.
+2. `valider-section.ts` contrôle la section avant l'envoi. Sans lui, les règles Zod ne s'appliqueraient pas, car la page n'utilise pas la soumission normale du formulaire. Une valeur restée telle que le serveur l'a rendue (`utils/base-saisie.ts`) n'est pas jugée : un dossier ancien s'enregistre sans être corrigé d'office.
+3. La fiche de conduite et les antécédents n'ont pas de version : leur écran les relit avant d'écrire, et n'envoie rien si un collègue les a changés entre-temps.
+4. Si quelqu'un a modifié l'examen entre-temps, l'API répond 409. `fusion-saisie.ts` réunit les deux saisies champ par champ. Quand le même champ a changé des deux côtés, `conflits-saisie-dialog` demande de choisir.
+5. Les champs non enregistrés sont gardés dans un [brouillon](ARCHITECTURE.md#état).
+6. Un examen terminé est en lecture seule. Il faut le rouvrir pour le modifier. Seuls les antécédents, qui sont à la fiche du patient, se corrigent encore.
+7. Une mesure exigée mais absente n'empêche pas de terminer : la conclusion demande un motif, dans la page.
+8. L'API refuse de terminer un examen dont la conclusion n'est pas validée par un médecin.
+9. « Terminer l'examen » enregistre d'abord la conclusion écrite, puis l'ordonnance, puis termine. Un échec arrête tout. Avant d'envoyer des lunettes, `use-suivi-refraction` relit la réfraction enregistrée : ce qui n'a pas été retouché la suit, le reste attend un choix.
+10. Les mesures du jour et les lignes rouges de la conclusion lisent ce qui est **enregistré**. L'accueil et le technicien ne voient pas les lignes rouges. Les seuils du glaucome et du champ visuel viennent des rappels de l'API : ils ne sont pas recopiés dans l'écran.
 
 #### Champs qui dépendent d'un autre
 
@@ -96,14 +101,18 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 | Plaintes | ptosis | l'œil, et le degré s'il vient d'être saisi ou modifié |
 | Plaintes | symptôme « Autres » | une précision |
 | Acuité | valeur 0 | le stade de basse vision |
-| Acuité | correction prescrite | les trois acuités avec cette correction |
-| Réfraction | correction prescrite | sphère, cylindre, axe et acuités |
+| Acuité | porte déjà des lunettes | au moins une acuité avec lunettes |
+| Acuité | une acuité avec la nouvelle correction | les trois : œil droit, œil gauche, les deux yeux |
+| Réfraction | sphère ou cylindre mesuré | l'autre aussi ; l'axe si le cylindre n'est pas nul |
+| Réfraction | correction prescrite | un œil au moins : sphère et cylindre, l'axe si le cylindre n'est pas nul. Si les deux yeux sont prescrits, les trois acuités aussi |
 | Vision binoculaire | Hirschberg autre qu'orthotropie | le détail |
 | Vision binoculaire | reflet pupillaire autre que rouge | la latéralité et une précision |
 | Vision binoculaire | test de l'écran autre qu'orthotropie | la direction, de loin comme de près |
-| Examen clinique enfant | reflet ou fond d'œil anormal | une précision |
+| Examen clinique enfant | fond d'œil anormal | une précision |
+| Ordonnance | un médicament | le nom et la posologie ; l'œil aussi pour un collyre ou une pommade |
 | Segment antérieur | transparence anormale | le type et la quantité |
 | Segments antérieur et postérieur | valeur « Autre » | une précision |
+| Segment postérieur | papille normale et C/D de 0,4 ou plus, une fois arrondi au dixième | une explication |
 | Antécédents | antécédent, pathologie ou addiction déclaré | au moins un élément |
 | Antécédents | antécédent familial ou addiction « Autre » | une précision |
 | Antécédents | usage d'un écran | le nombre d'heures par jour |
@@ -111,10 +120,14 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 À savoir :
 
 - En « présence de lésion », les champs de la biomicroscopie restent **facultatifs**.
-- Un reflet pupillaire rouge est normal : ni latéralité ni précision.
+- Un reflet pupillaire rouge est normal : ni latéralité ni précision. Il se saisit une fois et remplit les deux champs de l'API (vision binoculaire et examen clinique).
 - Rien n'est coché d'avance (plaintes, segments) : un examen non fait reste vide, jamais « Normal ».
 - La rétinoscopie est une mesure par examen, sans et avec cycloplégie : l'API ne distingue pas l'œil.
 - Les bornes de la rétinoscopie et de la sphère prescrite viennent de l'API (`utils/retinoscopie-bornes.ts`).
+- L'acuité se choisit sur l'échelle ou se tape : tout nombre de 0 à 10, au millième, comme dans l'API.
+- Une étape n'est « Faite » qu'avec les mesures que l'API attend à la fin (`utils/statut-sections.ts`) : un Parinaud ou une distance pupillaire seuls la laissent « En cours ».
+- L'acuité avec la nouvelle correction se lit une fois, à la réfraction, et s'enregistre dans les deux blocs de l'API (acuité et réfraction).
+- Les avis orange (lunettes moins bonnes, myopie et 10/10, écart entre les yeux, tension, cornée fine, Esterman) n'empêchent jamais d'enregistrer. Leurs seuils sont dans `utils/avis-*.ts` et dans les formulaires.
 - L'expérience de conduite peut ne pas exister encore : l'API répond `null`, pas une erreur.
 
 ## Qualité et relecture

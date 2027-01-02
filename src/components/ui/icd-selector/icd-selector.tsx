@@ -220,6 +220,7 @@ export function ICDSelector({
           <Input
             ref={inputRef}
             type="text"
+            aria-label={label}
             placeholder={placeholder}
             className="px-9"
             value={query}

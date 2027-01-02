@@ -9,7 +9,6 @@ import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-co
 import { GardeNavigationDialog } from '@/components/ui/garde-navigation/garde-navigation-dialog';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { ConflitsSaisieDialog } from '@/features/exams/components/conflits-saisie-dialog';
-import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import { useChildExamPage } from '@/features/exams/hooks/use-child-exam-page';
 
 import { ChildExamContent } from './child-exam-content';
@@ -27,18 +26,13 @@ function ChildExamPageInner() {
   const {
     activeSection,
     clinicalExamId,
-    clinicalSubsection,
     complementarySubsection,
     examData,
-    examId,
     form,
-    handleFinalizeExam,
-    handleFinalizeWithMotifs,
     handleSaveClinical,
     handleSaveComplementary,
     handleSaveConclusion,
     handleSaveTechnical,
-    handleToggleSimplifiedClinicalExam,
     handleUncompleteExam,
     isComplete,
     isCompleting,
@@ -49,20 +43,14 @@ function ChildExamPageInner() {
     isUncompleting,
     mesuresManquantes,
     numericExamId,
+    ouvrirClinique,
     patient,
     saisie,
-    sectionStatus,
     setActiveSection,
-    setClinicalSubsection,
     setComplementarySubsection,
-    setMesuresManquantes,
-    setShowFinalizeDialog,
-    setShowSaveDialog,
     setTechnicalSubsection,
-    showFinalizeDialog,
-    showSaveDialog,
-    simplifiedClinicalExam,
     technicalSubsection,
+    terminer,
   } = useChildExamPage();
 
   if (isLoadingExam && !isNewExam) {
@@ -96,8 +84,8 @@ function ChildExamPageInner() {
   return (
     <SidebarProvider>
       <ChildExamContent
-        examId={examId}
         numericExamId={numericExamId}
+        examen={examData}
         patient={patient}
         form={form}
         saisie={saisie}
@@ -105,29 +93,21 @@ function ChildExamPageInner() {
         setActiveSection={setActiveSection}
         technicalSubsection={technicalSubsection}
         setTechnicalSubsection={setTechnicalSubsection}
-        clinicalSubsection={clinicalSubsection}
-        setClinicalSubsection={setClinicalSubsection}
         complementarySubsection={complementarySubsection}
         setComplementarySubsection={setComplementarySubsection}
-        showSaveDialog={showSaveDialog}
-        setShowSaveDialog={setShowSaveDialog}
-        sectionStatus={sectionStatus}
         handleSaveTechnical={handleSaveTechnical}
         handleSaveClinical={handleSaveClinical}
         handleSaveComplementary={handleSaveComplementary}
         handleSaveConclusion={handleSaveConclusion}
         isSaving={isSaving}
         clinicalExamId={clinicalExamId}
+        ouvrirClinique={ouvrirClinique}
         dicteeNonRelue={examData?.dictee_non_relue}
-        conclusion={examData?.clinical_examen?.conclusion}
-        simplifiedClinicalExam={simplifiedClinicalExam}
-        onToggleSimplifiedClinicalExam={handleToggleSimplifiedClinicalExam}
         isComplete={isComplete}
         isCompleting={isCompleting}
         isUncompleting={isUncompleting}
-        showFinalizeDialog={showFinalizeDialog}
-        setShowFinalizeDialog={setShowFinalizeDialog}
-        handleFinalizeExam={handleFinalizeExam}
+        terminer={terminer}
+        mesuresManquantes={mesuresManquantes}
         handleUncompleteExam={handleUncompleteExam}
       />
       <ConflitsSaisieDialog
@@ -135,14 +115,6 @@ function ChildExamPageInner() {
         onResoudre={saisie.resoudre}
       />
       <GardeNavigationDialog />
-      {mesuresManquantes && (
-        <MesuresNonFaitesDialog
-          mesures={mesuresManquantes}
-          isPending={isCompleting}
-          onConfirm={handleFinalizeWithMotifs}
-          onCancel={() => setMesuresManquantes(null)}
-        />
-      )}
     </SidebarProvider>
   );
 }

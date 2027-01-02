@@ -103,18 +103,13 @@ export const useUpsertDriverExperience = ({
       queryClient.invalidateQueries({
         queryKey: getAdultExamQueryOptions(variables.examId).queryKey,
       });
-      addNotification({
-        type: 'success',
-        title: 'Expérience conduite sauvegardée',
-        message: `Visite ${data.visit_number} enregistrée.`,
-      });
       onSuccess?.(data, variables, ...args);
     },
     onError: () => {
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: "Impossible de sauvegarder l'expérience conduite.",
+        message: "Impossible d'enregistrer la fiche de conduite.",
       });
     },
     ...restConfig,

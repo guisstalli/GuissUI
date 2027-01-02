@@ -1,57 +1,28 @@
-import { type ReactNode } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
 import { describe, expect, test } from 'vitest';
 
-import { rtlRender, screen } from '@/testing/test-utils';
-
 import { STEREOSCOPY_LANG_VALUES } from '../../../types/schemas';
-import { AcuityAlerts } from '../acuity-alerts';
+import { avisAcuite } from '../../../utils/avis-acuite';
 
 // Lot 4 du plan : saisie sans valeur par défaut — examens (C26, C27b).
 
-function AvecFormulaire({
-  values,
-  children,
-}: {
-  values: Record<string, unknown>;
-  children: ReactNode;
-}) {
-  const form = useForm({ defaultValues: values });
-  return <FormProvider {...form}>{children}</FormProvider>;
-}
-
-describe('C26 — alertes non bloquantes de l’acuité', () => {
-  test('lunettes moins bonnes que sans', () => {
-    rtlRender(
-      <AvecFormulaire values={{ avsc_od: 8, avac_od: 6 }}>
-        <AcuityAlerts prefix="" />
-      </AvecFormulaire>,
+describe('C26 — avis non bloquants de l’acuité', () => {
+  test('lunettes moins bonnes que sans : à partir de 2 dixièmes, inclus', () => {
+    expect(avisAcuite({ avsc_od: 8, avac_od: 7 }, 'avac', 'od')).toBeNull();
+    expect(avisAcuite({ avsc_od: 8, avac_od: 6 }, 'avac', 'od')).toBe(
+      '2 dixièmes de moins que sans lunettes : vérifiez que les lignes ne sont pas inversées.',
     );
-    expect(
-      screen.getByText(
-        /OD : l'acuité avec lunettes \(6\) est moins bonne que sans \(8\)/,
-      ),
-    ).toBeInTheDocument();
   });
 
-  test('0,5 signalé comme hors échelle', () => {
-    rtlRender(
-      <AvecFormulaire values={{ avsc_og: 0.5 }}>
-        <AcuityAlerts prefix="" />
-      </AvecFormulaire>,
+  test('0,5 signalé comme hors échelle, et exclu de la comparaison', () => {
+    expect(avisAcuite({ avsc_og: 0.5 }, 'avsc', 'og')).toMatch(
+      /0,5 n'est pas une valeur de l'échelle/,
     );
-    expect(
-      screen.getByText(/0,5 n'est pas une valeur de l'échelle/),
-    ).toBeInTheDocument();
+    expect(avisAcuite({ avsc_og: 0.5, avac_og: 0 }, 'avac', 'og')).toBeNull();
   });
 
-  test('aucune alerte pour une saisie cohérente', () => {
-    rtlRender(
-      <AvecFormulaire values={{ avsc_od: 6, avac_od: 9 }}>
-        <AcuityAlerts prefix="" />
-      </AvecFormulaire>,
-    );
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  test('aucun avis pour une saisie cohérente ou incomplète', () => {
+    expect(avisAcuite({ avsc_od: 6, avac_od: 9 }, 'avac', 'od')).toBeNull();
+    expect(avisAcuite({ avac_od: 2 }, 'avac', 'od')).toBeNull();
   });
 });
 

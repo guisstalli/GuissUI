@@ -148,6 +148,26 @@ describe('B. blocs modifiés et version', () => {
     ]);
   });
 
+  it('ouvre un volet clinique vide pour joindre un fichier, sans rien affirmer', async () => {
+    const page = await ouvrir({
+      examen: { ...EXAMEN_ADULTE, clinical_examen: null },
+    });
+    page.taper('plaintes.autre', 'En cours');
+    let volet: number | null = null;
+    await act(async () => {
+      volet = await page.result.current.ouvrirClinique();
+    });
+
+    expect(volet).toEqual(expect.any(Number));
+    expect(page.serveur.envois).toEqual([
+      expect.objectContaining({ ifMatch: 'v1', corps: {} }),
+    ]);
+    expect(page.lire('plaintes.autre')).toBe('En cours');
+
+    await page.enregistrer('clinical');
+    expect(page.serveur.envois[1].ifMatch).toBe('v2');
+  });
+
   it('enregistre deux fois de suite avec la nouvelle version, sans attendre le rechargement', async () => {
     const page = await ouvrir();
     page.taper('ocularTension.od', 18);
@@ -164,11 +184,88 @@ describe('B. blocs modifiés et version', () => {
     expect(messages()).not.toMatch(/modifié/i);
   });
 
-  it('sans modification, ne contacte pas le serveur et le dit', async () => {
+  it('sans modification, ne contacte pas le serveur et laisse continuer', async () => {
     const page = await ouvrir();
-    await page.enregistrer('technical');
+    let suite = false;
+    await act(async () => {
+      suite = await page.result.current.handleSaveSection('technical');
+    });
+    expect(suite).toBe(true);
     expect(page.serveur.envois).toHaveLength(0);
-    expect(messages()).toContain('Aucune modification');
+    expect(messages()).toBe('');
+  });
+
+  it("une erreur sur l'écran ouvert bloque, se lit en bas de l'écran et s'efface une fois corrigée", async () => {
+    const page = await ouvrir();
+    page.taper('ocularTension.od', 0);
+    let suite = true;
+    await act(async () => {
+      suite = await page.result.current.handleSaveSection('technical', [
+        'ocularTension',
+        'pachymetry',
+      ]);
+    });
+    expect(suite).toBe(false);
+    expect(page.serveur.envois).toHaveLength(0);
+    expect(page.result.current.retour?.texte).toBe(
+      'Corrigez ou complétez ce qui est en rouge.',
+    );
+
+    page.taper('ocularTension.od', 16);
+    await waitFor(() => expect(page.result.current.retour).toBeNull());
+  });
+
+  it("une acuité refusée pour un champ de l'écran Réfraction dit où aller", async () => {
+    const page = await ouvrir();
+    page.taper('visualAcuity.correction', true);
+    page.taper('visualAcuity.avsc_od', 7);
+    await act(async () => {
+      await page.result.current.handleSaveSection('technical', [
+        'visualAcuity',
+      ]);
+    });
+    expect(page.serveur.envois).toHaveLength(0);
+    expect(page.result.current.retour?.texte).toBe(
+      "Complétez d'abord l'acuité avec la nouvelle correction, à l'écran Réfraction.",
+    );
+  });
+
+  it("une erreur d'un autre écran n'empêche pas d'enregistrer celui-ci, et elle est nommée", async () => {
+    const page = await ouvrir();
+    page.taper('pachymetry.od', 900);
+    page.taper('visualAcuity.avsc_od', 7);
+    let suite = false;
+    await act(async () => {
+      suite = await page.result.current.handleSaveSection('technical', [
+        'visualAcuity',
+      ]);
+    });
+    expect(suite).toBe(true);
+    expect(Object.keys(page.serveur.envois[0].corps)).toEqual([
+      'visual_acuity',
+    ]);
+    expect(page.result.current.retour?.texte).toBe(
+      'Reste à corriger : Pachymétrie.',
+    );
+    expect(page.lire('pachymetry.od')).toBe(900);
+  });
+
+  it("un examen ancien s'enregistre sans être jugé sur ses anciennes valeurs", async () => {
+    const page = await ouvrir({
+      examen: {
+        ...EXAMEN_ADULTE,
+        technical_examen: {
+          ...EXAMEN_ADULTE.technical_examen,
+          ocular_tension: { od: '0', og: '15' },
+        },
+      },
+    });
+    page.taper('ocularTension.og', 17);
+    await page.enregistrer('technical');
+    // Le zéro ancien n'est pas jugé, et il repart tel quel.
+    expect(page.serveur.envois[0].corps).toEqual({
+      ocular_tension: { od: 0, og: 17 },
+    });
   });
 
   it("envoie toujours la conclusion quand on l'enregistre explicitement (validation du médecin)", async () => {
@@ -190,6 +287,22 @@ describe('B. blocs modifiés et version', () => {
       perimetry: false,
       attachments: false,
     });
+  });
+
+  it("une conclusion commencée ne part pas avec un écran clinique : l'enregistrer la signerait", async () => {
+    const page = await ouvrir();
+    page.taper('conclusion.cat', 'Surveillance');
+    page.taper('plaintes.eye_symptom', ['ROUGEUR']);
+    await act(async () => {
+      await page.result.current.handleSaveSection('clinical', ['plaintes']);
+    });
+    expect(page.serveur.envois).toHaveLength(1);
+    expect(page.serveur.envois[0].corps).not.toHaveProperty('conclusion');
+    // Une plainte non cochée n'a pas été demandée : ce n'est pas un « non ».
+    expect(page.serveur.envois[0].corps).toMatchObject({
+      plaintes: { eye_symptom: ['ROUGEUR'], diplopie: null, ptosis: null },
+    });
+    expect(page.lire('conclusion.cat')).toBe('Surveillance');
   });
 
   it("premier enregistrement du volet : seule la saisie part, rien n'est affirmé pour les autres blocs", async () => {
@@ -391,7 +504,7 @@ describe('C. brouillon et finalisation', () => {
     },
   );
 
-  it('finaliser avec un brouillon sans réponse demande confirmation', async () => {
+  it('terminer avec un brouillon sans réponse demande confirmation', async () => {
     const premiere = await ouvrir();
     premiere.taper('ocularTension.od', 18);
     premiere.unmount();
@@ -400,10 +513,12 @@ describe('C. brouillon et finalisation', () => {
       expect(page.result.current.saisie.brouillonPropose).not.toBeNull(),
     );
 
-    act(() => page.result.current.handleFinalizeExam());
+    await act(async () => {
+      await page.result.current.terminer();
+    });
 
     expect(useGardeNavigationStore.getState().demande?.titre).toBe(
-      'Finaliser sans enregistrer ?',
+      'Terminer sans enregistrer ?',
     );
     expect(page.serveur.envois).toHaveLength(0);
     expect(lireStockage()).toContain('"valeur":18');
@@ -424,19 +539,123 @@ describe('C. brouillon et finalisation', () => {
     expect(lireStockage()).toContain('"valeur":19');
   });
 
-  it('finaliser avec une saisie non enregistrée demande confirmation', async () => {
+  it('terminer avec une mesure non enregistrée demande confirmation', async () => {
     const page = await ouvrir();
     page.taper('ocularTension.od', 18);
-    act(() => page.result.current.handleFinalizeExam());
+    await act(async () => {
+      await page.result.current.terminer();
+    });
+    expect(useGardeNavigationStore.getState().demande?.titre).toBe(
+      'Terminer sans enregistrer ?',
+    );
     expect(page.serveur.envois).toHaveLength(0);
     expect(page.result.current.saisie.estModifie()).toBe(true);
+    expect(page.result.current.isCompleting).toBe(false);
+    act(() => useGardeNavigationStore.getState().repondre(false));
+  });
+});
+
+describe('terminer en un geste', () => {
+  const terminer = (
+    page: Awaited<ReturnType<typeof ouvrir>>,
+    demande?: Parameters<typeof page.result.current.terminer>[0],
+  ) =>
+    act(async () => {
+      await page.result.current.terminer(demande);
+    });
+  const chemins = (page: Awaited<ReturnType<typeof ouvrir>>) =>
+    page.serveur.envois.map((e) => e.chemin.split('/').at(-2));
+
+  it('sans modification, termine sans renvoyer la conclusion, et reste sur l’examen', async () => {
+    const page = await ouvrir();
+    await terminer(page);
+    expect(chemins(page)).toEqual(['complete']);
+    await waitFor(() => expect(page.result.current.isComplete).toBe(true));
+    expect(routeur.push).not.toHaveBeenCalled();
   });
 
-  it('sans modification, finalise directement', async () => {
+  it('enregistre la conclusion écrite, puis l’ordonnance, puis termine', async () => {
     const page = await ouvrir();
-    act(() => page.result.current.handleFinalizeExam());
-    await waitFor(() =>
-      expect(routeur.push).toHaveBeenCalledWith('/patients/2'),
+    page.taper('conclusion.cat', 'Contrôle dans 6 mois');
+    const ordre: string[] = [];
+    const enregistrerOrdonnances = vi.fn(async () => {
+      ordre.push(...(chemins(page) as string[]), 'ordonnance');
+      return true;
+    });
+
+    await terminer(page, { enregistrerOrdonnances });
+
+    expect(ordre).toEqual(['add-clinical', 'ordonnance']);
+    expect(chemins(page)).toEqual(['add-clinical', 'complete']);
+    expect(page.serveur.envois[0].corps).toEqual({
+      conclusion: expect.objectContaining({ cat: 'Contrôle dans 6 mois' }),
+    });
+    expect(useGardeNavigationStore.getState().resteUneSaisie()).toBe(false);
+  });
+
+  it('ne termine pas si l’ordonnance n’est pas enregistrée', async () => {
+    const page = await ouvrir();
+    await terminer(page, { enregistrerOrdonnances: async () => false });
+    expect(chemins(page)).toEqual([]);
+  });
+
+  it('ne termine pas si la conclusion est refusée', async () => {
+    const page = await ouvrir();
+    page.taper('conclusion.cat', 'Contrôle');
+    page.serveur.echouerUneFois(() =>
+      HttpResponse.json({ detail: 'Refus' }, { status: 400 }),
     );
+    await terminer(page);
+    expect(chemins(page)).toEqual(['add-clinical']);
+    expect(page.lire('conclusion.cat')).toBe('Contrôle');
+  });
+
+  it('un médecin valide une conclusion préparée en terminant (PRE-8)', async () => {
+    const { clinical_examen } = EXAMEN_ADULTE;
+    const page = await ouvrir({
+      examen: {
+        ...EXAMEN_ADULTE,
+        clinical_examen: {
+          ...clinical_examen,
+          conclusion: {
+            ...clinical_examen.conclusion,
+            statut_validation: 'a_valider',
+          },
+        },
+      },
+    });
+    await terminer(page);
+    expect(chemins(page)).toEqual(['add-clinical', 'complete']);
+  });
+
+  it('garde les mesures réclamées par l’API, puis envoie les motifs', async () => {
+    const page = await ouvrir();
+    page.serveur.echouerUneFois(() =>
+      HttpResponse.json(
+        { mesures_manquantes: ['pachymetrie'] },
+        { status: 400 },
+      ),
+    );
+    await terminer(page);
+    expect(page.result.current.mesuresManquantes).toEqual(['pachymetrie']);
+
+    await terminer(page, { motifs: { pachymetrie: 'Appareil en panne' } });
+
+    expect(page.serveur.envois.at(-1)?.corps).toEqual({
+      mark_completed: true,
+      mesures_non_faites: { pachymetrie: 'Appareil en panne' },
+    });
+    expect(page.result.current.mesuresManquantes).toBeNull();
+  });
+
+  it('oublie les mesures réclamées dès qu’une mesure est enregistrée', async () => {
+    const page = await ouvrir();
+    page.serveur.echouerUneFois(() =>
+      HttpResponse.json({ mesures_manquantes: ['tension'] }, { status: 400 }),
+    );
+    await terminer(page);
+    page.taper('ocularTension.od', 18);
+    await page.enregistrer('technical');
+    expect(page.result.current.mesuresManquantes).toBeNull();
   });
 });

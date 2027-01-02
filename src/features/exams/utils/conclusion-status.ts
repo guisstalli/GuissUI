@@ -32,13 +32,9 @@ export const LIBELLE_A_VISER = 'À viser par un médecin';
 /** Libellé d'une conclusion déjà validée, modifiée depuis (D39). */
 export const LIBELLE_A_REVALIDER = 'Conclusion à revalider par un médecin';
 
-/** Message de l'info-bulle tant que l'examen ne peut pas être terminé (D39). */
+/** Refus de l'API de terminer l'examen, quand elle ne dit rien de plus (D39). */
 export const MESSAGE_CONCLUSION_A_VALIDER =
   'La conclusion doit être validée par un médecin';
-
-/** Message de l'info-bulle de l'ordonnance tant que la conclusion n'est pas validée. */
-export const MESSAGE_ORDONNANCE_SANS_CONCLUSION =
-  'La conclusion sera omise tant qu’elle n’est pas validée';
 
 /**
  * Vrai si la conclusion est préparée mais pas encore validée par un médecin.
@@ -96,27 +92,22 @@ export function libelleValidation(
   return `Validée${nom ? ` par ${nom}` : ''}${date ? ` le ${date}` : ''}`;
 }
 
-export type ActionConclusion = 'preparer' | 'valider' | 'sauvegarder';
-
 /**
- * Ce que le bouton de la conclusion fait pour ce rôle : l'agent de saisie
- * PRÉPARE, un médecin (ou le SUPERUSER) VALIDE ; tout autre rôle garde un
- * enregistrement simple. Le serveur décide du statut d'après l'auteur de
- * l'écriture, jamais d'après ce libellé.
+ * La conclusion doit-elle partir avant la fin de l'examen ? Oui si elle vient
+ * d'être écrite, ou si le médecin termine une conclusion préparée : c'est son
+ * enregistrement qui la valide (PRE-8). Une conclusion vide n'est jamais créée.
  */
-export function actionConclusionPourRole(
-  role: string | null | undefined,
-): ActionConclusion {
-  if (role === 'DATA_ENTRY') return 'preparer';
-  if (estMedecin(role)) return 'valider';
-  return 'sauvegarder';
+export function conclusionAEnregistrer({
+  modifiee,
+  enregistree,
+  role,
+}: {
+  modifiee: boolean;
+  enregistree: ConclusionApi | null | undefined;
+  role: string | null | undefined;
+}): boolean {
+  return modifiee || (conclusionEstAValider(enregistree) && estMedecin(role));
 }
-
-export const LIBELLE_ACTION_CONCLUSION: Record<ActionConclusion, string> = {
-  preparer: 'Préparer la conclusion',
-  valider: 'Valider la conclusion',
-  sauvegarder: 'Sauvegarder',
-};
 
 /**
  * D39 : l'API refuse de terminer un examen dont la conclusion n'est pas validée

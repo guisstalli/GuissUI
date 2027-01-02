@@ -69,6 +69,6 @@ describe('ConclusionForm — aptitude visuelle', () => {
   it('les autres champs de la conclusion ne dépendent pas du statut conducteur', () => {
     render(<Wrapper isDriver={false} vision={null} />);
 
-    expect(screen.getByText(/CAT \(Conduite à tenir\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Conduite à tenir')).toBeEnabled();
   });
 });

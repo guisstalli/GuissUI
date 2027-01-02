@@ -171,8 +171,8 @@ export const useUploadAttachment = ({
       });
       addNotification({
         type: 'success',
-        title: 'Fichier uploadé',
-        message: `Le fichier ${data.original_filename} a été uploadé.`,
+        title: 'Fichier joint',
+        message: `${data.original_filename} est joint à l'examen.`,
       });
       onSuccess?.(data, variables, ...args);
     },
@@ -181,7 +181,7 @@ export const useUploadAttachment = ({
         type: 'error',
         title: 'Erreur',
         message:
-          "Impossible d'uploader le fichier. Vérifiez le format et la taille.",
+          "Le fichier n'a pas été joint. Vérifiez son format et sa taille.",
       });
     },
     ...restConfig,
@@ -226,8 +226,8 @@ export const useDeleteAttachment = ({
       });
       addNotification({
         type: 'success',
-        title: 'Fichier supprimé',
-        message: 'La pièce jointe a été supprimée.',
+        title: 'Fichier retiré',
+        message: "Le fichier n'est plus joint à l'examen.",
       });
       onSuccess?.(data, variables, ...args);
     },
@@ -235,7 +235,7 @@ export const useDeleteAttachment = ({
       addNotification({
         type: 'error',
         title: 'Erreur',
-        message: 'Impossible de supprimer la pièce jointe.',
+        message: "Le fichier n'a pas pu être retiré.",
       });
     },
     ...restConfig,
