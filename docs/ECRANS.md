@@ -17,23 +17,17 @@ Le contrôle d'entrée par zone s'applique avant ces deux colonnes : voir [Entr�
 |---|---|---|---|---|
 | `/` | Renvoie vers l'accueil du rôle, ou vers le site public sur le domaine racine | — | Aucun | — |
 | `/tableau-de-bord` | Tableau de bord | Tous sauf `ADMIN` | Liens et compteurs selon les droits | [dashboard](MODULES.md#dashboard), [a-relire](MODULES.md#a-relire) |
-| `/patients` | Liste des patients, hors conducteurs | `patients.read` | Aucun | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
-| `/patients/[id]` | Dossier d'un patient | — | Aucun | [patients](MODULES.md#patients), [exams](MODULES.md#exams) |
-| `/patients/corbeille` | Patients supprimés | `patients.delete` (provisoire) | Boutons : `patients:restore`, `patients:hard-delete` | [patients](MODULES.md#patients) |
-| `/conducteurs` | Liste des conducteurs | `drivers:view` (provisoire) | Aucun | [drivers](MODULES.md#drivers), [patients](MODULES.md#patients) |
-| `/conducteurs/[id]` | Dossier d'un conducteur | — | Aucun | [drivers](MODULES.md#drivers), [patients](MODULES.md#patients), [exams](MODULES.md#exams) |
-| `/conducteurs/corbeille` | Conducteurs supprimés | `patients.delete` (provisoire) | Boutons : `patients:restore`, `patients:hard-delete` | [drivers](MODULES.md#drivers) |
-| `/conducteurs/examens` | Examens des conducteurs | `drivers:view` (provisoire) | Aucun | [exams](MODULES.md#exams) |
+| `/patients` | Tous les patients : adultes, enfants, conducteurs. `?type=adulte`, `enfant` ou `conducteur` | `patients.read` | Corbeille : `patients:delete` | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
+| `/patients/[id]` | Fiche d'un patient, conducteur compris : onglets Examens et Identité (`?tab=identite`) | — | `patients.read`. Boutons : `patients:edit`, `patients:restore`, `exams.create` | [patients](MODULES.md#patients), [exams](MODULES.md#exams), [drivers](MODULES.md#drivers) |
+| `/patients/corbeille` | Fiches à la corbeille, tous types | — | `patients.delete`. Effacement définitif : super-utilisateur | [patients](MODULES.md#patients) |
+| `/conducteurs/[id]` | Ancienne adresse : renvoie vers la fiche du patient | — | `patients.read` | [drivers](MODULES.md#drivers) |
 | `/conducteurs/analytics` | Statistiques des conducteurs | `analytics:view` (provisoire) | `analytics:view` | [analytics](MODULES.md#analytics) |
 
 ## Examens
 
 | Adresse | Écran | Menu | Contrôle dans la page | Module |
 |---|---|---|---|---|
-| `/exams` | Tous les examens | `exams.read` | Suppression : `exams:delete` | [exams](MODULES.md#exams) |
-| `/exams/adult` | Examens adultes | — | Aucun | [exams](MODULES.md#exams) |
-| `/exams/child` | Examens enfants | — | Aucun | [exams](MODULES.md#exams) |
-| `/exams/incomplete` | Examens non terminés | — | Aucun | [exams](MODULES.md#exams) |
+| `/exams` | Tous les examens. `?type=adulte`, `enfant` ou `conducteur` ; `?etat=cours` ou `fini` | `exams.read` | `exams.read`. Suppression : `exams:delete`. Site : `exams:edit-site` | [exams](MODULES.md#exams) |
 | `/exams/adult/[id]` | Saisie d'un examen adulte. `new` à la place du numéro crée l'examen | — | Ordonnance et conclusion : selon le rôle | [exams](MODULES.md#exams) |
 | `/exams/child/[id]` | Saisie d'un examen enfant, même principe | — | Ordonnance et conclusion : selon le rôle | [exams](MODULES.md#exams) |
 
@@ -125,3 +119,6 @@ Ces redirections sont dans `next.config.mjs`. Des liens déjà envoyés à des p
 | `/events/public/[slug]` | `/public/evenements/[slug]` |
 | `/landing` | Site public, ou `/public/rendez-vous` s'il n'est pas configuré |
 | `/parametres?tab=rappels` | `/parametres/notifications` |
+| `/conducteurs`, `/conducteurs/corbeille` | `/patients?type=conducteur`, `/patients/corbeille` |
+| `/conducteurs/examens` | `/exams?type=conducteur` |
+| `/exams/adult`, `/exams/child`, `/exams/incomplete` | `/exams?type=adulte`, `/exams?type=enfant`, `/exams?etat=cours` |

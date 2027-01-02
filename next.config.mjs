@@ -89,6 +89,20 @@ const nextConfig = {
         destination: '/parametres/notifications',
         permanent: false,
       },
+      // Les conducteurs vivent dans Patients, et chaque liste d'examens est un
+      // filtre de la liste unique.
+      ...[
+        ['/conducteurs', '/patients?type=conducteur'],
+        ['/conducteurs/corbeille', '/patients/corbeille'],
+        ['/conducteurs/examens', '/exams?type=conducteur'],
+        ['/exams/adult', '/exams?type=adulte'],
+        ['/exams/child', '/exams?type=enfant'],
+        ['/exams/incomplete', '/exams?etat=cours'],
+      ].map(([source, destination]) => ({
+        source,
+        destination,
+        permanent: false,
+      })),
       {
         source: '/rendez-vous/:path*',
         destination: '/public/rendez-vous/:path*',
