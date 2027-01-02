@@ -88,6 +88,13 @@ export const paths = {
       detail: {
         getHref: (id: number | string) => `/exams/adult/${id}`,
       },
+      conclusion: {
+        getHref: (id: number | string) =>
+          `/exams/adult/${id}?section=conclusion`,
+      },
+      partager: {
+        getHref: (id: number | string) => `/exams/adult/${id}/partager`,
+      },
       create: {
         getHref: (patientId?: number | string) =>
           patientId
@@ -102,6 +109,13 @@ export const paths = {
       },
       detail: {
         getHref: (id: number | string) => `/exams/child/${id}`,
+      },
+      conclusion: {
+        getHref: (id: number | string) =>
+          `/exams/child/${id}?section=conclusion`,
+      },
+      partager: {
+        getHref: (id: number | string) => `/exams/child/${id}/partager`,
       },
       create: {
         getHref: (patientId?: number | string) =>
