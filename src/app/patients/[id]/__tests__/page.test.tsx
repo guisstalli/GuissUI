@@ -695,7 +695,7 @@ describe('Fiche — onglet Identité', () => {
     const user = await afficher('DOCTEUR', IDENTITE);
     await user.click(await screen.findByRole('button', { name: 'Modifier' }));
     const telephone = screen.getByRole('textbox', { name: 'Téléphone' });
-    fireEvent.change(telephone, { target: { value: '+221775726004' } });
+    fireEvent.change(telephone, { target: { value: '+221770000004' } });
     expect(
       await screen.findByRole('link', {
         name: 'Ouvrir la fiche de Fatou Diop',

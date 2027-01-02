@@ -281,7 +281,7 @@ export function ShareRecordDialog({
             <div className="space-y-2">
               <Label htmlFor="share-phone">Téléphone (optionnel)</Label>
               {/* Champ international : le serveur ne peut pas deviner le pays
-                  d'un numéro nu — `775726004` devenait `+775726004`, un numéro
+                  d'un numéro nu — `770000004` devenait `+770000004`, un numéro
                   kazakh valide, et l'envoi WhatsApp partait dans le vide. */}
               <Controller
                 control={control}
