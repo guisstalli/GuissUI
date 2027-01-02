@@ -11,7 +11,6 @@ import {
   EXAMEN_ENFANT,
   installerServeur,
 } from '@/features/exams/hooks/__tests__/serveur-examen';
-import { deconnecter } from '@/lib/auth';
 import { useGardeNavigationStore } from '@/stores/garde-navigation-store';
 import { server } from '@/testing/mocks/server';
 
@@ -30,7 +29,6 @@ vi.mock('next/navigation', () => {
 });
 
 vi.mock('@/lib/auth', () => ({
-  deconnecter: vi.fn().mockResolvedValue(undefined),
   useUser: () => ({
     user: {
       id: '7',
@@ -123,7 +121,7 @@ describe.each(['adulte', 'enfant'] as const)('page examen %s', (type) => {
     expect(resteUneSaisie()).toBe(false);
   });
 
-  it('taper dans un vrai champ retient la déconnexion, qui efface ensuite le brouillon', async () => {
+  it('taper dans un vrai champ retient le passage à « Mon profil », qui garde le brouillon', async () => {
     afficher(type);
     const champ = (await screen.findAllByRole('spinbutton'))[0];
     await userEvent.clear(champ);
@@ -131,18 +129,17 @@ describe.each(['adulte', 'enfant'] as const)('page examen %s', (type) => {
     expect(resteUneSaisie()).toBe(true);
     expect(window.sessionStorage).toHaveLength(1);
 
-    await valider(screen.getByRole('button', { name: /^Test/ }));
+    // Se déconnecter passe par « Mon profil » : c'est ce lien qui prévient.
+    const profil = screen.getByRole('link', { name: /^Mon profil : Test/ });
+    await valider(profil);
+    expect(etat.push).not.toHaveBeenCalled();
     await valider(
-      await screen.findByRole('menuitem', { name: 'Se déconnecter' }),
+      await screen.findByRole('button', { name: 'Quitter sans enregistrer' }),
     );
-    expect(deconnecter).not.toHaveBeenCalled();
-    await valider(
-      await screen.findByRole('button', {
-        name: 'Se déconnecter sans enregistrer',
-      }),
-    );
-    expect(deconnecter).toHaveBeenCalled();
-    // Menu puis fenêtre, tous deux modaux : la page ne doit pas rester figée.
+    expect(etat.push).toHaveBeenCalledWith('/profil');
+    // Le brouillon reste : « Mon profil » demandera avant de l'effacer.
+    expect(window.sessionStorage).toHaveLength(1);
+    // La page ne doit pas rester figée.
     await waitFor(() =>
       expect(document.body).not.toHaveStyle({ pointerEvents: 'none' }),
     );
