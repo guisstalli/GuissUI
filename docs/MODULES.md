@@ -139,12 +139,13 @@ Prévenir un profil qu'un examen est à corriger, et suivre la demande.
 
 ### qualite
 
-Anomalies de saisie, doublons, nettoyage et arbitrage de valeurs.
+Anomalies de saisie, signaux de la nuit, nettoyage et arbitrage de valeurs.
 
 - **Écrans** : `/administration/qualite`, `/administration/arbitrages`.
-- **API** : `/analytics/qualite/` : `tendance`, `doublons`, `nettoyage` (`simulation`, `historique`, `{id}/restaurer`), `sites` (`doublons`, `fusion`, `rattachement`) ; `/analytics/arbitrages/` et `{id}/decision`.
+- **API** : `/analytics/qualite/` : `jour`, `detecteurs`, `doublons`, `nettoyage` (`simulation`, `historique`, `{id}/restaurer`), `sites` (`doublons`, `fusion`) ; `/analytics/rappels/statistiques/` ; `/analytics/arbitrages/` (`?statut=` vide : toutes) et `{id}/decision`.
 - **Permissions** : `quality.arbitrate`, `quality.clean`, `quality.signal`.
-- **Composants** : `carte-anomalie`, `panneau-nettoyage`, `historique-nettoyages`, `panneau-lieux`, `carte-arbitrage`.
+- **Composants** : un par onglet (`a-corriger`, `en-direct`, `signaux-nuit`, `rapport-qualite`, `nettoyage-doublons` et `sites-doubles`) ; `ligne-arbitrage`. L'onglet Automatisations prend ses modes dans [reglages](#reglages).
+- **À savoir** : aucun patient n'y est nommé. Garder la valeur de l'examen supprimé modifie le dossier, et une décision ne s'annule pas.
 - **À savoir** : un nettoyage commence par une simulation et peut être restauré depuis l'historique. L'agent de saisie a une vue réduite à son périmètre.
 
 ### regles-saisie
@@ -153,7 +154,7 @@ Montre les règles qui imposent ou refusent une saisie, avec leur source et leur
 
 - **Écran** : `/administration/regles-de-saisie`.
 - **API** : `/depistage/regles-saisie/`, en lecture seule.
-- **À savoir** : les règles sont définies dans GuissAPI.
+- **À savoir** : les règles sont définies dans GuissAPI. L'écran les lit, il n'en change aucune.
 
 ## Agenda et facturation
 
@@ -204,26 +205,27 @@ Accueil par métier : `/tableau-de-bord` (médecin et super-utilisateur, ou accu
 
 ### analytics
 
-Statistiques du dépistage et constitution d'une cohorte.
+Chiffres du dépistage.
 
-- **Écrans** : `/analytics`, `/conducteurs/analytics`.
-- **API** : `/analytics/`, une adresse par thème : `overview`, `timeline`, `sites`, `symptoms-diagnostics`, `symptoms-full`, `visual-acuity`, `visual-field`, `refraction`, `ocular-tension`, `pachymetry`, `glaucoma`, `biomicroscopy`, `risk-factors`, `pediatric`, `driver-experience`, `cohort`.
+- **Écran** : `/analytics`. Onglet et filtres (`site`, `periode`, `public`, `sexe`, `age`) sont dans l'adresse.
+- **API** : `/analytics/`, une adresse par thème : `overview`, `timeline`, `sites`, `classes-age`, `symptoms-diagnostics`, `visual-acuity`, `visual-field`, `refraction`, `ocular-tension`, `pachymetry`, `glaucoma`, `biomicroscopy`, `risk-factors`, `pediatric`.
 - **Permission** : `analytics:view`.
-- **Composants** : un graphique par thème dans `components/charts` ; `components/cohort` pour la liste des patients derrière un graphique et son export CSV.
+- **Composants** : un fichier par onglet dans `components/onglets` ; `barre-filtres` ; les graphiques partent de `carte-barres`, `carte-anneau` et `courbe-examens`, posés dans `CarteGraphique`.
 
 À savoir :
 
 - Les calculs et les seuils sont dans GuissAPI. L'interface affiche, elle ne recalcule pas un indicateur clinique.
-- L'export CSV d'une cohorte contient des données de santé.
+- Un effectif plus petit que le réglage `min_display_n` s'écrit « < 10 », et la part qui en dépend ne s'affiche pas.
+- L'effectif est écrit sur chaque carte. Un calcul fait sur une partie des examens le dit.
 
 ### ai-reports
 
 Assistant qui répond sur les données, et rapports rédigés par l'IA.
 
-- **Écrans** : `/assistant-ia`, `/assistant-ia/[conversationId]`, `/rapports-ia`, `/rapports-ia/[id]`. Une bulle de discussion apparaît aussi dans `/analytics` et `/conducteurs/analytics`.
+- **Écrans** : `/assistant-ia`, `/assistant-ia/[conversationId]`, `/rapports-ia`, `/rapports-ia/[id]`.
 - **API** : `/ai-reports/` (`generate`, `{id}`, `markdown`, `approve`, `reject`, `deliver`), `/ai-reports/chat/`, `/ai-reports/conversations/`.
 - **Permissions** : `ai.chat.access`, `ai-reports:view`, `ai-reports:generate`, `ai-reports:approve`, `ai-reports:deliver`.
-- **Composants** : `carnet/` (fiches, périmètre, « Comment j'ai compté »), `rapports/` (liste, demande, relecture et diffusion), `chat/data-chat-bubble` (bulle des analytiques).
+- **Composants** : `carnet/` (fiches, périmètre, « Comment j'ai compté »), `rapports/` (liste, demande, relecture et diffusion).
 
 À savoir :
 
@@ -307,11 +309,11 @@ Trois journaux, trois questions :
 
 ### reglages
 
-Modèle de l'assistant par usage (assistant, rapports, tâches planifiées) et interrupteur de la dictée vocale.
+Modèle de l'assistant par usage (assistant, rapports, tâches planifiées), interrupteur de la dictée vocale et modes des automatisations de la qualité.
 
-- **Écran** : `/parametres`, onglet « Assistant IA ».
+- **Écrans** : `/parametres`, onglet « Assistant IA » ; `/administration/qualite`, onglet « Automatisations ».
 - **API** : `/reglages/`, `/reglages/{cle}/`, `/reglages/profils-modele/{usage}/`.
-- **Permissions** : `admin:agent-channels` pour lire, `ai.models.manage` pour modifier.
+- **Permissions** : `admin:agent-channels` pour lire, `ai.models.manage` pour modifier. Automatisations : `config.manage`, et `quality.arbitrate` en plus pour les détecteurs de nuit et le nettoyage automatique.
 - **À savoir** : chaque changement exige un motif. La dictée ne s'allume qu'après l'accord de la Pre.
 
 ### sites

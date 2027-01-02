@@ -59,3 +59,13 @@ Après une écriture sur un examen, invalider `['exams']` et `['patient-exams']`
 ## Refus et panne — ne pas les confondre
 
 Une lecture de droits en échec n'est pas un refus : `EtatErreurDroits` (réessayer), jamais `EtatAccesRefuse`. Le refus nomme le droit avec `libelleDuDroit(code)` ; un code inconnu ne s'affiche pas.
+
+Un écran permis au rôle peut aussi répondre 403 : c'est `EtatFerme`, pas une erreur ni un droit qui manque.
+
+## Analytiques et qualité — ce qu'un chiffre doit dire
+
+L'effectif est toujours affiché. Sous `min_display_n` (réglage clinique, 10 par défaut), écrire « < 10 » et taire la part. Un calcul sur une partie des examens le dit sur la carte.
+
+L'acuité se demande par examen (`unite=examen`), jamais par œil. Couleurs fixes : adulte, enfant, conducteur (`COULEUR_SERIE`).
+
+Qualité et arbitrages n'écrivent jamais le nom du patient. Seule la décision `remplacee` modifie le dossier, et le serveur refuse d'y revenir (409).
