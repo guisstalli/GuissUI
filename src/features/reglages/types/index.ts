@@ -1,7 +1,21 @@
 import { z } from 'zod';
 
-/** Réglages lus par cet écran : le registre en compte bien d'autres. */
-const reglageSchema = z.object({ cle: z.string(), valeur: z.unknown() });
+/** Un réglage du registre, tel que l'API le décrit (`GET /reglages/`). */
+const reglageSchema = z.object({
+  cle: z.string(),
+  valeur: z.unknown(),
+  defaut: z.unknown(),
+  libelle: z.string().default(''),
+  aide: z.string().default(''),
+  type: z.enum(['entier', 'decimal', 'booleen', 'texte']).catch('texte'),
+  minimum: z.number().nullable().default(null),
+  maximum: z.number().nullable().default(null),
+  nullable: z.boolean().default(false),
+  unite: z.string().default(''),
+  /** Valeurs admises ; vide si libre. */
+  choix: z.array(z.string()).default([]),
+});
+export type Reglage = z.infer<typeof reglageSchema>;
 const secretSchema = z.object({ cle: z.string(), configure: z.boolean() });
 
 export const reglagesSchema = z.object({

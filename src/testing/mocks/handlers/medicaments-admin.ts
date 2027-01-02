@@ -99,13 +99,6 @@ export const medicamentsAdminHandlers = [
     },
   ),
 
-  http.delete(`${env.API_URL}/depistage/medicaments/:id/`, ({ params }) => {
-    const id = Number(params.id);
-    const exists = mockMedicaments.some((m) => m.id === id);
-    if (!exists) return new HttpResponse(null, { status: 404 });
-    return new HttpResponse(null, { status: 204 });
-  }),
-
   http.post(
     `${env.API_URL}/depistage/medicaments/:id/toggle/`,
     ({ params }) => {

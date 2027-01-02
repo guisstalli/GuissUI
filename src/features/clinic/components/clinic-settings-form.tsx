@@ -1,58 +1,76 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Image as ImageIcon, Loader2, Save, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Image as ImageIcon, Lock, Upload } from 'lucide-react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { Badge } from '@/components/ui/badge';
+import { Bandeau } from '@/components/ui/bandeau/bandeau';
 import { Button } from '@/components/ui/button';
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  Input,
-  Textarea,
-} from '@/components/ui/form';
+  CarteReglage,
+  classeLectureSeule,
+} from '@/components/ui/carte-reglage/carte-reglage';
+import { ChampSaisie } from '@/components/ui/champ-saisie/champ-saisie';
+import { Textarea } from '@/components/ui/form/textarea';
+import { Input } from '@/components/ui/input';
 import { useNotifications } from '@/components/ui/notifications';
+import { Skeleton } from '@/components/ui/skeleton';
+import { CAPABILITY, useHasCapability } from '@/lib/capabilities';
 
+import { useClinicSettings } from '../api/get-clinic-settings';
 import { useUpdateClinicSettings } from '../api/update-clinic-settings';
 import {
-  ClinicSettingsUpdateSchema,
   type ClinicSettings,
   type ClinicSettingsUpdateInput,
+  ClinicSettingsUpdateSchema,
 } from '../types/schemas';
 
-interface ClinicSettingsFormProps {
-  settings: ClinicSettings;
+/** Identité de l'établissement, imprimée sur les documents. */
+export function Etablissement() {
+  const { data, isPending, refetch } = useClinicSettings();
+  if (isPending) return <Skeleton className="h-96 max-w-3xl rounded-xl" />;
+  if (!data) {
+    return (
+      <Bandeau
+        ton="anormal"
+        action={
+          <Button variant="outline" onClick={() => void refetch()}>
+            Réessayer
+          </Button>
+        }
+      >
+        L&apos;établissement n&apos;a pas pu être chargé.
+      </Bandeau>
+    );
+  }
+  return <ClinicSettingsForm settings={data} />;
 }
 
-export function ClinicSettingsForm({ settings }: ClinicSettingsFormProps) {
+type Attributs = Parameters<
+  NonNullable<Parameters<typeof ChampSaisie>[0]['rendre']>
+>[0];
+
+export function ClinicSettingsForm({ settings }: { settings: ClinicSettings }) {
+  const modifiable = useHasCapability(CAPABILITY.CONFIG_MANAGE);
   const { addNotification } = useNotifications();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(settings.logo);
-  const [pendingLogo, setPendingLogo] = useState<File | null>(null);
+  const fichier = useRef<HTMLInputElement>(null);
+  const [apercu, setApercu] = useState<string | null>(settings.logo);
+  const [nouveauLogo, setNouveauLogo] = useState<File | null>(null);
 
   const { mutate, isPending } = useUpdateClinicSettings({
     onSuccess: () => {
-      setPendingLogo(null);
-      addNotification({
-        type: 'success',
-        title: 'Paramètres enregistrés',
-        message: 'Les informations de la clinique ont été mises à jour.',
-      });
+      setNouveauLogo(null);
+      addNotification({ type: 'success', title: 'Enregistré' });
     },
-    onError: () =>
-      addNotification({
-        type: 'error',
-        title: 'Erreur',
-        message: 'Impossible de sauvegarder les paramètres.',
-      }),
   });
 
-  const form = useForm<ClinicSettingsUpdateInput>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ClinicSettingsUpdateInput>({
     resolver: zodResolver(ClinicSettingsUpdateSchema),
     defaultValues: {
       name: settings.name ?? '',
@@ -65,187 +83,157 @@ export function ClinicSettingsForm({ settings }: ClinicSettingsFormProps) {
     },
   });
 
-  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setPendingLogo(file);
-    setLogoPreview(URL.createObjectURL(file));
-  };
-
-  const onSubmit = (values: ClinicSettingsUpdateInput) => {
-    const formData = new FormData();
-    Object.entries(values).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        formData.append(key, String(value));
+  const enregistrer = (valeurs: ClinicSettingsUpdateInput) => {
+    const corps = new FormData();
+    Object.entries(valeurs).forEach(([cle, valeur]) => {
+      if (valeur !== undefined && valeur !== null) {
+        corps.append(cle, String(valeur));
       }
     });
-    if (pendingLogo) {
-      formData.append('logo', pendingLogo);
-    }
-    mutate(formData);
+    if (nouveauLogo) corps.append('logo', nouveauLogo);
+    mutate(corps);
   };
 
+  const champ = (
+    nom: keyof ClinicSettingsUpdateInput,
+    libelle: string,
+    rendre: (attributs: Attributs) => ReactNode,
+  ) => (
+    <ChampSaisie
+      libelle={libelle}
+      valeur=""
+      onChange={() => undefined}
+      erreur={errors[nom]?.message}
+      rendre={rendre}
+    />
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
-          {logoPreview ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoPreview}
-              alt="Logo clinique"
-              className="size-full object-contain"
-            />
-          ) : (
-            <ImageIcon className="size-6 text-muted-foreground" />
-          )}
-        </div>
-        <div className="flex-1">
-          <p className="text-sm font-medium">Logo</p>
-          <p className="text-xs text-muted-foreground">
-            PNG, JPG ou SVG — affiché en haut des ordonnances et factures.
-          </p>
-        </div>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={handleLogoChange}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Upload className="mr-2 size-4" aria-hidden="true" />
-          {pendingLogo ? 'Changer' : 'Téléverser'}
-        </Button>
-      </div>
-
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Nom de la clinique</FormLabel>
-                <FormControl>
-                  <Input placeholder="Guiss-Talli" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="address"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Adresse</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="UFR Sciences de la Santé, Université Iba Der Thiam, Thiès"
-                    rows={2}
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="phone"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Téléphone</FormLabel>
-                  <FormControl>
-                    <Input placeholder="+221 33 ..." {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input placeholder="contact@clinique.sn" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="website"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Site web</FormLabel>
-                  <FormControl>
-                    <Input placeholder="https://clinique.sn" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="numero_etablissement"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>N° établissement</FormLabel>
-                  <FormControl>
-                    <Input placeholder="optionnel" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-
-          <FormField
-            control={form.control}
-            name="mentions_legales"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Mentions légales (pied de page)</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="Notice de confidentialité, mentions légales..."
-                    rows={3}
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isPending} className="gap-2">
-              {isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Save className="size-4" />
-              )}
+    <form onSubmit={handleSubmit(enregistrer)}>
+      <CarteReglage
+        titre="Établissement"
+        sousTitre="En tête des ordonnances et des factures"
+        className="max-w-3xl"
+        etiquette={
+          !modifiable && (
+            <Badge variant="neutre">
+              <Lock aria-hidden="true" />
+              Lecture seule
+            </Badge>
+          )
+        }
+        pied={
+          modifiable && (
+            <Button type="submit" isLoading={isPending} disabled={isPending}>
               Enregistrer
             </Button>
+          )
+        }
+      >
+        <fieldset
+          disabled={!modifiable}
+          aria-label="Établissement"
+          className={`grid gap-4 sm:grid-cols-2 ${classeLectureSeule}`}
+        >
+          {champ('name', "Nom de l'établissement", (attributs) => (
+            <Input {...attributs} {...register('name')} placeholder="Nom" />
+          ))}
+          {champ('address', 'Adresse', (attributs) => (
+            <Input
+              {...attributs}
+              {...register('address')}
+              placeholder="Adresse"
+            />
+          ))}
+          {champ('phone', 'Téléphone', (attributs) => (
+            <Input
+              {...attributs}
+              {...register('phone')}
+              placeholder="+221 33 …"
+            />
+          ))}
+          {champ('email', 'Courriel', (attributs) => (
+            <Input
+              {...attributs}
+              {...register('email')}
+              placeholder="contact@exemple.sn"
+            />
+          ))}
+
+          <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+            <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface-muted">
+              {apercu ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={apercu}
+                  alt="Logo de l'établissement"
+                  className="size-full object-contain"
+                />
+              ) : (
+                <ImageIcon
+                  className="size-6 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Logo</p>
+              <p className="text-xs text-muted-foreground">
+                PNG, JPG ou SVG, en haut des ordonnances et des factures
+              </p>
+            </div>
+            {modifiable && (
+              <>
+                <input
+                  ref={fichier}
+                  type="file"
+                  accept="image/*"
+                  aria-label="Choisir un logo"
+                  className="hidden"
+                  onChange={(e) => {
+                    const choisi = e.target.files?.[0];
+                    if (!choisi) return;
+                    setNouveauLogo(choisi);
+                    setApercu(URL.createObjectURL(choisi));
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  icon={<Upload aria-hidden="true" />}
+                  onClick={() => fichier.current?.click()}
+                >
+                  {apercu ? 'Changer le logo' : 'Ajouter un logo'}
+                </Button>
+              </>
+            )}
           </div>
-        </form>
-      </Form>
-    </div>
+
+          {champ('website', 'Site web', (attributs) => (
+            <Input
+              {...attributs}
+              {...register('website')}
+              placeholder="https://exemple.sn"
+            />
+          ))}
+          {champ('numero_etablissement', "N° d'établissement", (attributs) => (
+            <Input {...attributs} {...register('numero_etablissement')} />
+          ))}
+          <div className="sm:col-span-2">
+            {champ(
+              'mentions_legales',
+              'Mentions légales en bas de page',
+              (attributs) => (
+                <Textarea
+                  {...attributs}
+                  {...register('mentions_legales')}
+                  rows={3}
+                />
+              ),
+            )}
+          </div>
+        </fieldset>
+      </CarteReglage>
+    </form>
   );
 }

@@ -151,7 +151,7 @@ describe('menuDe — chaque rôle, avec ses droits par défaut', () => {
       ],
       ['Activité', ['Rendez-vous', 'Notifications']],
       ['Assistant IA', ['Canaux IA', "Propositions de l'assistant"]],
-      ['Réglages', ['Sites', 'Règles de saisie', 'Paramètres']],
+      ['Réglages', ['Sites', 'Paramètres']],
     ]);
   });
 

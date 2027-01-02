@@ -353,9 +353,11 @@ const MENUS: Record<Role, MenuDuRole> = {
       ],
       ['Activité', ['rendezVous', 'notifications']],
       ['Assistant IA', ['canaux', 'propositions']],
-      // Sites et Règles de saisie : provisoires ici, Paramètres ne les a pas.
-      ['Réglages', ['sites', 'reglesSaisie', 'parametres']],
+      // Sites : provisoire ici, en attendant de savoir qui les modifie.
+      ['Réglages', ['sites', 'parametres']],
     ],
+    // Rubrique de Paramètres.
+    horsMenu: ['reglesSaisie'],
   },
   SUPERUSER: {
     groupes: [
@@ -390,10 +392,10 @@ const MENUS: Record<Role, MenuDuRole> = {
           'journalModifications',
         ],
       ],
-      // Règles de saisie : provisoire ici, Paramètres ne l'a pas encore.
-      ['Réglages', ['sites', 'prestations', 'reglesSaisie', 'parametres']],
+      ['Réglages', ['sites', 'prestations', 'parametres']],
     ],
-    horsMenu: ['arbitrages'],
+    // Règles de saisie : rubrique de Paramètres.
+    horsMenu: ['arbitrages', 'reglesSaisie'],
   },
 };
 

@@ -319,7 +319,8 @@ export const paths = {
 
   // Paramètres applicatifs
   parametres: {
-    getHref: () => '/parametres',
+    getHref: ({ tab }: { tab?: string } = {}) =>
+      avecParametres('/parametres', { tab }),
   },
 
   // Configuration prestations

@@ -40,6 +40,8 @@ export const useEnregistrerReglages = <T>({
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['reglages'] }),
         queryClient.invalidateQueries({ queryKey: ['dictee', 'config'] }),
+        // Ces réglages y sont recopiés : âge adulte, ruptures, effectif affiché.
+        queryClient.invalidateQueries({ queryKey: ['clinic', 'settings'] }),
       ]),
   });
 };
