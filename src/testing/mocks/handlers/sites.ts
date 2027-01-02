@@ -41,6 +41,9 @@ const mockSiteListResponse: SiteListResponse = {
 };
 
 export const sitesHandlers = [
+  http.get(`${env.API_URL}/depistage/sites/suggestion-du-jour/`, () =>
+    HttpResponse.json({ site: null, raison: null, libelle_raison: '' }),
+  ),
   http.get(`${env.API_URL}/depistage/sites/`, ({ request }) => {
     const url = new URL(request.url);
     const search = url.searchParams.get('search');

@@ -16,16 +16,26 @@ export type RenduSelecteurSite = (
   changer: (site: number | null) => void,
 ) => ReactNode;
 
+export interface SuggestionSite {
+  site: { id: number; libelle: string };
+  libelle_raison: string;
+}
+
 interface ChampSitePatientProps {
   /**
    * Sélecteur de site, fourni par la page : il vit dans `features/sites` et un
    * import inter-features est interdit.
    */
   selecteur: RenduSelecteurSite;
+  /** Suggestion déterministe facultative : jamais pré-remplie sans clic. */
+  suggestion?: SuggestionSite | null;
 }
 
 /** Site du patient, ou la raison pour laquelle il est inconnu. */
-export function ChampSitePatient({ selecteur }: ChampSitePatientProps) {
+export function ChampSitePatient({
+  selecteur,
+  suggestion,
+}: ChampSitePatientProps) {
   const { control, setValue, clearErrors, watch } = useFormContext();
   const champSite = 'site';
   const champMotif = 'site_inconnu_motif';
@@ -78,6 +88,24 @@ export function ChampSitePatient({ selecteur }: ChampSitePatientProps) {
                   if (site) clearErrors(champSite);
                 })}
               </div>
+              {!field.value && suggestion && (
+                <p className="text-xs text-muted-foreground">
+                  Suggestion :{' '}
+                  <button
+                    type="button"
+                    className="hover:text-primary/80 font-medium text-primary underline underline-offset-2"
+                    onClick={() => {
+                      field.onChange(suggestion.site.id);
+                      clearErrors(champSite);
+                    }}
+                  >
+                    {suggestion.site.libelle} — Utiliser
+                  </button>
+                  {suggestion.libelle_raison
+                    ? ` (${suggestion.libelle_raison})`
+                    : ''}
+                </p>
+              )}
               <FormMessage />
             </FormItem>
           )}
