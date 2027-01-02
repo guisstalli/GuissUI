@@ -204,15 +204,33 @@ it('une erreur de chargement n’est pas une fiche vide', async () => {
       HttpResponse.json({}, { status: 500 }),
     ),
   );
-  render(<MedicalHistoryForm patientId={2} />, { wrapper: QueryWrapper });
+  render(
+    <MedicalHistoryForm
+      patientId={2}
+      suite={{ libelle: 'Enregistrer', onContinuer: vi.fn() }}
+    />,
+    { wrapper: QueryWrapper },
+  );
   expect(
     await screen.findByText(/antécédents n'ont pas pu être chargés/),
   ).toBeVisible();
   expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
 });
 
-it('examen terminé : lecture seule', async () => {
-  ouvrir(FICHE, { lectureSeule: true });
-  expect(await screen.findByText('Notés le 16/09/2026')).toBeVisible();
-  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+it('un « non » écrit sans réponse générale n’a pas été demandé', async () => {
+  ouvrir({
+    ...FICHE,
+    has_antecedents: null,
+    has_antecedents_medico_chirurgicaux: false,
+    antecedents_medico_chirurgicaux: [],
+    has_pathologie_ophtalmologique: false,
+    familial: [],
+    uses_screen: null,
+    screen_time_hours_per_day: null,
+    addiction: false,
+  });
+  // L'ancien écran écrivait ces « non » quand on répondait « Non renseigné » :
+  // la question se repose, au lieu d'un résumé « rien à signaler ».
+  expect(await question(GENERALE)).toBeVisible();
+  expect(screen.queryByText(/rien à signaler/)).not.toBeInTheDocument();
 });

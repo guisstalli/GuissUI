@@ -37,10 +37,14 @@ describe('étapes selon les droits', () => {
     expect(lire({ droits: TECHNICIEN, conducteur: true })).toEqual([
       'Technique : À faire',
       'Clinique : Lecture seule',
+      'Conclusion : Réservée',
     ]);
-    expect(
-      lire({ droits: TECHNICIEN, enfant: true, sans: ['complementary'] }),
-    ).toEqual(['Technique : À faire', 'Clinique : À faire']);
+    expect(lire({ droits: TECHNICIEN, enfant: true })).toEqual([
+      'Technique : À faire',
+      'Clinique : À faire',
+      'Compléments : Lecture seule',
+      'Conclusion : Réservée',
+    ]);
   });
 
   it('accueil : ni mesures ni clinique, conclusion réservée', () => {
@@ -57,7 +61,7 @@ describe('étapes selon les droits', () => {
 
   it('une étape refusée ouvre la première du parcours', () => {
     const etapes = etapesExamen({ droits: TECHNICIEN, avancement: {} });
-    expect(etapeOuverte(etapes, 'conclusion')).toBe('technical');
+    expect(etapeOuverte(etapes, 'antecedents')).toBe('technical');
     expect(etapeOuverte(etapes, 'clinical')).toBe('clinical');
   });
 });

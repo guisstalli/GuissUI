@@ -97,20 +97,28 @@ it('médecin : les étapes de l’enfant, sans conduite', async () => {
   expect(screen.getByText('7 ans · garçon')).toBeVisible();
   await userEvent.click((await etapes())[4]);
   expect(
-    await screen.findByRole('button', { name: "Finaliser l'examen" }),
+    await screen.findByRole('button', { name: "Terminer l'examen" }),
   ).toBeVisible();
 });
 
-it('technicien : il saisit aussi la clinique de l’enfant, jamais la conclusion', async () => {
+it('technicien : il saisit aussi la clinique de l’enfant, et la conclusion reste réservée', async () => {
   ouvrir({ role: 'TECHNICIEN', url: 'section=clinical' });
   expect(await noms()).toEqual([
     'TechniqueFaite',
     'CliniqueFaite',
     'ComplémentsLecture seule',
+    'ConclusionRéservée',
   ]);
   expect(
-    await screen.findByRole('button', { name: /Sauvegarder/ }),
+    await screen.findByRole('button', {
+      name: 'Enregistrer et patient suivant',
+    }),
   ).toBeEnabled();
+  await userEvent.click((await etapes())[3]);
+  expect(
+    await screen.findByText(/Conclusion réservée au médecin/),
+  ).toBeVisible();
+  expect(screen.queryByText('RAS')).not.toBeInTheDocument();
 });
 
 it('accueil : antécédents, et conclusion réservée', async () => {

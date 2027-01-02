@@ -552,8 +552,15 @@ describe('Fiche — onglet Examens', () => {
     const carte = await region('Antécédents');
     expect(await within(carte).findByText('Notés le 03/02/2026')).toBeVisible();
     expect(within(carte).getByText('Diabète')).toBeVisible();
-    expect(within(carte).getAllByText('Non renseigné')).toHaveLength(3);
-    expect(within(carte).queryByText('Non')).not.toBeInTheDocument();
+    // Le « non » des yeux n'a jamais été posé : aucune réponse générale.
+    expect(within(carte).getByText('Non renseigné')).toBeVisible();
+    expect(within(carte).getByText('Aucun noté')).toBeVisible();
+    expect(within(carte).getByText('Écrans : non renseigné')).toBeVisible();
+    expect(within(carte).queryByText(/^Non ·/)).not.toBeInTheDocument();
+    // Ils se saisissent à la première étape d'un examen.
+    expect(
+      within(carte).queryByRole('button', { name: /Modifier/ }),
+    ).not.toBeInTheDocument();
   });
 });
 

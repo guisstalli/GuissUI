@@ -9,7 +9,6 @@ import { DicteeReviewProvider } from '@/components/ui/dictation/dictee-review-co
 import { GardeNavigationDialog } from '@/components/ui/garde-navigation/garde-navigation-dialog';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { ConflitsSaisieDialog } from '@/features/exams/components/conflits-saisie-dialog';
-import { MesuresNonFaitesDialog } from '@/features/exams/components/mesures-non-faites-dialog';
 import { useAdultExamPage } from '@/features/exams/hooks/use-adult-exam-page';
 
 import { AdultExamContent } from './adult-exam-content';
@@ -40,11 +39,8 @@ function AdultExamPageInner() {
     ouvrirClinique,
     clinicalSubsection,
     examData,
-    examId,
-    finaliser,
     form,
     handleAttachmentUploaded,
-    handleFinalizeExam,
     handleSaveSection,
     handleUncompleteExam,
     isComplete,
@@ -62,12 +58,10 @@ function AdultExamPageInner() {
     sectionStatus,
     setActiveSection,
     setClinicalSubsection,
-    setMesuresManquantes,
     setRetour,
-    setShowSaveDialog,
     setTechnicalSubsection,
-    showSaveDialog,
     technicalSubsection,
+    terminer,
   } = useAdultExamPage();
 
   if (isLoadingExam && !isNewExam) {
@@ -109,7 +103,6 @@ function AdultExamPageInner() {
   return (
     <SidebarProvider>
       <AdultExamContent
-        examId={examId}
         numericExamId={numericExamId}
         isNewExam={isNewExam}
         examen={examData}
@@ -122,13 +115,12 @@ function AdultExamPageInner() {
         setTechnicalSubsection={setTechnicalSubsection}
         clinicalSubsection={clinicalSubsection}
         setClinicalSubsection={setClinicalSubsection}
-        showSaveDialog={showSaveDialog}
-        setShowSaveDialog={setShowSaveDialog}
         sectionStatus={sectionStatus}
         handleSaveSection={handleSaveSection}
         retour={retour}
         setRetour={setRetour}
-        handleFinalizeExam={handleFinalizeExam}
+        terminer={terminer}
+        mesuresManquantes={mesuresManquantes}
         handleUncompleteExam={handleUncompleteExam}
         isComplete={isComplete}
         isSaving={isSaving}
@@ -145,14 +137,6 @@ function AdultExamPageInner() {
         onResoudre={saisie.resoudre}
       />
       <GardeNavigationDialog />
-      {mesuresManquantes && (
-        <MesuresNonFaitesDialog
-          mesures={mesuresManquantes}
-          isPending={isCompleting}
-          onConfirm={finaliser}
-          onCancel={() => setMesuresManquantes(null)}
-        />
-      )}
     </SidebarProvider>
   );
 }

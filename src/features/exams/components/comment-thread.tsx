@@ -289,9 +289,12 @@ const reussir = (envoi: Promise<unknown>): Promise<boolean> =>
 export function CommentThread({
   examenType,
   examenId,
+  sansTitre = false,
 }: {
   examenType: ExamenType;
   examenId: number;
+  /** La fenêtre qui le contient porte déjà le titre. */
+  sansTitre?: boolean;
 }) {
   const {
     data: fils,
@@ -305,9 +308,11 @@ export function CommentThread({
     <section className="space-y-4">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">
-            Commentaires
-          </h2>
+          {!sansTitre && (
+            <h2 className="text-lg font-semibold text-foreground">
+              Commentaires
+            </h2>
+          )}
           <p className="text-sm text-muted-foreground">
             Remarques de l’équipe sur cet examen ; une réponse se rattache
             toujours au premier message

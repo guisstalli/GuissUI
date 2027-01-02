@@ -42,13 +42,18 @@ export function avisMyopie(
   refraction: Valeurs,
   acuite: Valeurs,
   oeil: 'od' | 'og',
+  enfant = false,
 ): string | null {
   const eq = equivalentSpherique(refraction, oeil);
   const sans = nombre(acuite[`avsc_${oeil}`]);
   if (eq === null || sans === null) return null;
-  return sans >= ACUITE_MYOPIE_MIN && eq <= -MYOPIE_SEUIL
-    ? `${sans}/10 sans correction avec une myopie d'au moins ${MYOPIE_SEUIL} D : vérifiez l'acuité et la réfraction.`
-    : null;
+  if (sans < ACUITE_MYOPIE_MIN || eq > -MYOPIE_SEUIL) return null;
+  const constat = `${sans}/10 sans correction avec une myopie d'au moins ${MYOPIE_SEUIL} D`;
+  // L'accommodation surestime la myopie d'un enfant : ce n'est pas forcément
+  // une faute de saisie.
+  return enfant
+    ? `${constat} évoque une réfraction sans cycloplégique : vérifiez, refaites-la sous cycloplégique si besoin.`
+    : `${constat} : vérifiez l'acuité et la réfraction.`;
 }
 
 /** Avis NON bloquant : les deux yeux diffèrent beaucoup. */

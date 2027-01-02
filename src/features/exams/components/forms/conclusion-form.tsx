@@ -1,7 +1,9 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
 
+import { Button } from '@/components/ui/button';
 import { DictableField } from '@/components/ui/dictation/dictable-field';
 import {
   FormControl,
@@ -17,7 +19,13 @@ import {
   Textarea,
 } from '@/components/ui/form';
 import { ICDSelector } from '@/components/ui/icd-selector';
-import { VISION_APTITUDE } from '@/features/exams/types/schemas';
+import {
+  MAX_DIAGNOSTICS,
+  VISION_APTITUDE,
+} from '@/features/exams/types/schemas';
+
+import { LIBELLES_APTITUDE } from '../../utils/aptitude';
+import { LigneChamp } from '../conclusion/ligne-champ';
 
 interface ConclusionFormProps {
   namePrefix?: string;
@@ -26,30 +34,18 @@ interface ConclusionFormProps {
    * n'a pas de sens pour un patient qui n'est pas conducteur.
    */
   isDriver?: boolean;
+  /** Sous le diagnostic : les rappels de l'API. */
+  rappels?: ReactNode;
+  /** Ligne « Ordonnance », pour qui prescrit. */
+  ordonnance?: ReactNode;
 }
 
-const VISION_LABELS: Record<(typeof VISION_APTITUDE)[number], string> = {
-  compatible: 'Compatible',
-  incompatible: 'Incompatible',
-  a_risque: 'À risque',
-};
-
-/**
- * Conclusion Form Component
- * Adult exam ONLY
- *
- * FIELDS:
- * - Vision status
- * - CAT
- * - Treatment
- * - Observation
- * - ICD-11 diagnostics (with search)
- *
- * DESIGN: Final report style, Readable summary
- */
+/** Saisie de la conclusion, une ligne par champ. Aucun champ n'est obligatoire. */
 export function ConclusionForm({
   namePrefix = '',
   isDriver = false,
+  rappels,
+  ordonnance,
 }: ConclusionFormProps) {
   const form = useFormContext();
   const prefix = namePrefix ? `${namePrefix}.` : '';
@@ -65,47 +61,89 @@ export function ConclusionForm({
   const showVision = isDriver || Boolean(visionValue);
   const visionReadOnly = !isDriver && Boolean(visionValue);
 
-  //const rv = useWatch({ control: form.control, name: `${prefix}rv` });
-  //const diagnostics =
-  //  useWatch({ control: form.control, name: `${prefix}diagnostic_cim_11` }) ||
-  // [];
+  const texteLibre = (champ: 'cat' | 'traitement', libelle: string) => (
+    <FormField
+      control={form.control}
+      name={`${prefix}${champ}`}
+      render={({ field }) => (
+        <FormItem>
+          <LigneChamp libelle={<FormLabel>{libelle}</FormLabel>}>
+            <FormControl>
+              <Textarea
+                rows={2}
+                {...field}
+                value={field.value ?? ''}
+                onChange={(e) => field.onChange(e.target.value || null)}
+              />
+            </FormControl>
+            <FormMessage />
+          </LigneChamp>
+        </FormItem>
+      )}
+    />
+  );
 
   return (
-    <section className="space-y-6">
-      <div className="border-b border-border pb-2">
-        <h3 className="text-sm font-semibold text-foreground">Conclusion</h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Synthèse et recommandations
-        </p>
-      </div>
+    <div className="border-t border-border">
+      <LigneChamp libelle="Diagnostic">
+        <FormField
+          control={form.control}
+          name={`${prefix}diagnostic_cim_11`}
+          render={({ field }) => (
+            <FormItem>
+              <ICDSelector
+                label="Rechercher un diagnostic (CIM-11)"
+                value={field.value || []}
+                onChange={field.onChange}
+                maxItems={MAX_DIAGNOSTICS}
+                placeholder="Ex. : cataracte"
+              />
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        {rappels}
+      </LigneChamp>
 
-      <div className="bg-muted/30 space-y-6 rounded-md border border-border p-6">
-        {/* Vision Status — conducteurs uniquement (voir la règle ci-dessus) */}
-        {showVision && (
-          <FormField
-            control={form.control}
-            name={`${prefix}vision`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Aptitude visuelle</FormLabel>
-                <Select
-                  onValueChange={field.onChange}
-                  value={field.value ?? undefined}
-                  disabled={visionReadOnly}
-                >
-                  <FormControl>
-                    <SelectTrigger className="w-64">
-                      <SelectValue placeholder="Sélectionner le statut..." />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {VISION_APTITUDE.map((v) => (
-                      <SelectItem key={v} value={v}>
-                        {VISION_LABELS[v]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+      {/* Conducteurs uniquement (voir la règle ci-dessus). */}
+      {showVision && (
+        <FormField
+          control={form.control}
+          name={`${prefix}vision`}
+          render={({ field }) => (
+            <FormItem>
+              <LigneChamp libelle={<FormLabel>Aptitude visuelle</FormLabel>}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select
+                    onValueChange={(v) => v && field.onChange(v)}
+                    value={field.value ?? ''}
+                    disabled={visionReadOnly}
+                  >
+                    <FormControl>
+                      <SelectTrigger className="w-64">
+                        <SelectValue placeholder="Choisir…" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {VISION_APTITUDE.map((v) => (
+                        <SelectItem key={v} value={v}>
+                          {LIBELLES_APTITUDE[v]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {visionValue && !visionReadOnly && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Effacer l'aptitude visuelle"
+                      onClick={() => field.onChange(null)}
+                    >
+                      Effacer
+                    </Button>
+                  )}
+                </div>
                 {visionReadOnly && (
                   <p className="text-xs text-muted-foreground">
                     Ce patient n&apos;est pas enregistré comme conducteur. Cette
@@ -114,67 +152,26 @@ export function ConclusionForm({
                   </p>
                 )}
                 <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
-
-        {/* CAT */}
-        <FormField
-          control={form.control}
-          name={`${prefix}cat`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>CAT (Conduite à tenir)</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder="Conduite à tenir..."
-                  className="resize-none"
-                  rows={2}
-                  {...field}
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value || null)}
-                />
-              </FormControl>
-              <FormMessage />
+              </LigneChamp>
             </FormItem>
           )}
         />
+      )}
 
-        {/* Treatment */}
-        <FormField
-          control={form.control}
-          name={`${prefix}traitement`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Traitement</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder="Traitement prescrit..."
-                  className="resize-none"
-                  rows={2}
-                  {...field}
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value || null)}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+      {texteLibre('cat', 'Conduite à tenir')}
+      {texteLibre('traitement', 'Traitement')}
 
-        {/* Observation */}
-        <FormField
-          control={form.control}
-          name={`${prefix}observation`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Observation</FormLabel>
+      {ordonnance && <LigneChamp libelle="Ordonnance">{ordonnance}</LigneChamp>}
+
+      <FormField
+        control={form.control}
+        name={`${prefix}observation`}
+        render={({ field }) => (
+          <FormItem>
+            <LigneChamp libelle={<FormLabel>Observation</FormLabel>}>
               <DictableField champ="conclusion.observation" label="Observation">
                 <FormControl>
                   <Textarea
-                    placeholder="Notes et observations..."
-                    className="resize-none"
                     rows={3}
                     {...field}
                     value={field.value ?? ''}
@@ -183,72 +180,10 @@ export function ConclusionForm({
                 </FormControl>
               </DictableField>
               <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* ICD-11 Diagnostics with search */}
-        <FormField
-          control={form.control}
-          name={`${prefix}diagnostic_cim_11`}
-          render={({ field }) => (
-            <FormItem>
-              <ICDSelector
-                label="Diagnostics CIM-11"
-                description="Recherchez et sélectionnez les diagnostics ophtalmologiques"
-                value={field.value || []}
-                onChange={field.onChange}
-                maxItems={10}
-                placeholder="Rechercher une pathologie (ICD-11)..."
-              />
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        {/*
-        <div className="space-y-4 border-t border-border pt-4">
-          <FormField
-            control={form.control}
-            name={`${prefix}rv`}
-            render={({ field }) => (
-              <FormItem className="flex flex-row items-center justify-between">
-                <div className="space-y-0.5">
-                  <FormLabel>Prochain rendez-vous</FormLabel>
-                  <FormDescription>Programmer un suivi</FormDescription>
-                </div>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-
-          {rv && (
-            <FormField
-              control={form.control}
-              name={`${prefix}date_prochain_rendez_vous`}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Date du prochain rendez-vous</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="date"
-                      {...field}
-                      value={field.value ?? ''}
-                      onChange={(e) => field.onChange(e.target.value || null)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-        </div>
-          */}
-      </div>
-    </section>
+            </LigneChamp>
+          </FormItem>
+        )}
+      />
+    </div>
   );
 }

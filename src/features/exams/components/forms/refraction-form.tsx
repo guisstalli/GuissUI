@@ -28,7 +28,8 @@ interface RefractionFormProps {
   namePrefix?: string;
   /** Bloc de l'acuité, où s'enregistre aussi l'acuité avec la nouvelle correction. */
   prefixeAcuite?: string;
-  scope?: string;
+  /** Chez l'enfant, une myopie peut venir de l'accommodation : l'avis le dit. */
+  enfant?: boolean;
 }
 
 type Valeurs = Record<string, unknown>;
@@ -160,6 +161,7 @@ function Mesures({
 export function RefractionForm({
   namePrefix = '',
   prefixeAcuite = 'visualAcuity',
+  enfant = false,
 }: RefractionFormProps) {
   const form = useFormContext();
   // Tient à jour les bornes lues par les règles de saisie.
@@ -253,7 +255,7 @@ export function RefractionForm({
               oeil={cle}
               libelle={libelle}
               valeurs={valeurs}
-              avisSphere={avisMyopie(valeurs, acuite, cle)}
+              avisSphere={avisMyopie(valeurs, acuite, cle, enfant)}
               avisCylindre={cle === 'og' ? avisAnisometropie(valeurs) : null}
             />
             <div className="sm:col-span-3 lg:col-span-1">

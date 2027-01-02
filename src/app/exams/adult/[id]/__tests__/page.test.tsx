@@ -113,12 +113,16 @@ describe('étapes et droits', () => {
     ).toBeVisible();
   });
 
-  it('le technicien saisit les mesures, lit la clinique et ne voit pas la conclusion', async () => {
+  it('le technicien saisit les mesures, lit la clinique, et la conclusion est réservée', async () => {
     const serveur = ouvrir({
       role: 'TECHNICIEN',
       url: 'section=technical&sub=tension',
     });
-    expect(await noms()).toEqual(['TechniqueFaite', 'CliniqueLecture seule']);
+    expect(await noms()).toEqual([
+      'TechniqueFaite',
+      'CliniqueLecture seule',
+      'ConclusionRéservée',
+    ]);
 
     // Il finit sur la tension.
     await userEvent.click(
@@ -140,6 +144,12 @@ describe('étapes et droits', () => {
     expect(
       screen.queryByRole('button', { name: /Enregistrer/ }),
     ).not.toBeInTheDocument();
+
+    await userEvent.click((await etapes())[2]);
+    expect(
+      await screen.findByText(/Conclusion réservée au médecin/),
+    ).toBeVisible();
+    expect(screen.queryByText('RAS')).not.toBeInTheDocument();
   });
 
   it('l’accueil ne voit ni mesures ni clinique ; la conclusion est réservée', async () => {
@@ -150,7 +160,7 @@ describe('étapes et droits', () => {
     ).toBeVisible();
     expect(screen.queryByText('RAS')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Finaliser/ }),
+      screen.queryByRole('button', { name: /Terminer|Enregistrer/ }),
     ).not.toBeInTheDocument();
   });
 

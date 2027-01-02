@@ -295,23 +295,22 @@ function Precision({
 interface MedicalHistoryFormProps {
   patientId: number;
   hasDriver?: boolean;
-  /** Dans un examen : ce qui suit cette étape. Absent sur une fiche. */
-  suite?: {
+  /** Ce qui suit cette étape dans l'examen. */
+  suite: {
     libelle: string;
     onContinuer: (retour?: RetourSaisie) => void;
   };
-  lectureSeule?: boolean;
 }
 
 /**
  * Antécédents d'un patient : un résumé s'ils sont déjà notés, le formulaire
- * sinon. Première étape de l'examen, et même bloc sur les fiches.
+ * sinon. Première étape de l'examen, seul endroit où ils se saisissent : ils
+ * appartiennent à la fiche et se corrigent même si l'examen est terminé.
  */
 export function MedicalHistoryForm({
   patientId,
   hasDriver = false,
   suite,
-  lectureSeule = false,
 }: MedicalHistoryFormProps) {
   const {
     data: antecedent,
@@ -331,7 +330,7 @@ export function MedicalHistoryForm({
   const [repondues, setRepondues] = useState<ReadonlySet<Question>>(new Set());
 
   const dejaNotes = antecedentsDemandes(antecedent);
-  const formulaireOuvert = !lectureSeule && (enSaisie || !dejaNotes);
+  const formulaireOuvert = enSaisie || !dejaNotes;
 
   const { isDirty } = form.formState;
   useGardeNavigation(() => isDirty, 'Des antécédents ne sont pas enregistrés.');
@@ -386,7 +385,7 @@ export function MedicalHistoryForm({
       form.reset(data);
       setRetour(bilan);
       setEnSaisie(false);
-      suite?.onContinuer(bilan);
+      suite.onContinuer(bilan);
     },
     () => {
       setSignaler(true);
@@ -410,9 +409,7 @@ export function MedicalHistoryForm({
     ? dejaNotes
       ? 'Mise à jour'
       : 'Première saisie'
-    : antecedent?.modified
-      ? `Notés le ${dayjs(antecedent.modified).format('DD/MM/YYYY')}`
-      : 'Jamais demandés';
+    : `Notés le ${dayjs(antecedent?.modified).format('DD/MM/YYYY')}`;
 
   return (
     <section
@@ -580,8 +577,7 @@ export function MedicalHistoryForm({
               )}
             </div>
             <PiedEcran
-              libelle={suite?.libelle ?? 'Enregistrer'}
-              fleche={!!suite}
+              libelle={suite.libelle}
               enCours={isPending}
               retour={retour}
               onContinuer={enregistrer}
@@ -591,40 +587,26 @@ export function MedicalHistoryForm({
       ) : (
         <>
           <div className="p-4 sm:p-6">
-            {dejaNotes ? (
-              <ResumeAntecedents
-                valeurs={lireAntecedents(antecedent)}
-                addictions={hasDriver}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Les antécédents n&apos;ont pas été demandés.
-              </p>
-            )}
-          </div>
-          {!lectureSeule && (
-            <PiedEcran
-              retour={retour}
-              autre={
-                suite && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setEnSaisie(true)}
-                  >
-                    <Pencil className="size-4" aria-hidden="true" />
-                    Modifier
-                  </Button>
-                )
-              }
-              libelle={suite ? 'Étape suivante' : 'Modifier'}
-              fleche={!!suite}
-              secondaire={!suite}
-              onContinuer={() =>
-                suite ? suite.onContinuer() : setEnSaisie(true)
-              }
+            <ResumeAntecedents
+              valeurs={lireAntecedents(antecedent)}
+              addictions={hasDriver}
             />
-          )}
+          </div>
+          <PiedEcran
+            retour={retour}
+            autre={
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEnSaisie(true)}
+              >
+                <Pencil className="size-4" aria-hidden="true" />
+                Modifier
+              </Button>
+            }
+            libelle="Étape suivante"
+            onContinuer={() => suite.onContinuer()}
+          />
         </>
       )}
     </section>

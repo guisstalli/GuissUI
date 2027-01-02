@@ -1290,6 +1290,8 @@ export const BpSupSchema = z.object({
     .nullable(),
 });
 
+export const MAX_DIAGNOSTICS = 3;
+
 /** Conclusion */
 export const ConclusionSchema = z.object({
   id: z.number().optional(),
@@ -1299,7 +1301,12 @@ export const ConclusionSchema = z.object({
   observation: z.string().optional().nullable(),
   //rv: z.boolean().default(false),
   //  date_prochain_rendez_vous: z.string().optional().nullable(),
-  diagnostic_cim_11: z.array(z.string().max(100)).max(10).optional().nullable(),
+  // Mêmes limites que l'API : trois diagnostics, 500 caractères chacun.
+  diagnostic_cim_11: z
+    .array(z.string().max(500))
+    .max(MAX_DIAGNOSTICS, '3 diagnostics au plus : retirez-en un.')
+    .optional()
+    .nullable(),
   created: z.string().datetime().optional(),
   modified: z.string().datetime().optional(),
 });

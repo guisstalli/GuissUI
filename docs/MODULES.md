@@ -63,7 +63,8 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 | Examen adulte | `/depistage/examens/adultes/` : `create`, `{id}/section`, `add-technical`, `add-clinical`, `complete`, `uncomplete`, `delete`, `incomplete` |
 | Examen enfant | `/depistage/examens/enfants/` : `create`, `create/minimal`, `{id}/technical`, `{id}/clinical`, `complete`, `uncomplete`, `delete`, `incomplete` |
 | Conclusion et PDF | `{id}/conclusion/valider`, `conclusion/pdf`, `report/pdf` |
-| Ordonnances | `{id}/ordonnance`, `ordonnance/prefill`, `ordonnance/status`, `ordonnances`, `/depistage/ordonnances/{id}/download/` |
+| Rappels de conclusion | `/analytics/rappels/{type}/{id}/` |
+| Ordonnances | `{id}/ordonnance`, `ordonnance/prefill`, `ordonnances`, `/depistage/ordonnances/{id}/download/` |
 | Pièces jointes | `/depistage/clinical-examens/{id}/attachments/`, `/depistage/attachments/{id}/` |
 | Commentaires | `{type}/{id}/comments`, `/depistage/comments/{id}/` |
 | Conduite | `/conducteurs/exams/{id}/driver-experience/`, `/conducteurs/exams/{id}/accidents-confirmation/` |
@@ -72,8 +73,8 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 
 - **Étapes** : `utils/etapes-examen.ts` déduit les étapes du panneau de gauche des capacités du compte (`exams.technical.write`, `exams.clinical.write`, `exams.conclusion.write`, `patients.write`) ; `utils/parcours-examen.ts` dit quel écran suit et quels blocs il enregistre.
 - **Permissions** : `exams:view` (menu), `exams:delete`. L'ordonnance et la validation de la conclusion testent encore le rôle.
-- **Hooks** : `use-adult-exam-page` et `use-child-exam-page` portent chaque page ; `use-saisie-examen` gère l'enregistrement, les brouillons et les conflits.
-- **Composants** : un formulaire par groupe de mesures dans `components/forms`, des panneaux par section, `ordonnance-form-dialog`, `share-record-dialog`.
+- **Hooks** : `use-adult-exam-page` et `use-child-exam-page` portent chaque page ; `use-saisie-examen` gère l'enregistrement, les brouillons et les conflits ; `use-terminer-examen` enchaîne conclusion, ordonnance et fin ; `use-ordonnance-en-cours` garde l'ordonnance en cours d'écriture.
+- **Composants** : un formulaire par groupe de mesures dans `components/forms`, des panneaux par section, `partage-examen`. La dernière étape est dans `components/conclusion` (`etape-conclusion`), commune à l'adulte, au conducteur et à l'enfant.
 
 #### Comment un examen s'enregistre
 
@@ -82,8 +83,10 @@ Saisie et lecture des examens adultes et enfants. C'est le module le plus délic
 3. Si quelqu'un a modifié l'examen entre-temps, l'API répond 409. `fusion-saisie.ts` réunit les deux saisies champ par champ. Quand le même champ a changé des deux côtés, `conflits-saisie-dialog` demande de choisir.
 4. Les champs non enregistrés sont gardés dans un [brouillon](ARCHITECTURE.md#état).
 5. Un examen terminé est en lecture seule. Il faut le rouvrir pour le modifier.
-6. Une mesure exigée mais absente n'empêche pas de terminer : l'écran demande un motif.
+6. Une mesure exigée mais absente n'empêche pas de terminer : la conclusion demande un motif, dans la page.
 7. L'API refuse de terminer un examen dont la conclusion n'est pas validée par un médecin.
+8. « Terminer l'examen » enregistre d'abord la conclusion écrite, puis l'ordonnance, puis termine. Un échec arrête tout.
+9. Les mesures du jour et les lignes rouges de la conclusion lisent ce qui est **enregistré**. Les seuils du glaucome et du champ visuel viennent des rappels de l'API : ils ne sont pas recopiés dans l'écran.
 
 #### Champs qui dépendent d'un autre
 
@@ -104,7 +107,8 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 | Vision binoculaire | Hirschberg autre qu'orthotropie | le détail |
 | Vision binoculaire | reflet pupillaire autre que rouge | la latéralité et une précision |
 | Vision binoculaire | test de l'écran autre qu'orthotropie | la direction, de loin comme de près |
-| Examen clinique enfant | reflet ou fond d'œil anormal | une précision |
+| Examen clinique enfant | fond d'œil anormal | une précision |
+| Ordonnance | un médicament | le nom, la posologie et l'œil, ou « Aucun (traitement général) » |
 | Segment antérieur | transparence anormale | le type et la quantité |
 | Segments antérieur et postérieur | valeur « Autre » | une précision |
 | Segment postérieur | papille normale et C/D de 0,4 ou plus | une explication |
@@ -115,7 +119,7 @@ Ces règles sont dans `features/exams/types/schemas.ts` et `features/patients/ty
 À savoir :
 
 - En « présence de lésion », les champs de la biomicroscopie restent **facultatifs**.
-- Un reflet pupillaire rouge est normal : ni latéralité ni précision.
+- Un reflet pupillaire rouge est normal : ni latéralité ni précision. Il se saisit une fois et remplit les deux champs de l'API (vision binoculaire et examen clinique).
 - Rien n'est coché d'avance (plaintes, segments) : un examen non fait reste vide, jamais « Normal ».
 - La rétinoscopie est une mesure par examen, sans et avec cycloplégie : l'API ne distingue pas l'œil.
 - Les bornes de la rétinoscopie et de la sphère prescrite viennent de l'API (`utils/retinoscopie-bornes.ts`).

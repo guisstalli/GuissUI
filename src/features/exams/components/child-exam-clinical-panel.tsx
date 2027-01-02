@@ -1,104 +1,51 @@
 'use client';
 
-import { Check, Loader2 } from 'lucide-react';
+import { classeBarreLigne, classeOngletLigne } from '@/components/ui/tabs/tabs';
 
-import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import { ClinicalCheckChildForm } from '@/features/exams/components/forms/clinical-check-child-form';
-import { VisionBinoculaireForm } from '@/features/exams/components/forms/vision-binoculaire-form';
-import { cn } from '@/lib/utils';
-
-type ClinicalSubsection = 'visionBinoculaire' | 'clinicalCheck';
+import { ChildExamPied } from './child-exam-pied';
+import { CliniqueEnfantForm } from './forms/clinique-enfant-form';
 
 interface ChildExamClinicalPanelProps {
-  examId: string;
-  clinicalSubsection: ClinicalSubsection;
-  setClinicalSubsection: (s: ClinicalSubsection) => void;
-  handleSaveClinical: () => void;
+  lecture: boolean;
   isSaving: boolean;
-  simplifiedClinicalExam: boolean;
-  onToggleSimplifiedClinicalExam: (enabled: boolean) => void;
+  handleSaveClinical: () => Promise<boolean>;
+  /** Le technicien s'arrête ici : il passe au patient suivant. */
+  dernier: boolean;
+  onContinuer: () => void;
 }
 
+/** Vision binoculaire et fond d'œil : pour l'API, des mesures techniques. */
 export function ChildExamClinicalPanel({
-  examId,
-  clinicalSubsection,
-  setClinicalSubsection,
-  handleSaveClinical,
+  lecture,
   isSaving,
-  simplifiedClinicalExam,
-  onToggleSimplifiedClinicalExam,
+  handleSaveClinical,
+  dernier,
+  onContinuer,
 }: ChildExamClinicalPanelProps) {
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Examen Clinique</h1>
-          <p className="text-sm text-muted-foreground">
-            Vision binoculaire et examen clinique simplifié
-          </p>
-        </div>
-        {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
-        <label
-          htmlFor="toggle-clinical-exam"
-          className="bg-muted/30 flex cursor-pointer items-center gap-3 rounded-lg border border-border px-4 py-2"
-        >
-          <div className="text-right">
-            <p className="text-sm font-medium">Examen clinique complet</p>
-            <p className="text-xs text-muted-foreground">
-              Active biomicroscopie, périmétrie et conclusion
-            </p>
-          </div>
-          <Switch
-            id="toggle-clinical-exam"
-            checked={simplifiedClinicalExam}
-            onCheckedChange={onToggleSimplifiedClinicalExam}
-            disabled={isSaving || examId === 'new'}
-          />
-        </label>
-      </div>
-      <div className="my-2 flex w-fit gap-1 rounded-lg border bg-card p-1">
-        {(
-          [
-            ['visionBinoculaire', 'Vision Binoculaire'],
-            ['clinicalCheck', 'Examen Clinique'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={cn(
-              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-              clinicalSubsection === id
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-            onClick={() => setClinicalSubsection(id as ClinicalSubsection)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {clinicalSubsection === 'visionBinoculaire' && (
-        <VisionBinoculaireForm namePrefix="visionBinoculaire" />
-      )}
-      {clinicalSubsection === 'clinicalCheck' && (
-        <ClinicalCheckChildForm namePrefix="clinicalCheck" />
-      )}
-      <div className="mt-6 flex justify-end border-t border-border pt-4">
-        <Button
-          type="button"
-          onClick={handleSaveClinical}
-          disabled={isSaving || examId === 'new'}
-        >
-          {isSaving ? (
-            <Loader2 className="mr-2 size-4 animate-spin" />
-          ) : (
-            <Check className="mr-2 size-4" />
-          )}
-          Sauvegarder
-        </Button>
-      </div>
+    <div className="rounded-xl border border-border bg-card p-4">
+      <h2 className="text-base font-semibold">Examen clinique</h2>
+      <nav
+        aria-label="Volets de l'examen clinique"
+        className={classeBarreLigne}
+      >
+        <a href="#vision-binoculaire" className={classeOngletLigne}>
+          Vision binoculaire
+        </a>
+        <a href="#fond-oeil" className={classeOngletLigne}>
+          Fond d&apos;œil
+        </a>
+      </nav>
+      <fieldset disabled={lecture} className="min-w-0 pt-4">
+        <CliniqueEnfantForm />
+      </fieldset>
+      <ChildExamPied
+        lecture={lecture}
+        isSaving={isSaving}
+        libelle={dernier ? 'Enregistrer et patient suivant' : undefined}
+        onEnregistrer={handleSaveClinical}
+        onContinuer={onContinuer}
+      />
     </div>
   );
 }

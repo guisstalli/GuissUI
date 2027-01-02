@@ -125,14 +125,12 @@ interface OptionsEtapes {
   avancement: AvancementEtapes;
   /** Étape ouverte : une étape vide que l'on remplit est « En cours ». */
   active?: IdEtape;
-  /** Étapes que l'examen n'a pas (volet allégé de l'enfant désactivé). */
-  sans?: readonly IdEtape[];
 }
 
 /**
  * Étapes d'un examen dans l'ordre du parcours, selon ce que la personne peut
- * saisir. Le technicien ne voit que les mesures et la clinique ; l'accueil, les
- * antécédents, la conduite et une conclusion réservée.
+ * saisir. Le technicien voit les mesures et la clinique ; l'accueil, les
+ * antécédents et la conduite. Pour les deux, la conclusion est réservée.
  */
 export function etapesExamen({
   enfant = false,
@@ -141,7 +139,6 @@ export function etapesExamen({
   droits,
   avancement,
   active,
-  sans = [],
 }: OptionsEtapes): EtapeExamen[] {
   const mesuresSeules = droits.technique && !droits.clinique;
   const accueil = !droits.technique && !droits.clinique;
@@ -151,21 +148,24 @@ export function etapesExamen({
     technical: !accueil,
     clinical: !accueil,
     complementary: enfant && !accueil,
-    conclusion: droits.conclusion || !mesuresSeules,
+    // Réservée, elle reste ouverte : aptitude et ordonnance pour l'accueil, fin
+    // de l'examen pour le technicien.
+    conclusion: true,
   };
 
   return (Object.keys(TITRES) as IdEtape[])
-    .filter((id) => visibles[id] && !sans.includes(id))
+    .filter((id) => visibles[id])
     .map((id) => {
       const fait = avancement[id] ?? 'vide';
       const reservee = id === 'conclusion' && !droits.conclusion;
       // La clinique de l'enfant est une mesure pour l'API, pas celle de l'adulte.
       const lectureSeule =
         reservee ||
-        (id === 'clinical' && !enfant && !droits.clinique) ||
+        (id === 'technical' && !droits.technique) ||
+        (id === 'clinical' && !(enfant ? droits.technique : droits.clinique)) ||
         (id === 'complementary' && !droits.clinique);
       const etat = reservee
-        ? conducteur
+        ? conducteur && accueil
           ? 'Aptitude seule'
           : 'Réservée'
         : lectureSeule && !termine

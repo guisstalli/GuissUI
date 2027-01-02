@@ -136,6 +136,7 @@ function ListeExamens({ patient }: { patient: Patient }) {
             <CommentThread
               examenType={commente.estAdulte ? 'adult' : 'child'}
               examenId={commente.id}
+              sansTitre
             />
           )}
         </DialogContent>

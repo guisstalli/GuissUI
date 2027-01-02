@@ -20,6 +20,8 @@ export const MESURES_LABELS: Record<string, string> = {
   conduite: 'Fiche de conduite',
 };
 
+export const nomMesure = (code: string): string => MESURES_LABELS[code] ?? code;
+
 /**
  * Motif prédéfini : la mesure existe, mais le dossier papier ne la porte pas
  * (centres qui saisissent après coup). Libellé STABLE côté API : les agrégats
